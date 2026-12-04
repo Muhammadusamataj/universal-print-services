@@ -1,0 +1,9 @@
+# Keep LF in the repo so gradlew and scripts run on Linux/macOS (e.g. GitHub Actions).
+* text=auto eol=lf
+*.bat text eol=crlf
+gradlew text eol=lf
+*.png binary
+*.jar binary
+*.pcl binary
+*.apk binary
+*.aab binary
