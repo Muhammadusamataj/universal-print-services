@@ -91,8 +91,8 @@ Play policy app ko Play ke bahar se khud update hone ki ijazat nahi deti, is liy
 
 ## GitHub updates set up karna
 
-1. GitHub par repo banayein (masalan `yourname/UniversalPrint`).
-2. Root `gradle.properties` mein `githubRepo=yourname/UniversalPrint` likhein.
+1. Repo: https://github.com/Muhammadusamataj/universal-print-services (public hona lazmi; private repo ki releases app nahi parh sakti).
+2. Root `gradle.properties` mein `githubRepo=Muhammadusamataj/universal-print-services` set hai.
 3. `./gradlew :app:assembleGithubRelease` → `app/build/outputs/apk/github/release/app-github-release.apk`
 4. GitHub → Releases → **Draft a new release** → Tag `v1.1.1` (versionName jaisa) → APK attach karein (naam mein `github` ho to behtar) → Publish.
 5. Users ki app din mein do dafa check karti hai. Naya version mile to "Update available" dikhata hai → download → Android ki install screen.
