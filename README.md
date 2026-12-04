@@ -1,0 +1,64 @@
+# UniversalPrint 1.1.0
+
+Maujooda Kotlin/Android project ki continuation: ad-free, offline-first in-app printing aur real Android PrintService. **Debug APK build ho chuka hai. Kisi physical printer ki compatibility abhi verified nahin hai.**
+
+## Build
+
+JDK 17 aur Android SDK platform 35 install karein. `local.properties` mein apne SDK ka path set karein, ya `ANDROID_HOME` dein. Wrapper included hai aur Gradle 8.9 distribution checksum pinned hai.
+
+```sh
+./gradlew :core:test :app:assemblePlayDebug :app:lintPlayRelease
+# Debug APK: app/build/outputs/apk/play/debug/app-play-debug.apk
+./gradlew :app:bundlePlayRelease      # Google Play AAB (signed if keystore.properties exists)
+./gradlew :app:assembleGithubRelease  # GitHub APK with self-update from GitHub Releases
+```
+
+Do flavors hain: `play` (Google Play; updates Play ke zariye) aur `github` (GitHub Releases se in-app update). Play upload aur GitHub updates ka tareeqa: [Play Store release guide](docs/play-store-release.md).
+
+Build ke waqt internet dependencies/SDK download ke liye chahiye; installed app ko internet/cloud service ki zaroorat nahin, sirf printer tak network access chahiye. APK Android 8.0+ ke liye hai. Managed Cloud proxy ke setup details technical audit mein hain; project mein machine-specific proxy/CA paths hardcode nahin kiye gaye.
+
+## Phone par pehla test
+
+App → Add by IP → current printer IP aur driver configure → Save → Print… → Use built-in 2-page test → Print. HP LaserJet 3390 ka pichla IP `192.168.10.24` configurable example hai. Tafseel: [Android-only HP3390 workflow](docs/hp3390-android-test.md).
+
+System menu ke liye Home → Enable Android Print Service. Native Android Print menu mein saved printer select karein.
+
+## 1.1.0 mein naya
+
+- Print preview (wahi black & white raster jo printer ko jata hai), page selection (`1-3, 5`), printer edit, print history
+- Urdu zuban (RTL), dark mode, Android 12+ dynamic colors, adaptive icon, pehli dafa ki guide
+- Ijazat (opt-in) ke saath gumnam usage data: offline queue, online hone par upload (sirf agar `analyticsUrl` set ho), Settings mein view/export/delete
+- GitHub Releases se auto-update (`github` flavor), Google Play in-app updates (`play` flavor)
+- Fixes: kharab saved data par crash, back button app band karta tha, photo EXIF orientation, discovery mein printers chhoot jana, Print Service background crash, app khuli ho to share ki hui file ka gum ho jana
+- Play ready: target API 36, release signing, R8 minify, sirf en/ur locales
+
+## Implemented scope
+
+- Retained PCL5/PJL, PostScript, PackBits, ASCII85, dithering, RAW TCP aur LPD engine.
+- Partial/uncertain transmission ke baad automatic resend band; proven pre-submission failure par hi next transport. Cancellation, deadlines aur spool/input limits.
+- Configurable IP/hostname, RAW/LPD ports, queue, IPP URI, manual driver aur language selection. Unknown brand/model par silent PCL selection nahin.
+- Modular driver registry. Experimental IPP Get-Printer-Attributes/Print-Job aur PWG Raster sgray_8 at advertised 300dpi, monochrome/simplex. Genuine PostScript/PCL languages bhi advertised IPP path use kar sakti hain.
+- PrintService live saved-printer discovery/removal, capabilities, state tracking, PDF jobs, status/progress, range mapping aur cancellation.
+
+## Verification aur limitations
+
+Asal ZIP ke 18 tests independent copy par pass huay aur asal Android source bhi tool setup ke baad build hua. Updated project ke actual tests aur Android runtime results [current verification report](docs/verification-report.md) mein hain. Historical report ko current results na samjhein.
+
+IPP Everywhere certification, universal brand compatibility, physical printing success, USB/Bluetooth/Wi-Fi Direct aur proprietary host-based printer languages ka dawa nahin. IPP remote job tracking/Cancel-Job aur color/duplex PWG baqi hain. RAW "Sent" paper output prove nahin karta.
+
+- [Technical audit](docs/technical-audit.md)
+- [Compatibility roadmap](docs/compatibility-roadmap.md)
+- [HP3390 phone workflow](docs/hp3390-android-test.md)
+- [Verification report](docs/verification-report.md)
+
+## Additional checks
+
+```sh
+./gradlew :core:generateSamples
+python3 scripts/validate-pwg.py  # host libcups.so.2 required; APK mein include nahin
+./gradlew :app:assembleDebugAndroidTest
+# Instrumentation: enable service on a test emulator, then run connectedDebugAndroidTest.
+# Native test Print menu kholta hai aur sirf localhost mock printer ko data bhejta hai.
+```
+
+Original supplied samples aur historical design/licensing notes preserve kiye gaye hain. Naye generated samples `core/build/generated-samples/` mein bante hain; supplied samples overwrite nahin hote.

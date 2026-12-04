@@ -1,0 +1,222 @@
+Picked up JAVA_TOOL_OPTIONS: -Dhttps.proxyHost=proxy -Dhttps.proxyPort=8080 -Dhttp.proxyHost=proxy -Dhttp.proxyPort=8080 -Dhttp.nonProxyHosts=localhost|127.* -Djavax.net.ssl.trustStore=/etc/ssl/certs/java/cacerts
+Downloading https://services.gradle.org/distributions/gradle-8.9-bin.zip
+............10%.............20%.............30%.............40%.............50%.............60%.............70%.............80%.............90%.............100%
+Starting a Gradle Daemon, 1 incompatible Daemon could not be reused, use --status for details
+Checking the license for package Android SDK Build-Tools 34 in /workspace/tools/android-sdk/licenses
+License for package Android SDK Build-Tools 34 accepted.
+Preparing "Install Android SDK Build-Tools 34 v.34.0.0".
+"Install Android SDK Build-Tools 34 v.34.0.0" ready.
+Installing Android SDK Build-Tools 34 in /workspace/tools/android-sdk/build-tools/34.0.0
+"Install Android SDK Build-Tools 34 v.34.0.0" complete.
+"Install Android SDK Build-Tools 34 v.34.0.0" finished.
+> Task :core:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :core:processResources NO-SOURCE
+> Task :core:processTestResources NO-SOURCE
+> Task :app:preBuild UP-TO-DATE
+> Task :app:preDebugBuild UP-TO-DATE
+> Task :app:mergeDebugNativeDebugMetadata NO-SOURCE
+> Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
+
+> Task :core:compileKotlin FAILED
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/Dither.kt:15:69 Unresolved reference 'Mono1Page'.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/Dither.kt:16:22 Unresolved reference 'rowBytes'.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/Dither.kt:19:26 Unresolved reference 'heightPx'.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/Dither.kt:24:32 Unresolved reference 'data'.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/Dither.kt:24:44 Overload resolution ambiguity between candidates:
+fun String?.plus(other: Any?): String
+fun <T> Array<T>.plus(element: T): Array<T>
+fun IntArray.plus(element: Int): IntArray
+fun <T> Collection<T>.plus(element: T): List<T>
+fun <T> Iterable<T>.plus(element: T): List<T>
+fun <T> Set<T>.plus(element: T): Set<T>
+fun <T> Sequence<T>.plus(element: T): Sequence<T>
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/Dither.kt:24:64 Unresolved reference 'data'.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/Dither.kt:24:76 Overload resolution ambiguity between candidates:
+fun String?.plus(other: Any?): String
+fun <T> Array<T>.plus(element: T): Array<T>
+fun IntArray.plus(element: Int): IntArray
+fun <T> Collection<T>.plus(element: T): List<T>
+fun <T> Iterable<T>.plus(element: T): List<T>
+fun <T> Set<T>.plus(element: T): Set<T>
+fun <T> Sequence<T>.plus(element: T): Sequence<T>
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/Dither.kt:24:89 Unresolved reference 'toInt'.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/DriverProfile.kt:11:25 Unresolved reference 'PageLanguage'.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/DriverProfile.kt:18:17 Unresolved reference 'CompatStatus'.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/DriverProfile.kt:27:21 Cannot infer type for this parameter. Please specify it explicitly.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/DriverProfile.kt:27:21 Argument type mismatch: actual type is 'kotlin.collections.List<T>', but 'kotlin.collections.List<ERROR CLASS: Symbol not found for PageLanguage>' was expected.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/DriverProfile.kt:27:28 Unresolved reference 'PageLanguage'.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/DriverProfile.kt:27:28 Cannot infer type for this parameter. Please specify it explicitly.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/DriverProfile.kt:27:54 Unresolved reference 'PageLanguage'.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/DriverProfile.kt:29:18 Unresolved reference 'CompatStatus'.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/DriverProfile.kt:36:21 Cannot infer type for this parameter. Please specify it explicitly.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/DriverProfile.kt:36:21 Argument type mismatch: actual type is 'kotlin.collections.List<T>', but 'kotlin.collections.List<ERROR CLASS: Symbol not found for PageLanguage>' was expected.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/DriverProfile.kt:36:28 Unresolved reference 'PageLanguage'.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/DriverProfile.kt:37:18 Unresolved reference 'CompatStatus'.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/DriverProfile.kt:44:21 Cannot infer type for this parameter. Please specify it explicitly.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/DriverProfile.kt:44:21 Argument type mismatch: actual type is 'kotlin.collections.List<T>', but 'kotlin.collections.List<ERROR CLASS: Symbol not found for PageLanguage>' was expected.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/DriverProfile.kt:44:28 Unresolved reference 'PageLanguage'.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/DriverProfile.kt:45:18 Unresolved reference 'CompatStatus'.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/Model.kt:88:85 Syntax error: Missing '}.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/PclRasterEncoder.kt:14:21 Unresolved reference 'PageSource'.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/PclRasterEncoder.kt:14:80 Unresolved reference 'CancellationToken'.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/PclRasterEncoder.kt:14:100 Unresolved reference 'CancellationToken'.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/PclRasterEncoder.kt:15:21 Unresolved reference 'pageCount'.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/PclRasterEncoder.kt:24:31 Unresolved reference 'pageCount'.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/PclRasterEncoder.kt:25:20 Unresolved reference 'throwIfCancelled'.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/PclRasterEncoder.kt:26:25 Unresolved reference 'page'.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/PclRasterEncoder.kt:28:52 None of the following candidates is applicable:
+fun BigDecimal.div(other: BigDecimal): BigDecimal
+fun BigInteger.div(other: BigInteger): BigInteger
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/PclRasterEncoder.kt:29:27 None of the following candidates is applicable:
+fun BigDecimal.rem(other: BigDecimal): BigDecimal
+fun BigInteger.rem(other: BigInteger): BigInteger
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/PclRasterEncoder.kt:32:26 'operator' modifier is required on 'FirNamedFunctionSymbol kotlin/compareTo' in 'compareTo'.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/PclRasterEncoder.kt:32:38 'operator' modifier is required on 'FirNamedFunctionSymbol kotlin/compareTo' in 'compareTo'.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/PclRasterEncoder.kt:46:28 Overload resolution ambiguity between candidates:
+fun String?.plus(other: Any?): String
+fun <T> Array<T>.plus(element: T): Array<T>
+fun ByteArray.plus(element: Byte): ByteArray
+fun IntArray.plus(element: Int): IntArray
+fun LongArray.plus(element: Long): LongArray
+fun ShortArray.plus(element: Short): ShortArray
+fun <T> Collection<T>.plus(element: T): List<T>
+fun <T> Iterable<T>.plus(element: T): List<T>
+fun <T> Set<T>.plus(element: T): Set<T>
+fun <T> Sequence<T>.plus(element: T): Sequence<T>
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/PclRasterEncoder.kt:46:33 None of the following candidates is applicable:
+fun BigDecimal.div(other: BigDecimal): BigDecimal
+fun BigInteger.div(other: BigInteger): BigInteger
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/PclRasterEncoder.kt:48:29 Method 'iterator()' is ambiguous for this expression. Applicable candidates:
+fun <T> Enumeration<T>.iterator(): Iterator<T>
+fun <T> Iterator<T>.iterator(): Iterator<T>
+fun <K, V> Map<out K, V>.iterator(): Iterator<Map.Entry<K, V>>
+fun <K, V> MutableMap<K, V>.iterator(): MutableIterator<MutableMap.MutableEntry<K, V>>
+fun CharSequence.iterator(): CharIterator
+fun BufferedInputStream.iterator(): ByteIterator
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/PclRasterEncoder.kt:49:21 Operator '==' cannot be applied to 'java.math.BigInteger' and 'kotlin.Int'.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/PclRasterEncoder.kt:49:47 Unresolved reference 'throwIfCancelled'.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/PclRasterEncoder.kt:50:65 None of the following candidates is applicable:
+fun BigDecimal.div(other: BigDecimal): BigDecimal
+fun BigInteger.div(other: BigInteger): BigInteger
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/PclRasterEncoder.kt:56:31 Unresolved reference 'pageCount'.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/PrintEngine.kt:6:103 Unresolved reference 'PageLanguage'.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/PrintEngine.kt:6:162 Unresolved reference 'PrintException'.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/PrintEngine.kt:18:74 Unresolved reference 'PrinterEndpoint'.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/PrintEngine.kt:18:91 Unresolved reference 'TransportKind'.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/PrintEngine.kt:19:19 Unresolved reference 'PrinterEndpoint'.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/PrintEngine.kt:19:65 Unresolved reference 'PageSource'.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/PrintEngine.kt:19:105 Unresolved reference 'CancellationToken'.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/PrintEngine.kt:19:125 Unresolved reference 'CancellationToken'.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/PrintEngine.kt:20:23 Unresolved reference 'forcedLanguage'.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/PrintEngine.kt:20:41 Argument type mismatch: actual type is 'T', but 'K' was expected.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/PrintEngine.kt:20:59 Cannot infer type for this parameter. Please specify it explicitly.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/PrintEngine.kt:20:59 Unresolved reference. None of the following candidates is applicable because of a receiver type mismatch:
+fun <T> List<T>.first(): T
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/PrintEngine.kt:21:16 Unresolved reference 'throwIfCancelled'.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/PrintEngine.kt:22:20 Unresolved reference 'transportOrder'.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/PrintEngine.kt:23:56 Unresolved reference 'forcedLanguage'.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/PrintEngine.kt:29:21 Unresolved reference 'PageLanguage'.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/PrintEngine.kt:30:21 Unresolved reference 'PageLanguage'.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/PrintEngine.kt:34:23 Unresolved reference 'PrintException'.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/PrintEngine.kt:35:29 Method 'iterator()' is ambiguous for this expression. Applicable candidates:
+fun <T> Enumeration<T>.iterator(): Iterator<T>
+fun <T> Iterator<T>.iterator(): Iterator<T>
+fun <K, V> Map<out K, V>.iterator(): Iterator<Map.Entry<K, V>>
+fun <K, V> MutableMap<K, V>.iterator(): MutableIterator<MutableMap.MutableEntry<K, V>>
+fun CharSequence.iterator(): CharIterator
+fun BufferedInputStream.iterator(): ByteIterator
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/PrintEngine.kt:35:29 Unresolved reference 'transportOrder'.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/PrintEngine.kt:37:24 Unresolved reference 'throwIfCancelled'.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/PrintEngine.kt:40:28 Unresolved reference 'throwIfCancelled'.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/PrintEngine.kt:43:29 Unresolved reference 'PrintException'.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/PrintEngine.kt:44:51 Unresolved reference 'message'.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/PrintEngine.kt:45:27 Unresolved reference 'kind'.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/PrintEngine.kt:45:35 Unresolved reference 'ErrorKind'.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/PrintEngine.kt:45:62 Type mismatch: inferred type is 'ERROR CLASS: Symbol not found for PrintException', but 'kotlin.Throwable' was expected.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/PrintEngine.kt:46:27 Unresolved reference 'delivery'.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/PrintEngine.kt:46:39 Unresolved reference 'DeliveryState'.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/PrintEngine.kt:47:41 Unresolved reference 'PrintException'.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/PrintEngine.kt:47:58 Unresolved reference 'kind'.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/PrintEngine.kt:48:149 Unresolved reference 'message'.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/PrintEngine.kt:54:21 Unresolved reference 'PrintException'.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/PrintEngine.kt:55:19 Unresolved reference 'kind'.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/PrintEngine.kt:55:27 Unresolved reference 'ErrorKind'.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/PrintEngine.kt:55:54 Type mismatch: inferred type is 'ERROR CLASS: Symbol not found for PrintException', but 'kotlin.Throwable' was expected.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/PrintEngine.kt:61:26 Unresolved reference 'PrinterEndpoint'.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/PrintEngine.kt:61:49 Unresolved reference 'TransportKind'.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/PrintEngine.kt:61:77 'when' expression must be exhaustive. Add an 'else' branch.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/PrintEngine.kt:62:5 Unresolved reference 'TransportKind'.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/PrintEngine.kt:62:50 Unresolved reference 'host'.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/PrintEngine.kt:62:59 Unresolved reference 'rawPort'.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/PrintEngine.kt:63:5 Unresolved reference 'TransportKind'.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/PrintEngine.kt:63:42 Unresolved reference 'host'.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/PrintEngine.kt:63:51 Unresolved reference 'lpdPort'.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/PrintEngine.kt:63:63 Unresolved reference 'lpdQueue'.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/PsRasterEncoder.kt:9:21 Unresolved reference 'PageSource'.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/PsRasterEncoder.kt:9:80 Unresolved reference 'CancellationToken'.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/PsRasterEncoder.kt:9:100 Unresolved reference 'CancellationToken'.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/PsRasterEncoder.kt:10:21 Unresolved reference 'pageCount'.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/PsRasterEncoder.kt:15:92 Unresolved reference 'pageCount'.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/PsRasterEncoder.kt:21:31 Unresolved reference 'pageCount'.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/PsRasterEncoder.kt:22:20 Unresolved reference 'throwIfCancelled'.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/PsRasterEncoder.kt:23:25 Unresolved reference 'page'.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/PsRasterEncoder.kt:33:31 Unresolved reference 'pageCount'.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/Transports.kt:9:50 Unresolved reference 'CancellationToken'.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/Transports.kt:12:49 Unresolved reference 'PrintException'.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/Transports.kt:13:8 Unresolved reference 'PrintException'.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/Transports.kt:14:28 Unresolved reference 'PrintException'.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/Transports.kt:14:43 Unresolved reference 'ErrorKind'.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/Transports.kt:15:34 Unresolved reference 'PrintException'.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/Transports.kt:15:49 Unresolved reference 'ErrorKind'.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/Transports.kt:16:59 Unresolved reference 'PrintException'.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/Transports.kt:16:74 Unresolved reference 'ErrorKind'.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/Transports.kt:17:13 Unresolved reference 'PrintException'.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/Transports.kt:17:28 Unresolved reference 'ErrorKind'.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/Transports.kt:20:70 Unresolved reference 'CancellationToken'.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/Transports.kt:21:52 Unresolved reference 'onCancel'.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/Transports.kt:25:1 Unresolved reference 'unhook'.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/Transports.kt:25:29 Unresolved reference 'isCancelled'.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/Transports.kt:25:48 Unresolved reference 'PrintException'.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/Transports.kt:25:48 Type mismatch: inferred type is 'ERROR CLASS: Unresolved name: PrintException', but 'kotlin.Throwable' was expected.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/Transports.kt:25:63 Unresolved reference 'ErrorKind'.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/Transports.kt:34:41 Unresolved reference 'CancellationToken'.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/Transports.kt:35:64 Unresolved reference 'throwIfCancelled'.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/Transports.kt:44:96 Unresolved reference 'throwIfCancelled'.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/Transports.kt:46:22 Unresolved reference 'throwIfCancelled'.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/Transports.kt:47:73 Unresolved reference 'isCancelled'.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/Transports.kt:47:92 Unresolved reference 'PrintException'.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/Transports.kt:47:92 Type mismatch: inferred type is 'ERROR CLASS: Unresolved name: PrintException', but 'kotlin.Throwable' was expected.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/Transports.kt:48:2 Unresolved reference 'ErrorKind'.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/Transports.kt:50:6 Type mismatch: inferred type is 'ERROR CLASS: Symbol not found for PrintException', but 'kotlin.Throwable' was expected.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/Transports.kt:59:48 Unresolved reference 'CancellationToken'.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/Transports.kt:60:17 Unresolved reference 'throwIfCancelled'.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/Transports.kt:67:56 Unresolved reference 'PrintException'.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/Transports.kt:67:56 Type mismatch: inferred type is 'ERROR CLASS: Unresolved name: PrintException', but 'kotlin.Throwable' was expected.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/Transports.kt:67:71 Unresolved reference 'ErrorKind'.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/Transports.kt:68:86 Unresolved reference 'PrintException'.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/Transports.kt:68:86 Type mismatch: inferred type is 'ERROR CLASS: Unresolved name: PrintException', but 'kotlin.Throwable' was expected.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/Transports.kt:69:2 Unresolved reference 'ErrorKind'.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/Transports.kt:86:46 Unresolved reference 'throwIfCancelled'.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/Transports.kt:89:3 Unresolved reference 'isCancelled'.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/Transports.kt:90:8 Unresolved reference 'PrintException'.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/Transports.kt:90:8 Type mismatch: inferred type is 'ERROR CLASS: Unresolved name: PrintException', but 'kotlin.Throwable' was expected.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/Transports.kt:90:23 Unresolved reference 'ErrorKind'.
+e: file:///workspace/UniversalPrint/core/src/main/kotlin/app/uprint/core/Transports.kt:91:44 Type mismatch: inferred type is 'ERROR CLASS: Symbol not found for PrintException', but 'kotlin.Throwable' was expected.
+
+> Task :app:checkDebugAarMetadata
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':core:compileKotlin'.
+> A failure occurred while executing org.jetbrains.kotlin.compilerRunner.GradleCompilerRunnerWithWorkers$GradleKotlinCompilerWorkAction
+   > Compilation error. See log for more details
+
+* Try:
+> Run with --stacktrace option to get the stack trace.
+> Run with --info or --debug option to get more log output.
+> Run with --scan to get full insights.
+> Get more help at https://help.gradle.org.
+
+BUILD FAILED in 40s
+2 actionable tasks: 2 executed

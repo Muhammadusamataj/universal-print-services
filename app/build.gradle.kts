@@ -1,0 +1,77 @@
+import java.util.Properties
+
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+    id("org.jetbrains.kotlin.plugin.compose")
+}
+
+// Release signing: create keystore.properties (never commit it) with storeFile, storePassword, keyAlias, keyPassword.
+// See docs/play-store-release.md. Without it, release builds are produced unsigned.
+val keystoreProps = Properties().apply {
+    val f = rootProject.file("keystore.properties")
+    if (f.exists()) f.inputStream().use { load(it) }
+}
+// Optional server for consented usage data, e.g. ./gradlew bundleRelease -PanalyticsUrl=https://example.com/collect
+val analyticsUrl = (findProperty("analyticsUrl") as String?).orEmpty()
+require(analyticsUrl.isEmpty() || analyticsUrl.startsWith("https://")) { "analyticsUrl must use https://" }
+// GitHub repository ("owner/repo") whose Releases provide updates for the "github" flavor; set in gradle.properties.
+val githubRepo = (findProperty("githubRepo") as String?).orEmpty().trim()
+require(githubRepo.isEmpty() || githubRepo.matches(Regex("[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+"))) { "githubRepo must look like owner/repo" }
+
+android {
+    namespace = "app.uprint.android"
+    compileSdk = 36
+    defaultConfig {
+        applicationId = "app.uprint.android"
+        minSdk = 26; targetSdk = 36
+        versionCode = 5; versionName = "1.1.0"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // Ship only the languages the app is actually translated into (libraries bring 80+).
+        resourceConfigurations += listOf("en", "ur")
+        buildConfigField("String", "ANALYTICS_URL", "\"$analyticsUrl\"")
+        buildConfigField("String", "GITHUB_REPO", "\"$githubRepo\"")
+    }
+    // github: sideloaded APK that updates itself from GitHub Releases.
+    // play:   Google Play build; Play forbids self-updating, so the updater and install permission are absent.
+    flavorDimensions += "store"
+    productFlavors {
+        create("github") { dimension = "store"; buildConfigField("boolean", "UPDATES_ENABLED", "true") }
+        create("play") { dimension = "store"; buildConfigField("boolean", "UPDATES_ENABLED", "false") }
+    }
+    signingConfigs {
+        if (keystoreProps.containsKey("storeFile")) create("release") {
+            storeFile = rootProject.file(keystoreProps.getProperty("storeFile"))
+            storePassword = keystoreProps.getProperty("storePassword")
+            keyAlias = keystoreProps.getProperty("keyAlias")
+            keyPassword = keystoreProps.getProperty("keyPassword")
+        }
+    }
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfigs.findByName("release")?.let { signingConfig = it }
+        }
+    }
+    compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
+    kotlinOptions { jvmTarget = "17" }
+    buildFeatures { compose = true; buildConfig = true }
+}
+dependencies {
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
+    androidTestImplementation("androidx.test.uiautomator:uiautomator:2.3.0")
+    implementation(project(":core"))
+    implementation(platform("androidx.compose:compose-bom:2024.10.01"))
+    implementation("androidx.compose.material3:material3")
+    implementation("androidx.compose.ui:ui")
+    implementation("androidx.activity:activity-compose:1.9.3")
+    implementation("androidx.datastore:datastore-preferences:1.1.1")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
+    // Google Play in-app updates: only in the Play build.
+    "playImplementation"("com.google.android.play:app-update:2.1.0")
+    // app-update pulls an old Fragment; 1.3.0+ is required for correct activity results.
+    "playImplementation"("androidx.fragment:fragment:1.8.5")
+}

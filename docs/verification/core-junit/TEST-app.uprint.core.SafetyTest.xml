@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="app.uprint.core.SafetyTest" tests="8" skipped="0" failures="0" errors="0" timestamp="2026-11-11T11:01:18" hostname="f624ec0dce25" time="0.277">
+  <properties/>
+  <testcase name="unknownPrinterDoesNotSelectAnArbitraryLanguage" classname="app.uprint.core.SafetyTest" time="0.002"/>
+  <testcase name="lpdRejectsCommandInjectionBeforeConnecting" classname="app.uprint.core.SafetyTest" time="0.002"/>
+  <testcase name="lpdLostFinalAcknowledgementIsUncertain" classname="app.uprint.core.SafetyTest" time="0.004"/>
+  <testcase name="deadlineAbortsPrinterThatNeverReads" classname="app.uprint.core.SafetyTest" time="0.256"/>
+  <testcase name="pageRangesHandleFullAndCompactPdfs" classname="app.uprint.core.SafetyTest" time="0.003"/>
+  <testcase name="uncertainWriteNeverRetriesOrFallsBackEvenWithoutProgress" classname="app.uprint.core.SafetyTest" time="0.003"/>
+  <testcase name="provenPreSubmissionFailureAllowsOnlyNextTransport" classname="app.uprint.core.SafetyTest" time="0.001"/>
+  <testcase name="cancellationDuringRawDrainIsNotSuccess" classname="app.uprint.core.SafetyTest" time="0.004"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

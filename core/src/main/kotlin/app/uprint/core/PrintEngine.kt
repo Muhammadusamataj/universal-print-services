@@ -1,0 +1,71 @@
+package app.uprint.core
+
+import java.io.File
+
+data class Attempt(val transport: String, val error: String?)
+data class JobResult(val success: Boolean, val transportUsed: String?, val bytes: Long, val language: PageLanguage, val attempts: List<Attempt>, val finalError: PrintException?)
+
+interface JobListener {
+    fun onRendering(page: Int, total: Int) {}
+    fun onSending(bytes: Long, total: Long) {}
+}
+
+/**
+ * Same engine for in-app printing and the Android PrintService:
+ * render pages -> encode to printer language in a spool file -> try transports in order (only when no document bytes could have been sent).
+ * "Success" means the transport submitted all bytes; it cannot prove paper came out.
+ */
+class PrintEngine(private val spoolDir: File, private val transportFor: (PrinterEndpoint, TransportKind) -> Transport = ::defaultTransport) {
+    fun print(ep: PrinterEndpoint, profile: DriverProfile, src: PageSource, opts: PrintOptions, cancel: CancellationToken = CancellationToken(), listener: JobListener = object : JobListener {}): JobResult {
+        require(src.pageCount in 1..500) { "Document must contain 1..500 pages" }
+        val lang = ep.forcedLanguage ?: profile.languages.first()
+        cancel.throwIfCancelled()
+        require(lang != PageLanguage.PWG_RASTER || ep.transportOrder.all { it == TransportKind.IPP }) { "PWG Raster requires IPP transport" }
+        require(ep.transportOrder.isNotEmpty()) { "no transport selected" }
+        require(profile.languages.contains(lang) || ep.forcedLanguage != null)
+        val spool = File.createTempFile("job", ".bin", spoolDir)
+        val attempts = mutableListOf<Attempt>()
+        try {
+            spool.outputStream().use { fos ->
+                val bounded = object : java.io.FilterOutputStream(fos) {
+                    var written = 0L
+                    private fun reserve(count: Int) { written += count; if (written > 256L * 1024 * 1024) throw PrintException(ErrorKind.BAD_INPUT, "Encoded job exceeds 256 MB limit") }
+                    override fun write(value: Int) { reserve(1); out.write(value) }
+                    override fun write(bytes: ByteArray, offset: Int, length: Int) { reserve(length); out.write(bytes, offset, length) }
+                }
+                DriverRegistry().driver(lang).encode(profile, src, opts, bounded, cancel) { p, t -> listener.onRendering(p, t) }
+            }
+            val total = spool.length()
+            var last: PrintException? = null
+            for (kind in ep.transportOrder) {
+                val t = transportFor(ep.copy(forcedLanguage = lang), kind)
+                cancel.throwIfCancelled()
+                try {
+                    t.send(spool, opts.jobName, cancel) { listener.onSending(it, total) }
+                    cancel.throwIfCancelled()
+                    attempts += Attempt(t.name, null)
+                    return JobResult(true, t.name, total, lang, attempts, null)
+                } catch (e: PrintException) {
+                    attempts += Attempt(t.name, e.message); last = e
+                    if (e.kind == ErrorKind.CANCELLED) throw e
+                    if (e.delivery != DeliveryState.NOT_SENT) {
+                        val uncertain = PrintException(e.kind,
+                            "Delivery uncertain; some pages may have printed. Automatic resend stopped. Check printer before manually retrying. ${e.message}", e)
+                        return JobResult(false, null, total, lang, attempts, uncertain)
+                    }
+                }
+            }
+            return JobResult(false, null, total, lang, attempts, last)
+        } catch (e: PrintException) {
+            if (e.kind == ErrorKind.CANCELLED) throw e
+            return JobResult(false, null, 0, lang, attempts, e)
+        } finally { spool.delete() }
+    }
+}
+
+fun defaultTransport(ep: PrinterEndpoint, kind: TransportKind): Transport = when (kind) {
+    TransportKind.RAW_9100 -> RawTcpTransport(ep.host, ep.rawPort)
+    TransportKind.LPD -> LpdTransport(ep.host, ep.lpdPort, ep.lpdQueue)
+    TransportKind.IPP -> IppTransport(requireNotNull(ep.ippUri) { "IPP URI required" },
+        ep.forcedLanguage ?: DriverProfiles.byId(ep.profileId)?.languages?.first() ?: PageLanguage.PWG_RASTER)
+}

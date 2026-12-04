@@ -1,0 +1,66 @@
+INSTRUMENTATION_STATUS: class=app.uprint.android.PrintingInstrumentedTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=3
+INSTRUMENTATION_STATUS: stream=
+app.uprint.android.PrintingInstrumentedTest:
+INSTRUMENTATION_STATUS: test=storePersistsConfigurablePortsAndPostscriptSelection
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=app.uprint.android.PrintingInstrumentedTest
+INSTRUMENTATION_STATUS: current=1
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=3
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=storePersistsConfigurablePortsAndPostscriptSelection
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=app.uprint.android.PrintingInstrumentedTest
+INSTRUMENTATION_STATUS: current=2
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=3
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=pdfBandsRenderTwoPagesWithCorrectPolarityAndCleanup
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=app.uprint.android.PrintingInstrumentedTest
+INSTRUMENTATION_STATUS: current=2
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=3
+INSTRUMENTATION_STATUS: stream=.
+INSTRUMENTATION_STATUS: test=pdfBandsRenderTwoPagesWithCorrectPolarityAndCleanup
+INSTRUMENTATION_STATUS_CODE: 0
+INSTRUMENTATION_STATUS: class=app.uprint.android.PrintingInstrumentedTest
+INSTRUMENTATION_STATUS: current=3
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=3
+INSTRUMENTATION_STATUS: stream=
+INSTRUMENTATION_STATUS: test=nativePrintMenuDiscoversSavedPrinterAndSubmitsTwoPages
+INSTRUMENTATION_STATUS_CODE: 1
+INSTRUMENTATION_STATUS: class=app.uprint.android.PrintingInstrumentedTest
+INSTRUMENTATION_STATUS: current=3
+INSTRUMENTATION_STATUS: id=AndroidJUnitRunner
+INSTRUMENTATION_STATUS: numtests=3
+INSTRUMENTATION_STATUS: stack=java.net.SocketException: Socket closed
+	at java.net.PlainSocketImpl.socketAccept(PlainSocketImpl.java:213)
+	at java.net.AbstractPlainSocketImpl.accept(AbstractPlainSocketImpl.java:451)
+	at java.net.ServerSocket.implAccept(ServerSocket.java:547)
+	at java.net.ServerSocket.accept(ServerSocket.java:515)
+	at app.uprint.android.PrintingInstrumentedTest.nativePrintMenuDiscoversSavedPrinterAndSubmitsTwoPages$lambda$5(PrintingInstrumentedTest.kt:63)
+	at app.uprint.android.PrintingInstrumentedTest.$r8$lambda$2NWqXOOdL5WdPQeF9WjRRfccTzg(Unknown Source:0)
+	at app.uprint.android.PrintingInstrumentedTest$$ExternalSyntheticLambda0.run(D8$$SyntheticClass:0)
+	at java.lang.Thread.run(Thread.java:923)
+
+INSTRUMENTATION_STATUS: stream=
+Process crashed while executing nativePrintMenuDiscoversSavedPrinterAndSubmitsTwoPages(app.uprint.android.PrintingInstrumentedTest):
+java.net.SocketException: Socket closed
+	at java.net.PlainSocketImpl.socketAccept(PlainSocketImpl.java:213)
+	at java.net.AbstractPlainSocketImpl.accept(AbstractPlainSocketImpl.java:451)
+	at java.net.ServerSocket.implAccept(ServerSocket.java:547)
+	at java.net.ServerSocket.accept(ServerSocket.java:515)
+	at app.uprint.android.PrintingInstrumentedTest.nativePrintMenuDiscoversSavedPrinterAndSubmitsTwoPages$lambda$5(PrintingInstrumentedTest.kt:63)
+	at app.uprint.android.PrintingInstrumentedTest.$r8$lambda$2NWqXOOdL5WdPQeF9WjRRfccTzg(Unknown Source:0)
+	at app.uprint.android.PrintingInstrumentedTest$$ExternalSyntheticLambda0.run(D8$$SyntheticClass:0)
+	at java.lang.Thread.run(Thread.java:923)
+
+INSTRUMENTATION_STATUS: test=nativePrintMenuDiscoversSavedPrinterAndSubmitsTwoPages
+INSTRUMENTATION_STATUS_CODE: -2
+INSTRUMENTATION_RESULT: shortMsg=Process crashed.
+INSTRUMENTATION_CODE: 0

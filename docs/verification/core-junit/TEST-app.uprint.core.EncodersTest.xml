@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="app.uprint.core.EncodersTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-11-11T11:01:15" hostname="f624ec0dce25" time="0.884">
+  <properties/>
+  <testcase name="pclStreamIsStructurallyValidAndLossless" classname="app.uprint.core.EncodersTest" time="0.694"/>
+  <testcase name="ascii85RoundTrip" classname="app.uprint.core.EncodersTest" time="0.04"/>
+  <testcase name="ditherProducesBlackForDarkAndWhiteForLight" classname="app.uprint.core.EncodersTest" time="0.002"/>
+  <testcase name="packBitsRoundTrip" classname="app.uprint.core.EncodersTest" time="0.001"/>
+  <testcase name="postscriptStreamDecodesToOriginal" classname="app.uprint.core.EncodersTest" time="0.142"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

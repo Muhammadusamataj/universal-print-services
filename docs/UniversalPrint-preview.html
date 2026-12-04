@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Universal Print — UI preview</title>
+<style>
+:root{--paper:#f6f1e7;--card:#fffdf8;--ink:#1b1a17;--mute:#6f6a5e;--line:#d9d1bf;--accent:#0d5c4b;--warn:#a4411c;--bg:#d8d2c4}
+@media (prefers-color-scheme:dark){:root{--paper:#1c1b18;--card:#262420;--ink:#f1ece0;--mute:#a39c8b;--line:#3b3830;--accent:#59c3a5;--warn:#e58a5f;--bg:#0e0d0b}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 Georgia,'Times New Roman',serif;display:flex;min-height:100vh;align-items:center;justify-content:center;padding:16px}
+.wrap{display:flex;gap:32px;align-items:flex-start;flex-wrap:wrap;justify-content:center}
+.phone{width:360px;height:720px;background:var(--paper);border:1px solid var(--line);border-radius:28px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 18px 50px rgba(0,0,0,.25)}
+.top{padding:18px 20px 10px;border-bottom:1px dashed var(--line)}
+.top h1{margin:0;font-size:22px;letter-spacing:.2px}.top small{font:11px ui-monospace,Menlo,monospace;color:var(--mute);text-transform:uppercase;letter-spacing:1px}
+.body{flex:1;overflow:auto;padding:14px 16px}
+.mono{font-family:ui-monospace,Menlo,Consolas,monospace}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:10px}
+.card h3{margin:0 0 2px;font-size:16px}.meta{font:12px ui-monospace,Menlo,monospace;color:var(--mute)}
+.tag{display:inline-block;font:11px ui-monospace,Menlo,monospace;padding:2px 7px;border:1px solid var(--line);border-radius:99px;margin-top:6px}
+.tag.warn{color:var(--warn);border-color:var(--warn)}.tag.ok{color:var(--accent);border-color:var(--accent)}
+button,input,select{font:inherit;color:inherit}
+.btn{background:var(--ink);color:var(--paper);border:0;border-radius:8px;padding:10px 14px;cursor:pointer}
+.btn.alt{background:transparent;color:var(--ink);border:1px solid var(--line)}.btn:disabled{opacity:.4;cursor:default}
+input,select{width:100%;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--card);margin:4px 0 10px}
+label{font:11px ui-monospace,Menlo,monospace;color:var(--mute);text-transform:uppercase;letter-spacing:.8px}
+.nav{display:flex;border-top:1px solid var(--line)}.nav button{flex:1;padding:12px 0;background:none;border:0;cursor:pointer;font:12px ui-monospace,Menlo,monospace;color:var(--mute);text-transform:uppercase;letter-spacing:.8px}
+.nav button.on{color:var(--ink);box-shadow:inset 0 -3px 0 var(--accent)}
+.log{white-space:pre-wrap;font:12.5px/1.5 ui-monospace,Menlo,monospace;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px;min-height:60px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.chip{border:1px solid var(--line);border-radius:99px;padding:6px 12px;cursor:pointer;background:var(--card)}.chip.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+.bar{height:8px;background:var(--line);border-radius:8px;overflow:hidden;margin:10px 0}.bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .2s}
+.side{max-width:330px;font-size:14px;color:var(--mute)}.side b{color:var(--ink)}
+.banner{background:var(--ink);color:var(--paper);font:11px ui-monospace,Menlo,monospace;text-align:center;padding:5px}
+</style></head><body>
+<div class="wrap">
+<div class="phone">
+  <div class="banner">PREVIEW · simulated data · nothing is sent to a real printer</div>
+  <div class="top"><small id="crumb">Printers</small><h1 id="title">Universal Print</h1></div>
+  <div class="body" id="body"></div>
+  <div class="nav"><button data-s="home" class="on">Printers</button><button data-s="add">Add</button><button data-s="print">Print</button></div>
+</div>
+<div class="side">
+  <p><b>What this shows.</b> The three screens of the Android app: saved printers, add-by-IP with real-protocol diagnostics, and printing with only the options the selected printer supports.</p>
+  <p><b>Honest status.</b> The engine behind it (PCL5/PostScript, RAW 9100, LPD) is built and tested on simulators. The LaserJet 3390 shows as <span class="mono">PROTOCOL_COMPATIBLE_UNTESTED</span> until a physical test is recorded.</p>
+  <p>Try: <b>Add</b> → Test connection → Save, then <b>Print</b>.</p>
+</div>
+</div>
+<script>
+const S={screen:'home',printers:[{id:1,name:'HP LaserJet 3390 (2146D2)',host:'192.168.10.24',profile:'HP LaserJet 3390/3392 (PCL5e raster)',status:'PROTOCOL_COMPATIBLE_UNTESTED',duplex:false}],
+ found:[{name:'HP LaserJet 3390 (2146D2)',host:'192.168.10.24',type:'_pdl-datastream._tcp'}],sel:0,paper:'A4',copies:1,file:null,job:null,log:'',tested:false,host:'192.168.10.24',nm:'',busy:false};
+const $=s=>document.querySelector(s),body=$('#body');
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function render(){
+ document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('on',b.dataset.s===S.screen));
+ $('#crumb').textContent={home:'Printers',add:'Add printer',print:'Print'}[S.screen];
+ if(S.screen==='home')home();else if(S.screen==='add')add();else prn();
+}
+function home(){
+ body.innerHTML='<label>My printers</label>'+(S.printers.length?S.printers.map((p,i)=>`<div class="card"><h3>${esc(p.name)}${i===S.sel?' ✓':''}</h3><div class="meta">${esc(p.host)} · ${esc(p.profile)}</div><span class="tag warn">${esc(p.status)}</span><div class="row" style="margin-top:8px"><button class="btn alt" data-a="use" data-i="${i}">Select</button><button class="btn alt" data-a="rm" data-i="${i}">Remove</button></div></div>`).join(''):'<p class="meta">None yet. Add one by IP — discovery is optional.</p>')
+ +'<label>Found on network (not verified as printable)</label>'+S.found.map(f=>`<div class="card"><h3>${esc(f.name)}</h3><div class="meta">${esc(f.host)} · ${esc(f.type)}</div><div class="row" style="margin-top:8px"><button class="btn alt" data-a="addf" data-h="${esc(f.host)}" data-n="${esc(f.name)}">Add…</button></div></div>`).join('');
+}
+function add(){
+ body.innerHTML=`<label>IP address or hostname</label><input id="h" value="${esc(S.host)}"><label>Name (optional)</label><input id="n" value="${esc(S.nm)}" placeholder="e.g. Office LaserJet">
+ <div class="row"><button class="btn" id="t" ${S.busy?'disabled':''}>${S.busy?'Testing…':'Test connection'}</button><button class="btn alt" id="sv" ${S.tested?'':'disabled'}>Save printer</button></div>
+ <p></p><div class="log" id="lg">${esc(S.log||'Tests ports 9100 / 515 / 631 / 80, then asks the printer for its model via PJL. A web page alone does not prove it can print.')}</div>`;
+ $('#h').oninput=e=>S.host=e.target.value.trim();$('#n').oninput=e=>S.nm=e.target.value;
+ $('#t').onclick=test;$('#sv').onclick=()=>{S.printers.push({id:Date.now(),name:S.nm||'HP LaserJet 3390 (2146D2)',host:S.host,profile:'HP LaserJet 3390/3392 (PCL5e raster)',status:'PROTOCOL_COMPATIBLE_UNTESTED',duplex:false});S.sel=S.printers.length-1;go('home')};
+}
+async function test(){
+ S.busy=true;S.tested=false;S.log='';render();
+ const lines=['Port 9100: open (14 ms)','Port 515: open (11 ms)','Port 631: closed (ConnectException) — no IPP','Port 80: open (22 ms)','PJL: HP LaserJet 3390 · Ready','Raw 9100 available; LPD as fallback.','Driver: HP LaserJet 3390/3392 (PCL5e raster) [PROTOCOL_COMPATIBLE_UNTESTED]'];
+ for(const l of lines){await new Promise(r=>setTimeout(r,330));S.log+=(S.log?'\n':'')+l;const lg=$('#lg');if(lg)lg.textContent=S.log}
+ S.busy=false;S.tested=true;render();
+}
+function prn(){
+ const p=S.printers[S.sel];
+ if(!p){body.innerHTML='<p class="meta">Select a printer first.</p>';return}
+ body.innerHTML=`<label>Printer</label><div class="card"><h3>${esc(p.name)}</h3><div class="meta">${esc(p.host)}</div></div>
+ <label>File</label><div class="row"><button class="btn alt" id="f">${S.file?'Change file':'Choose PDF / image / text'}</button><span class="meta">${esc(S.file||'')}</span></div><p></p>
+ <label>Paper</label><div class="row">${['A4','Letter','Legal'].map(x=>`<span class="chip ${S.paper===x?'on':''}" data-p="${x}">${x}</span>`).join('')}</div><p></p>
+ <label>Copies</label><div class="row"><button class="btn alt" id="m">−</button><span class="mono">${S.copies}</span><button class="btn alt" id="pl">+</button></div><p></p>
+ <div class="meta">Duplex: not offered — profile does not support it. Colour: monochrome printer.</div><p></p>
+ <div class="row"><button class="btn" id="go" ${(!S.file||S.job)?'disabled':''}>Print</button><button class="btn alt" id="cx" ${S.job?'':'disabled'}>Cancel</button></div>
+ <div class="bar"><i id="pb" style="width:${S.job?S.job.pct:0}%"></i></div><div class="log" id="st">${esc(S.job?S.job.msg:S.msg||'')}</div>`;
+ $('#f').onclick=()=>{const f=prompt('Pretend file name:','invoice-0042.pdf');if(f){S.file=f;S.msg='';prn()}};
+ document.querySelectorAll('[data-p]').forEach(e=>e.onclick=()=>{S.paper=e.dataset.p;prn()});
+ $('#m').onclick=()=>{S.copies=Math.max(1,S.copies-1);prn()};$('#pl').onclick=()=>{S.copies=Math.min(99,S.copies+1);prn()};
+ $('#go').onclick=run;$('#cx').onclick=()=>{if(S.job)S.job.cancel=true};
+}
+function run(){
+ S.job={pct:0,msg:'Rendering page 1/3…',cancel:false};prn();
+ const steps=[[15,'Rendering page 1/3…'],[35,'Rendering page 2/3…'],[55,'Rendering page 3/3…'],[75,'Sending 120 / 640 KB via RAW 192.168.10.24:9100'],[100,'Sending 640 / 640 KB via RAW 192.168.10.24:9100']];let i=0;
+ const t=setInterval(()=>{
+  if(!S.job){clearInterval(t);return}
+  if(S.job.cancel){clearInterval(t);S.job=null;S.msg='Cancelled';prn();return}
+  const[p,m]=steps[i++];S.job.pct=p;S.job.msg=m;const pb=$('#pb'),st=$('#st');if(pb)pb.style.width=p+'%';if(st)st.textContent=m;
+  if(i>=steps.length){clearInterval(t);S.job=null;S.msg='Sent to printer via RAW 192.168.10.24:9100 (simulated).\nSent ≠ printed: check the paper tray.';prn()}
+ },650);
+}
+function go(s){S.screen=s;render()}
+document.querySelectorAll('.nav button').forEach(b=>b.onclick=()=>go(b.dataset.s));
+body.addEventListener('click',e=>{const t=e.target.closest('[data-a]');if(!t)return;const a=t.dataset.a,i=+t.dataset.i;
+ if(a==='use'){S.sel=i;render()}else if(a==='rm'){S.printers.splice(i,1);S.sel=0;render()}else if(a==='addf'){S.host=t.dataset.h;S.nm=t.dataset.n;S.log='';S.tested=false;go('add')}});
+render();
+</script></body></html>

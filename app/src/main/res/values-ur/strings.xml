@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">یونیورسل پرنٹ</string>
+
+    <!-- Home -->
+    <string name="enable_service">اینڈرائیڈ پرنٹ سروس آن کریں</string>
+    <string name="my_printers">میرے پرنٹرز</string>
+    <string name="no_printers">ابھی کوئی پرنٹر نہیں۔ \"پرنٹر شامل کریں\" دبائیں اور اس کا IP ایڈریس لکھیں۔</string>
+    <string name="add_printer">پرنٹر شامل کریں</string>
+    <string name="print_action">پرنٹ…</string>
+    <string name="edit">ترمیم</string>
+    <string name="remove">ہٹائیں</string>
+    <string name="remove_confirm_title">پرنٹر ہٹائیں؟</string>
+    <string name="remove_confirm_body">%1$s اس فون سے ہٹا دیا جائے گا۔</string>
+    <string name="cancel">منسوخ</string>
+    <string name="found_on_network">نیٹ ورک پر ملے (پرنٹ کی تصدیق نہیں ہوئی)</string>
+    <string name="searching">وائی فائی نیٹ ورک پر تلاش جاری ہے…</string>
+    <string name="history">ہسٹری</string>
+    <string name="settings">سیٹنگز</string>
+    <string name="back">واپس</string>
+    <string name="printer_selected">منتخب</string>
+
+    <!-- Print -->
+    <string name="print_title">پرنٹ</string>
+    <string name="printer_label">پرنٹر: %1$s</string>
+    <string name="none_selected">کوئی منتخب نہیں</string>
+    <string name="choose_file">فائل منتخب کریں (PDF / تصویر / ٹیکسٹ)</string>
+    <string name="change_file">فائل تبدیل کریں</string>
+    <string name="test_page">بلٹ اِن 2 صفحات کا ٹیسٹ</string>
+    <string name="test_doc_name">بلٹ اِن ٹیسٹ صفحہ</string>
+    <string name="paper">کاغذ</string>
+    <string name="copies">کاپیاں: %1$d</string>
+    <string name="pages_label">صفحات (خالی = سب)</string>
+    <string name="pages_hint">مثلاً 1-3, 5</string>
+    <string name="no_duplex">اس پرنٹر پر دونوں طرف پرنٹ دستیاب نہیں۔</string>
+    <string name="preview">پیش نظارہ</string>
+    <string name="preview_page">صفحہ %1$d از %2$d</string>
+    <string name="preview_note">پیش نظارہ بالکل وہی دکھاتا ہے جو پرنٹر کو جائے گا: بلیک اینڈ وائٹ۔</string>
+    <string name="prev">‹ پچھلا</string>
+    <string name="next">اگلا ›</string>
+    <string name="print_button">پرنٹ کریں</string>
+    <string name="status_rendering">تیار ہو رہا ہے…</string>
+    <string name="status_rendered">صفحہ %1$d/%2$d تیار</string>
+    <string name="status_sending">بھیجا جا رہا ہے %1$d / %2$d KB</string>
+    <string name="status_sent">%1$s کے ذریعے پرنٹر کو بھیج دیا۔ بھیجنے کا مطلب پرنٹ ہونا نہیں: کاغذ کی ٹرے چیک کریں۔</string>
+    <string name="status_failed">ناکام: %1$s</string>
+    <string name="status_cancelled">منسوخ ہو گیا</string>
+    <string name="pick_printer_first">پہلے پرنٹر شامل کر کے منتخب کریں۔</string>
+
+    <!-- Add / edit printer -->
+    <string name="edit_printer">پرنٹر میں ترمیم</string>
+    <string name="host_label">IP / ہوسٹ نیم (مثلاً 192.168.10.24)</string>
+    <string name="name_label">نام (اختیاری)</string>
+    <string name="connection_type">کنکشن کی قسم</string>
+    <string name="raw_port">RAW پورٹ</string>
+    <string name="lpd_port">LPD پورٹ</string>
+    <string name="lpd_queue">LPD قطار</string>
+    <string name="test_conn">کنکشن ٹیسٹ کریں / ڈرائیور پہچانیں</string>
+    <string name="testing">ٹیسٹ ہو رہا ہے…</string>
+    <string name="testing_log">کنکشن اور پرنٹر کی زبان جانچی جا رہی ہے…</string>
+    <string name="conn_failed">کنکشن ٹیسٹ ناکام: %1$s</string>
+    <string name="select_driver">ڈرائیور منتخب کریں (خود صرف تب چنیں جب پرنٹر کی زبان معلوم ہو)</string>
+    <string name="fallback_note">غیر یقینی ترسیل کے بعد خودکار دوسرا طریقہ نہیں آزمایا جاتا۔ RAW/LPD کاغذ پر پرنٹ کی تصدیق نہیں کرتے۔</string>
+    <string name="save_printer">پرنٹر محفوظ کریں</string>
+    <string name="save_failed">محفوظ نہیں ہو سکا: %1$s</string>
+
+    <!-- History -->
+    <string name="history_empty">ابھی تک کوئی پرنٹ نہیں۔</string>
+    <string name="history_clear">ہسٹری صاف کریں</string>
+    <string name="history_pages">%1$d صفحات • %2$d کاپیاں</string>
+    <string name="history_all_pages">تمام صفحات • %1$d کاپیاں</string>
+    <string name="history_ok">بھیج دیا</string>
+    <string name="history_fail">ناکام</string>
+    <string name="history_note">ہسٹری صرف اسی فون پر محفوظ ہے۔</string>
+    <string name="source_system">اینڈرائیڈ پرنٹ مینو سے</string>
+
+    <!-- Settings -->
+    <string name="data_title">استعمال کا ڈیٹا</string>
+    <string name="data_switch">گمنام استعمال کا ڈیٹا شیئر کریں</string>
+    <string name="data_pending">اس فون پر %1$d ریکارڈ محفوظ ہیں</string>
+    <string name="data_server_off">اس بلڈ میں اپلوڈ سرور سیٹ نہیں، اس لیے ڈیٹا اسی فون پر رہتا ہے۔</string>
+    <string name="data_server_on">فون آن لائن ہونے پر محفوظ ریکارڈ اپلوڈ ہو جاتے ہیں۔</string>
+    <string name="data_view">میرا ڈیٹا دیکھیں / ایکسپورٹ کریں</string>
+    <string name="data_delete">میرا ڈیٹا ڈیلیٹ کریں</string>
+    <string name="data_deleted">آپ کا استعمال کا ڈیٹا ڈیلیٹ ہو گیا۔</string>
+    <string name="language_title">زبان</string>
+    <string name="language_body">ایپ آپ کے فون کی زبان استعمال کرتی ہے (English / اردو)۔</string>
+    <string name="open_language">ایپ کی زبان تبدیل کریں</string>
+    <string name="about_title">ایپ کے بارے میں</string>
+    <string name="about_body">ورژن %1$s۔ کوئی اشتہار نہیں۔ پرنٹنگ آپ کے وائی فائی/LAN پر آف لائن کام کرتی ہے۔</string>
+
+    <!-- Onboarding and consent -->
+    <string name="ob_title">یونیورسل پرنٹ میں خوش آمدید</string>
+    <string name="ob_step1">1۔ فون کو اسی وائی فائی سے جوڑیں جس پر پرنٹر ہے۔</string>
+    <string name="ob_step2">2۔ پرنٹر کو اس کے IP ایڈریس سے شامل کریں (یہ پرنٹر کے نیٹ ورک کنفیگریشن صفحے پر لکھا ہوتا ہے)۔</string>
+    <string name="ob_step3">3۔ اس ایپ سے پرنٹ کریں، یا پرنٹ سروس آن کر کے کسی بھی ایپ کے Print/Share مینو سے۔</string>
+    <string name="ob_data_title">ایپ بہتر بنانے میں مدد کریں؟</string>
+    <string name="ob_data_body">آپ کی اجازت سے ایپ گمنام استعمال کا ریکارڈ رکھتی ہے: ایپ کھولنا، پرنٹ کامیاب ہوا یا ناکام، ڈرائیور کی قسم، کنکشن کی قسم، غلطی کی قسم، صفحات اور کاپیوں کی تعداد، ایپ ورژن، فون ماڈل، اینڈرائیڈ ورژن اور زبان۔ آپ کے دستاویزات، فائلوں کے نام، پرنٹر کے ایڈریس، نام، رابطے یا لوکیشن کبھی ریکارڈ نہیں ہوتے۔ آف لائن ہونے پر ریکارڈ فون میں رہتے ہیں اور انٹرنیٹ ملنے پر بھیجے جاتے ہیں۔ آپ سیٹنگز میں کسی بھی وقت اسے بدل سکتے ہیں۔</string>
+    <string name="ob_allow">اجازت دیں</string>
+    <string name="ob_deny">اجازت نہ دیں</string>
+
+    <!-- Updates -->
+    <string name="updates_title">اپ ڈیٹس</string>
+    <string name="check_updates">اپ ڈیٹ چیک کریں</string>
+    <string name="up_to_date">آپ کے پاس تازہ ترین ورژن ہے۔</string>
+    <string name="update_title">نیا اپ ڈیٹ دستیاب: %1$s</string>
+    <string name="update_now">اپ ڈیٹ کریں</string>
+    <string name="later">بعد میں</string>
+    <string name="update_downloading">ڈاؤن لوڈ ہو رہا ہے… %1$d%%</string>
+    <string name="update_failed">اپ ڈیٹ ناکام: %1$s</string>
+    <string name="update_permission">یونیورسل پرنٹ کے لیے \"نامعلوم ایپس انسٹال کریں\" کی اجازت دیں، پھر دوبارہ اپ ڈیٹ دبائیں۔</string>
+    <string name="updates_play">اپ ڈیٹس گوگل پلے کے ذریعے آتے ہیں۔</string>
+    <string name="updates_not_configured">اس بلڈ میں GitHub ریپو سیٹ نہیں، اس لیے اپ ڈیٹ چیک بند ہے۔</string>
+    <string name="data_export_title">میرا استعمال کا ڈیٹا</string>
+    <string name="ok">ٹھیک ہے</string>
+    <string name="data_share">شیئر کریں</string>
+</resources>

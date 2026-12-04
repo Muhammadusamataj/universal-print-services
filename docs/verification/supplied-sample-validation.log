@@ -1,0 +1,2 @@
+test-2pages-hp3390.pcl: 2 pages; every decoded row matches the cropped supplied PostScript source
+test-2pages-generic.pcl: 2 pages; every decoded row matches the cropped supplied PostScript source

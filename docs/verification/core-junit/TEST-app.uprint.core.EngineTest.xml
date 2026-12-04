@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="app.uprint.core.EngineTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-11-11T11:01:16" hostname="f624ec0dce25" time="1.313">
+  <properties/>
+  <testcase name="fallsBackToLpdWhenRawPortClosed" classname="app.uprint.core.EngineTest" time="0.303"/>
+  <testcase name="reportsFailureWhenEverythingIsDown" classname="app.uprint.core.EngineTest" time="0.047"/>
+  <testcase name="multiPageJobReachesMockPrinterAsValidPcl" classname="app.uprint.core.EngineTest" time="0.613"/>
+  <testcase name="cancelWhileRenderingStopsJobAndLeavesNoSpool" classname="app.uprint.core.EngineTest" time="0.035"/>
+  <testcase name="postscriptPathWorksEndToEnd" classname="app.uprint.core.EngineTest" time="0.313"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

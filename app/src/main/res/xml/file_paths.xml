@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <!-- Only the user's own data export is shared, from a dedicated cache folder. -->
+    <cache-path name="exports" path="exports/" />
+    <!-- Downloaded GitHub update APK, handed to the system installer. -->
+    <cache-path name="updates" path="updates/" />
+</paths>

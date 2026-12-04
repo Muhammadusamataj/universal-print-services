@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="app.uprint.core.PageOptionsTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-11-11T11:01:18" hostname="f624ec0dce25" time="0.069">
+  <properties/>
+  <testcase name="a4LetterAndLegalUseTheirOwnMediaAndDimensions" classname="app.uprint.core.PageOptionsTest" time="0.065"/>
+  <testcase name="invalidDimensionsAndCopiesFailBeforeAllocationOrSubmission" classname="app.uprint.core.PageOptionsTest" time="0.001"/>
+  <testcase name="cancellingAfterLastRenderedPagePreventsAllTransmission" classname="app.uprint.core.PageOptionsTest" time="0.002"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
