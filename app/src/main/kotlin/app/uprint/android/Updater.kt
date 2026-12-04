@@ -45,7 +45,10 @@ class Updater(private val ctx: Context) {
                 setRequestProperty("User-Agent", "UniversalPrint-Updater")
             }
             try {
-                if (conn.responseCode != 200) throw IllegalStateException("GitHub returned HTTP ${conn.responseCode}")
+                val code = conn.responseCode
+                // The unauthenticated API allows only 60 requests/hour per IP: many phones on one office Wi-Fi can hit it.
+                if (code == 403 || code == 429) return@withContext checkViaWebRedirect(now)
+                if (code != 200) throw IllegalStateException("GitHub returned HTTP $code")
                 val json = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
                 ctx.updateDs.edit { it[lastCheck] = now }
                 if (json.optBoolean("draft") || json.optBoolean("prerelease")) return@withContext null
@@ -59,6 +62,27 @@ class Updater(private val ctx: Context) {
                 UpdateInfo(version, json.optString("body").take(2000), apk.getString("browser_download_url"), apk.optLong("size"), json.optString("html_url"))
             } finally { conn.disconnect() }
         }
+    }
+
+    /**
+     * Rate-limit fallback: github.com/<repo>/releases/latest redirects to .../releases/tag/v<version> (not API-limited;
+     * drafts and pre-releases are never "latest"). The APK must then follow the naming convention
+     * UniversalPrint-<version>-github.apk (see docs/play-store-release.md). Release notes are not available this way.
+     */
+    private suspend fun checkViaWebRedirect(now: Long): UpdateInfo? {
+        val repo = BuildConfig.GITHUB_REPO
+        val conn = (URL("https://github.com/$repo/releases/latest").openConnection() as HttpURLConnection).apply {
+            instanceFollowRedirects = false; connectTimeout = 10_000; readTimeout = 15_000
+            setRequestProperty("User-Agent", "UniversalPrint-Updater")
+        }
+        val location = try { if (conn.responseCode in 300..399) conn.getHeaderField("Location") else null } finally { conn.disconnect() }
+            ?: throw IllegalStateException("GitHub is busy; try again later")
+        ctx.updateDs.edit { it[lastCheck] = now }
+        val tag = location.substringAfter("/releases/tag/", "").substringBefore('?').takeIf { it.isNotBlank() } ?: return null
+        val version = tag.removePrefix("v").removePrefix("V")
+        if (compareVersions(version, BuildConfig.VERSION_NAME) <= 0) return null
+        val apkUrl = "https://github.com/$repo/releases/download/$tag/UniversalPrint-$version-github.apk"
+        return UpdateInfo(version, "", apkUrl, 0L, "https://github.com/$repo/releases/tag/$tag")
     }
 
     /** Downloads the APK into app cache; [progress] gets 0..1. */
