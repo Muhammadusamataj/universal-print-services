@@ -14,6 +14,7 @@ data class DriverProfile(
     val insetPx300: Int = 48,
     val usePjl: Boolean = false,
     val supportsDuplex: Boolean = false,
+    val supportsColor: Boolean = false,
     val papers: Set<PaperSize> = setOf(PaperSize.A4, PaperSize.LETTER, PaperSize.LEGAL),
     val status: CompatStatus,
     val notes: String,

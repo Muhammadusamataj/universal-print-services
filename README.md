@@ -1,10 +1,10 @@
-# UniversalPrint 1.1.0
+# PrintScan Pro 1.3.0 (project: UniversalPrint)
 
-Maujooda Kotlin/Android project ki continuation: ad-free, offline-first in-app printing aur real Android PrintService. **Debug APK build ho chuka hai. Kisi physical printer ki compatibility abhi verified nahin hai.**
+Ad-free document scanner + printer: ML Kit document scanner (Google Play services), offline-first in-app printing (Wi-Fi/LAN, Wi-Fi Direct, USB OTG, Bluetooth SPP) aur real Android PrintService. App ka naam 1.3.0 se "PrintScan Pro" hai; package id `app.uprint.android` wahi hai taake purani installs update ho sakein, aur GitHub release asset ka naam `UniversalPrint-<ver>-github.apk` hi rehta hai (updater isi naam ko dhoondta hai). **Debug APK build ho chuka hai. Kisi physical printer ki compatibility abhi verified nahin hai.**
 
 ## Build
 
-JDK 17 aur Android SDK platform 35 install karein. `local.properties` mein apne SDK ka path set karein, ya `ANDROID_HOME` dein. Wrapper included hai aur Gradle 8.9 distribution checksum pinned hai.
+JDK 17 aur Android SDK platform 36 install karein. `local.properties` mein apne SDK ka path set karein, ya `ANDROID_HOME` dein. Wrapper included hai aur Gradle 8.9 distribution checksum pinned hai.
 
 ```sh
 ./gradlew :core:test :app:assemblePlayDebug :app:lintPlayRelease

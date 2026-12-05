@@ -44,47 +44,82 @@ fun PrintScreen(printer: SavedPrinter?, file: Uri?, onPick: (Uri) -> Unit, onBac
     var status by remember { mutableStateOf("") }
     var token by remember { mutableStateOf<CancellationToken?>(null) }
     var testMode by remember { mutableStateOf(false) }
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { u -> if (u != null) { testMode = false; pagesText = ""; onPick(u) } }
+    val profile = printer?.profile
+    val canColor = profile?.supportsColor == true
+    val canDuplex = profile?.supportsDuplex == true
+    var color by remember(printer?.endpoint?.id) { mutableStateOf(false) }
+    var duplex by remember(printer?.endpoint?.id) { mutableStateOf(Duplex.NONE) }
+    var scale by remember { mutableStateOf(ScaleMode.FIT) }
+    var nUp by remember { mutableIntStateOf(1) }
+    var docMode by remember { mutableStateOf(false) }
+    var officeFile by remember { mutableStateOf(false) }
+    var followToken by remember { mutableStateOf<CancellationToken?>(null) }
+    val isImage = !testMode && file != null && remember(file) { ctx.contentResolver.getType(file)?.startsWith("image/") == true }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { u -> if (u != null) { testMode = false; pagesText = ""; docMode = false; onPick(u) } }
+    var scanTarget by remember { mutableStateOf<android.net.Uri?>(null) }
+    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
+        val u = scanTarget
+        if (ok && u != null) { testMode = false; pagesText = ""; docMode = true; nUp = 1; onPick(u) }
+    }
+    fun plainCamera() { runCatching { runner.newScanTarget() }.onSuccess { (_, u) -> scanTarget = u; camera.launch(u) }.onFailure { status = it.message ?: "" } }
+    // Proper document scanner (crop + filters) when Play services has it; otherwise the plain camera + document mode.
+    val docScanner = rememberDocumentScanner(
+        onScanned = { s -> testMode = false; pagesText = ""; nUp = 1; onPick(ScanStore(ctx).uri(s)) },
+        onUnavailable = { plainCamera() })
 
     // ---- Preview (rendered through the same raster + dither path the printer gets) ----
-    var preview by remember { mutableStateOf<Pair<PageSource, AutoCloseable>?>(null) }
+    var preview by remember { mutableStateOf<Pair<ConfigurableSource, AutoCloseable>?>(null) }
     var previewPage by remember { mutableIntStateOf(0) }
     var previewImg by remember { mutableStateOf<ImageBitmap?>(null) }
     var previewErr by remember { mutableStateOf<String?>(null) }
     var previewLoading by remember { mutableStateOf(false) }
     fun closePreview() { val old = preview; preview = null; if (old != null) CoroutineScope(previewDispatcher).launch { runCatching { old.second.close() } } }
     LaunchedEffect(file, testMode, paper) {
-        closePreview(); previewImg = null; previewErr = null; previewPage = 0
+        closePreview(); previewImg = null; previewErr = null; previewPage = 0; officeFile = false
         if (!testMode && file == null) return@LaunchedEffect
         previewLoading = true
         preview = withContext(previewDispatcher) {
             runCatching { if (testMode) runner.testDocument(paper, PrintRunner.PREVIEW_DPI) else runner.open(file!!, null, paper, PrintRunner.PREVIEW_DPI) }
-                .onFailure { previewErr = it.message ?: it.javaClass.simpleName }.getOrNull()
+                .onFailure { if (it is OfficeDocumentException) officeFile = true else previewErr = it.message ?: it.javaClass.simpleName }.getOrNull()
         }
         if (preview == null) previewLoading = false
     }
-    LaunchedEffect(preview, previewPage) {
+    val documentPages = preview?.first?.documentPages
+    val selection: List<Int>? = documentPages?.let { n -> runCatching { parsePageRanges(pagesText, n)?.flatMap { it.toList() } }.getOrNull() }
+    val renderOptions = RenderOptions(scale, nUp, selection, docMode && isImage)
+    val showColor = color && canColor
+    LaunchedEffect(preview, previewPage, renderOptions, showColor) {
         val p = preview ?: return@LaunchedEffect
-        previewLoading = true
+        previewLoading = true; previewErr = null
         previewImg = withContext(previewDispatcher) {
-            runCatching { PrintRunner.toBitmap(p.first.page(previewPage.coerceIn(0, p.first.pageCount - 1))).asImageBitmap() }
-                .onFailure { previewErr = it.message }.getOrNull()
+            runCatching {
+                p.first.configure(renderOptions)
+                val i = previewPage.coerceIn(0, p.first.pageCount - 1)
+                (if (showColor) PrintRunner.toBitmap(p.first.rgbPage(i, PrintRunner.PREVIEW_DPI, CancellationToken())) else PrintRunner.toBitmap(p.first.page(i))).asImageBitmap()
+            }.onFailure { previewErr = it.message }.getOrNull()
         }
         previewLoading = false
     }
-    DisposableEffect(Unit) { onDispose { token?.cancel(); closePreview() } }
-    val pageCount = preview?.first?.pageCount
-    val rangeError = pageCount?.let { n -> runCatching { parsePageRanges(pagesText, n) }.exceptionOrNull()?.message }
+    DisposableEffect(Unit) { onDispose { token?.cancel(); followToken?.cancel(); closePreview() } }
+    val pageCount = documentPages?.let { n -> ((selection?.size ?: n) + nUp - 1) / nUp }
+    val rangeError = documentPages?.let { n -> runCatching { parsePageRanges(pagesText, n) }.exceptionOrNull()?.message }
 
     Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(stringResource(R.string.print_title), style = MaterialTheme.typography.headlineSmall)
         Text(stringResource(R.string.printer_label, printer?.endpoint?.name ?: stringResource(R.string.none_selected)), style = MaterialTheme.typography.titleSmall)
         if (printer == null) Text(stringResource(R.string.pick_printer_first), color = MaterialTheme.colorScheme.error)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Button(enabled = token == null, onClick = { picker.launch(arrayOf("application/pdf", "image/*", "text/plain")) }) {
+            Button(enabled = token == null, onClick = { picker.launch(arrayOf("application/pdf", "image/*", "text/plain", "application/msword", "application/vnd.openxmlformats-officedocument.*", "application/vnd.ms-*")) }) {
                 Text(stringResource(if (file == null || testMode) R.string.choose_file else R.string.change_file))
             }
+            OutlinedButton(enabled = token == null, onClick = docScanner) { Text(stringResource(R.string.scan_button)) }
             OutlinedButton(enabled = token == null, onClick = { testMode = true; pagesText = "" }) { Text(stringResource(R.string.test_page)) }
+        }
+        if (officeFile) Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
+            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(stringResource(R.string.office_title), style = MaterialTheme.typography.titleSmall)
+                Text(stringResource(R.string.office_body), style = MaterialTheme.typography.bodySmall)
+            }
         }
 
         // Preview card
@@ -115,12 +150,42 @@ fun PrintScreen(printer: SavedPrinter?, file: Uri?, onPick: (Uri) -> Unit, onBac
         OutlinedTextField(pagesText, { pagesText = it.take(100) }, label = { Text(stringResource(R.string.pages_label)) }, placeholder = { Text(stringResource(R.string.pages_hint)) },
             singleLine = true, enabled = token == null, isError = rangeError != null, supportingText = rangeError?.let { { Text(it) } },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii), modifier = Modifier.fillMaxWidth())
-        if (printer?.profile?.supportsDuplex != true) Text(stringResource(R.string.no_duplex), style = MaterialTheme.typography.bodySmall)
+        if (canColor) {
+            Text(stringResource(R.string.color_label), style = MaterialTheme.typography.labelLarge)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(!color, { color = false }, { Text(stringResource(R.string.mono)) }, enabled = token == null)
+                FilterChip(color, { color = true }, { Text(stringResource(R.string.color)) }, enabled = token == null)
+            }
+        }
+        if (canDuplex) {
+            Text(stringResource(R.string.sides_label), style = MaterialTheme.typography.labelLarge)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(Duplex.NONE to R.string.one_sided, Duplex.LONG_EDGE to R.string.long_edge, Duplex.SHORT_EDGE to R.string.short_edge).forEach { (d, label) ->
+                    FilterChip(duplex == d, { duplex = d }, { Text(stringResource(label)) }, enabled = token == null)
+                }
+            }
+        } else Text(stringResource(R.string.no_duplex), style = MaterialTheme.typography.bodySmall)
+        Text(stringResource(R.string.scale_label), style = MaterialTheme.typography.labelLarge)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(ScaleMode.FIT to R.string.scale_fit, ScaleMode.ACTUAL to R.string.scale_actual, ScaleMode.FILL to R.string.scale_fill).forEach { (m, label) ->
+                FilterChip(scale == m, { scale = m }, { Text(stringResource(label)) }, enabled = token == null)
+            }
+        }
+        if (!isImage) {
+            Text(stringResource(R.string.nup_label), style = MaterialTheme.typography.labelLarge)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(1, 2, 4).forEach { n -> FilterChip(nUp == n, { nUp = n; previewPage = 0 }, { Text("$n") }, enabled = token == null) }
+            }
+        } else Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.doc_mode), Modifier.weight(1f)); Switch(docMode, { docMode = it }, enabled = token == null)
+        }
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(enabled = printer != null && (file != null || testMode) && token == null && rangeError == null, onClick = {
+            Button(enabled = printer != null && (file != null || testMode) && !officeFile && token == null && rangeError == null, onClick = {
+                followToken?.cancel(); followToken = null
                 val c = CancellationToken(); token = c; status = ctx.getString(R.string.status_rendering)
                 val p = printer!!; val ranges = pagesText; val cp = copies; val pp = paper; val test = testMode; val uri = file
+                val ro = renderOptions.copy(pages = null); val col = if (showColor) ColorMode.COLOR else ColorMode.MONO; val dx = if (canDuplex) duplex else Duplex.NONE
                 scope.launch {
                     var pages = 0
                     var result: JobResult? = null
@@ -130,9 +195,10 @@ fun PrintScreen(printer: SavedPrinter?, file: Uri?, onPick: (Uri) -> Unit, onBac
                         try {
                             val (src, closer) = if (test) runner.testDocument(pp, p.profile.rasterDpi) else runner.open(uri!!, null, pp, p.profile.rasterDpi, c)
                             try {
-                                val selected = selectPages(src, parsePageRanges(ranges, src.pageCount), src.pageCount)
-                                pages = selected.pageCount
-                                val r = runner.print(p, selected, PrintOptions(pp, cp, Duplex.NONE, "Universal Print"), c, object : JobListener {
+                                val sel = parsePageRanges(ranges, src.documentPages)?.flatMap { it.toList() }
+                                src.configure(ro.copy(pages = sel))
+                                pages = sel?.size ?: src.documentPages
+                                val r = runner.print(p, src, PrintOptions(pp, cp, dx, "PrintScan Pro", color = col), c, object : JobListener {
                                     override fun onRendering(page: Int, total: Int) { scope.launch { status = ctx.getString(R.string.status_rendered, page, total) } }
                                     override fun onSending(bytes: Long, total: Long) { scope.launch { status = ctx.getString(R.string.status_sending, (bytes / 1024).toInt(), (total / 1024).toInt()) } }
                                 })
@@ -145,10 +211,37 @@ fun PrintScreen(printer: SavedPrinter?, file: Uri?, onPick: (Uri) -> Unit, onBac
                     }
                     status = msg; token = null
                     val ok = result?.success == true
+                    if (ok) {
+                        val f = CancellationToken(); followToken = f
+                        val base = msg
+                        val jobId = result?.remoteJobId
+                        val kind = p.endpoint.transportOrder.first()
+                        scope.launch {
+                            withContext(Dispatchers.IO) {
+                                if (jobId != null && kind == TransportKind.IPP) runner.followIppJob(p, jobId, f) { j ->
+                                    val reasons = j.reasons.filter { it != "none" }.joinToString()
+                                    val line = when (j.state) {
+                                        JobProgress.State.PENDING -> ctx.getString(R.string.job_pending)
+                                        JobProgress.State.PRINTING -> ctx.getString(R.string.job_printing)
+                                        JobProgress.State.COMPLETED -> ctx.getString(R.string.job_done)
+                                        JobProgress.State.CANCELED -> ctx.getString(R.string.job_canceled)
+                                        JobProgress.State.ABORTED -> ctx.getString(R.string.job_aborted, reasons)
+                                        JobProgress.State.STOPPED -> ctx.getString(R.string.job_stopped, reasons)
+                                        JobProgress.State.UNKNOWN -> null
+                                    }
+                                    if (line != null) scope.launch { if (followToken === f) status = "$base\n$line" }
+                                }
+                                else if (kind == TransportKind.RAW_9100 || kind == TransportKind.LPD) runner.followPjlPrinter(p, f) { s ->
+                                    if (s.state != PrinterStatus.State.UNKNOWN) scope.launch { if (followToken === f) status = "$base\n" + ctx.getString(R.string.printer_says, s.message) }
+                                }
+                            }
+                        }
+                    }
                     runCatching {
                         history.add(HistoryEntry(System.currentTimeMillis(), p.endpoint.name, docName, pages, cp, ok, msg.lineSequence().first(), "app"))
                         analytics.log("print_result", mapOf("source" to "app", "ok" to ok, "profile" to p.profileId, "transport" to result?.transportUsed?.substringBefore(' '),
                             "error" to errorKind?.name, "pages" to pages, "copies" to cp, "paper" to pp.name, "ranges" to ranges.isNotBlank(),
+                            "color" to (col == ColorMode.COLOR), "duplex" to dx.name, "scale" to ro.scale.name, "nup" to ro.nUp, "doc_mode" to ro.docMode,
                             "input" to if (test) "test" else ctx.contentResolver.getType(uri!!)?.substringBefore('/')))
                     }
                 }
@@ -158,5 +251,9 @@ fun PrintScreen(printer: SavedPrinter?, file: Uri?, onPick: (Uri) -> Unit, onBac
         }
         if (token != null) LinearProgressIndicator(Modifier.fillMaxWidth())
         if (status.isNotEmpty()) Card(Modifier.fillMaxWidth(), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) { Text(status, Modifier.padding(12.dp)) }
+        if (printer != null && token == null) TextButton(onClick = {
+            status = ctx.getString(R.string.status_checking)
+            scope.launch { val s = withContext(Dispatchers.IO) { runner.printerStatus(printer) }; status = ctx.getString(R.string.printer_says, s.message) }
+        }) { Text(stringResource(R.string.check_status)) }
     }
 }

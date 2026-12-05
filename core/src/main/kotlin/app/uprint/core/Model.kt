@@ -19,13 +19,24 @@ enum class PaperSize(val pclCode: Int, val widthMm: Double, val heightMm: Double
 }
 
 enum class Duplex(val pclValue: Int) { NONE(0), LONG_EDGE(1), SHORT_EDGE(2) }
+enum class ColorMode { MONO, COLOR }
 
 data class PrintOptions(
     val paper: PaperSize = PaperSize.A4,
     val copies: Int = 1,
     val duplex: Duplex = Duplex.NONE,
     val jobName: String = "UniversalPrint job",
+    /** COLOR is honoured only by PostScript and PWG (srgb_8) output, and only when the page source can supply colour. */
+    val color: ColorMode = ColorMode.MONO,
 ) { init { require(copies in 1..99) { "copies must be 1..99" } } }
+
+/** One rasterised colour page: 8-bit sRGB, 3 bytes per pixel, rows top to bottom, no padding. Physical-portrait. */
+class RgbPage(val widthPx: Int, val heightPx: Int, val dpi: Int, val data: ByteArray) {
+    init {
+        require(widthPx in 1..20000 && heightPx in 1..20000 && dpi in 1..1200) { "invalid page dimensions/dpi" }
+        require(data.size.toLong() >= 3L * widthPx * heightPx) { "page buffer too small" }
+    }
+}
 
 /**
  * One rasterised page, 1 bit per pixel, MSB first, **1 = black**. Always physical-portrait
@@ -50,10 +61,14 @@ interface PageSource {
     val pageCount: Int
     fun page(index: Int): Mono1Page
     fun page(index: Int, cancel: CancellationToken): Mono1Page { cancel.throwIfCancelled(); return page(index) }
+    /** True if [rgbPage] is implemented. */
+    val supportsColor: Boolean get() = false
+    /** Colour rendering of page [index] at [dpi] (encoders may use a lower dpi for colour than for 1-bit pages). */
+    fun rgbPage(index: Int, dpi: Int, cancel: CancellationToken): RgbPage = throw UnsupportedOperationException("Colour not supported by this source")
 }
 
 enum class PageLanguage { PCL5_RASTER, POSTSCRIPT_RASTER, PWG_RASTER }
-enum class TransportKind { RAW_9100, LPD, IPP }
+enum class TransportKind { RAW_9100, LPD, IPP, USB, BLUETOOTH }
 
 enum class CompatStatus { FULLY_TESTED, PROTOCOL_COMPATIBLE_UNTESTED, PARTIAL, UNSUPPORTED, REQUIRES_VENDOR_DRIVER }
 
@@ -68,6 +83,14 @@ data class PrinterEndpoint(
     val profileId: String? = null,
     val forcedLanguage: PageLanguage? = null,
     val ippUri: String? = null,
+    /** Printer has a working two-sided (duplex) unit: user setting, or advertised by IPP. */
+    val duplex: Boolean = false,
+    /** Printer prints colour: user setting, or advertised by IPP (srgb_8). */
+    val color: Boolean = false,
+    /** IPP/PWG raster resolution negotiated from the printer's advertised list; null = profile default. */
+    val dpi: Int? = null,
+    /** IPP pwg-raster-document-sheet-back (normal, flipped, rotated, manual-tumble), needed for PWG duplex. */
+    val sheetBack: String? = null,
 )
 
 class CancellationToken {

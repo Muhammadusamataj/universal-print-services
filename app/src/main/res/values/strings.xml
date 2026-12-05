@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Universal Print</string>
+    <string name="app_name">PrintScan Pro</string>
 
     <!-- Home -->
     <string name="enable_service">Enable Android Print Service</string>
@@ -90,7 +90,7 @@
     <string name="about_body">Version %1$s. No ads. Printing works offline over your Wi-Fi/LAN.</string>
 
     <!-- Onboarding and consent -->
-    <string name="ob_title">Welcome to Universal Print</string>
+    <string name="ob_title">Welcome to PrintScan Pro</string>
     <string name="ob_step1">1. Connect this phone to the same Wi-Fi as the printer.</string>
     <string name="ob_step2">2. Add the printer by its IP address (shown on the printer\'s network configuration page).</string>
     <string name="ob_step3">3. Print from this app, or from any app\'s Print/Share menu after enabling the Print Service.</string>
@@ -108,10 +108,75 @@
     <string name="later">Later</string>
     <string name="update_downloading">Downloading… %1$d%%</string>
     <string name="update_failed">Update failed: %1$s</string>
-    <string name="update_permission">Allow \"Install unknown apps\" for Universal Print, then tap Update again.</string>
+    <string name="update_permission">Allow \"Install unknown apps\" for PrintScan Pro, then tap Update again.</string>
     <string name="updates_play">Updates are delivered by Google Play.</string>
     <string name="updates_not_configured">No GitHub repository is set in this build, so update checks are off.</string>
     <string name="data_export_title">My usage data</string>
     <string name="ok">OK</string>
     <string name="data_share">Share</string>
+
+    <!-- 1.2 features -->
+    <string name="mode_usb">USB</string>
+    <string name="mode_bt">Bluetooth</string>
+    <string name="usb_none">No USB printer found. Connect the printer with a USB OTG cable, switch it on, then tap Refresh.</string>
+    <string name="refresh">Refresh</string>
+    <string name="bt_permission">Allow Bluetooth (Nearby devices)</string>
+    <string name="bt_none">No paired Bluetooth devices. Pair the printer in Android Bluetooth settings first.</string>
+    <string name="bt_settings">Open Bluetooth settings</string>
+    <string name="bt_note">Bluetooth works only with printers that accept PCL or PostScript over Bluetooth. Receipt and label printers are not supported.</string>
+    <string name="wifi_direct_title">Printer with Wi-Fi Direct?</string>
+    <string name="wifi_direct_body">1. Turn on Wi-Fi Direct on the printer. 2. Connect this phone to the printer\'s DIRECT-… Wi-Fi network (the password is on the printer\'s panel or configuration page). 3. Come back and tap \"Use connected printer\'s address\".</string>
+    <string name="wifi_settings">Open Wi-Fi settings</string>
+    <string name="use_gateway">Use connected printer\'s address</string>
+    <string name="no_gateway">This phone is not connected to a printer\'s Wi-Fi Direct network.</string>
+    <string name="caps_title">Printer features</string>
+    <string name="cap_duplex">Two-sided (duplex) unit installed</string>
+    <string name="cap_color">Colour printer</string>
+    <string name="cap_detected">Detected from the printer.</string>
+    <string name="color_label">Colour</string>
+    <string name="mono">Black and white</string>
+    <string name="color">Colour</string>
+    <string name="sides_label">Sides</string>
+    <string name="one_sided">One-sided</string>
+    <string name="long_edge">Two-sided (book)</string>
+    <string name="short_edge">Two-sided (flip up)</string>
+    <string name="scale_label">Size</string>
+    <string name="scale_fit">Fit to page</string>
+    <string name="scale_actual">Actual size</string>
+    <string name="scale_fill">Fill page</string>
+    <string name="nup_label">Pages per sheet</string>
+    <string name="scan_button">Scan with camera</string>
+    <string name="doc_mode">Document mode (sharper black text)</string>
+    <string name="office_title">Word, Excel and PowerPoint files</string>
+    <string name="office_body">Open the file in its own app (Word, Excel, Google Docs, WPS…), tap Print, then choose PrintScan Pro. Turn on the Print Service first.</string>
+    <string name="status_checking">Checking printer…</string>
+    <string name="printer_says">Printer: %1$s</string>
+    <string name="job_pending">Waiting in the printer\'s queue…</string>
+    <string name="job_printing">Printing…</string>
+    <string name="job_done">Printed ✓</string>
+    <string name="job_canceled">Job cancelled at the printer</string>
+    <string name="job_aborted">Printer could not print the job: %1$s</string>
+    <string name="job_stopped">Printer stopped: %1$s</string>
+    <string name="check_status">Check printer status</string>
+    <string name="set_default">Set as default</string>
+    <string name="default_label">Default</string>
+
+    <!-- 1.3 scanner -->
+    <string name="scan_document">Scan document</string>
+    <string name="my_scans">My scans</string>
+    <string name="scan_new">Scan new document</string>
+    <string name="scan_privacy">Corners are found and straightened automatically; you can crop, rotate and apply filters. Scans are kept only on this phone.</string>
+    <string name="no_scans">No scans yet. Tap \"Scan new document\".</string>
+    <string name="scanner_unavailable">The document scanner needs Google Play services. Using the plain camera instead.</string>
+    <string name="share">Share</string>
+    <string name="save">Save</string>
+    <string name="rename">Rename</string>
+    <string name="rename_failed">Name is empty or already used</string>
+    <string name="delete_scan_title">Delete scan?</string>
+    <string name="scan_exported">Saved to your phone</string>
+    <string name="scan_export_failed">Could not save the file</string>
+    <plurals name="scan_pages">
+        <item quantity="one">%d page</item>
+        <item quantity="other">%d pages</item>
+    </plurals>
 </resources>

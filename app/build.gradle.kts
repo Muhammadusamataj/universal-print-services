@@ -25,7 +25,7 @@ android {
     defaultConfig {
         applicationId = "app.uprint.android"
         minSdk = 26; targetSdk = 36
-        versionCode = 5; versionName = "1.1.0"
+        versionCode = 7; versionName = "1.3.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Ship only the languages the app is actually translated into (libraries bring 80+).
         resourceConfigurations += listOf("en", "ur")
@@ -70,6 +70,8 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.9.3")
     implementation("androidx.datastore:datastore-preferences:1.1.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
+    // CamScanner-style document scanning (edge detection, crop, filters) via Google Play services, on-device.
+    implementation("com.google.android.gms:play-services-mlkit-document-scanner:16.0.0")
     // Google Play in-app updates: only in the Play build.
     "playImplementation"("com.google.android.play:app-update:2.1.0")
     // app-update pulls an old Fragment; 1.3.0+ is required for correct activity results.

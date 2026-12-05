@@ -4,4 +4,8 @@
     <cache-path name="exports" path="exports/" />
     <!-- Downloaded GitHub update APK, handed to the system installer. -->
     <cache-path name="updates" path="updates/" />
+    <!-- Camera document scans: the camera app writes the photo here, then it is printed. -->
+    <cache-path name="scans" path="scans/" />
+    <!-- Saved document scans (app-private), shared only when the user taps Share or Print. -->
+    <files-path name="saved_scans" path="scans/" />
 </paths>

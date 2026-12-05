@@ -27,7 +27,7 @@ AAB dobara banane ke liye:
 ## 2. Play Console mein app banayein
 
 play.google.com/console → **Create app**
-- App name: `Universal Print` · Default language: English (United States) · App · Free
+- App name: `PrintScan Pro` · Default language: English (United States) · App · Free
 - Declarations tick karein.
 
 > **Naye personal developer account ke liye shart:** production se pehle **Closed testing** mein kam az kam **12 testers** ko **14 din** tak app chalani padti hai. Isliye pehle "Testing → Closed testing" track mein yahi AAB upload karein, testers ki email list dein, 14 din baad Production ke liye apply karein. Organization account par yeh shart nahi hai.
@@ -95,7 +95,7 @@ Play policy app ko Play ke bahar se khud update hone ki ijazat nahi deti, is liy
 2. Root `gradle.properties` mein `githubRepo=Muhammadusamataj/universal-print-services` set hai.
 3. `./gradlew :app:assembleGithubRelease` → `app/build/outputs/apk/github/release/app-github-release.apk`
 4. GitHub → Releases → **Draft a new release** → Tag `v1.1.1` (versionName jaisa) → APK ka naam **bilkul** `UniversalPrint-1.1.1-github.apk` rakh kar attach karein → Publish. (Naam ka yeh format zaroori hai: GitHub API busy ho to app isi naam se APK dhoondhti hai.)
-   Command se: `gh release create v1.1.1 UniversalPrint-1.1.1-github.apk --title "Universal Print 1.1.1" --notes "..."`
+   Command se: `gh release create v1.1.1 UniversalPrint-1.1.1-github.apk --title "PrintScan Pro 1.1.1" --notes "..."`
 5. Users ki app din mein do dafa check karti hai. Naya version mile to "Update available" dikhata hai → download → Android ki install screen.
 
 Shartein: release **draft/pre-release na ho**; APK **usi key se sign** ho (warna Android update reject karega); tag ka version installed se bara ho.

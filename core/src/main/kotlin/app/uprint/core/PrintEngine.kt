@@ -3,7 +3,9 @@ package app.uprint.core
 import java.io.File
 
 data class Attempt(val transport: String, val error: String?)
-data class JobResult(val success: Boolean, val transportUsed: String?, val bytes: Long, val language: PageLanguage, val attempts: List<Attempt>, val finalError: PrintException?)
+data class JobResult(val success: Boolean, val transportUsed: String?, val bytes: Long, val language: PageLanguage, val attempts: List<Attempt>, val finalError: PrintException?,
+                     /** IPP job-id when the printer returned one: lets the app follow the job until it is printed. */
+                     val remoteJobId: Int? = null)
 
 interface JobListener {
     fun onRendering(page: Int, total: Int) {}
@@ -16,7 +18,11 @@ interface JobListener {
  * "Success" means the transport submitted all bytes; it cannot prove paper came out.
  */
 class PrintEngine(private val spoolDir: File, private val transportFor: (PrinterEndpoint, TransportKind) -> Transport = ::defaultTransport) {
-    fun print(ep: PrinterEndpoint, profile: DriverProfile, src: PageSource, opts: PrintOptions, cancel: CancellationToken = CancellationToken(), listener: JobListener = object : JobListener {}): JobResult {
+    fun print(ep: PrinterEndpoint, profile: DriverProfile, src: PageSource, requested: PrintOptions, cancel: CancellationToken = CancellationToken(), listener: JobListener = object : JobListener {}): JobResult {
+        // Never send duplex/colour commands to a printer not known to support them.
+        val opts = requested.copy(
+            duplex = if (profile.supportsDuplex) requested.duplex else Duplex.NONE,
+            color = if (profile.supportsColor && src.supportsColor) requested.color else ColorMode.MONO)
         require(src.pageCount in 1..500) { "Document must contain 1..500 pages" }
         val lang = ep.forcedLanguage ?: profile.languages.first()
         cancel.throwIfCancelled()
@@ -33,18 +39,21 @@ class PrintEngine(private val spoolDir: File, private val transportFor: (Printer
                     override fun write(value: Int) { reserve(1); out.write(value) }
                     override fun write(bytes: ByteArray, offset: Int, length: Int) { reserve(length); out.write(bytes, offset, length) }
                 }
-                DriverRegistry().driver(lang).encode(profile, src, opts, bounded, cancel) { p, t -> listener.onRendering(p, t) }
+                val driver = if (lang == PageLanguage.PWG_RASTER) RasterDriver { _, s, o, out, c, cb -> PwgRasterEncoder(ep.sheetBack, profile.rasterDpi).encode(s, o, out, c, cb) }
+                    else DriverRegistry().driver(lang)
+                driver.encode(profile, src, opts, bounded, cancel) { p, t -> listener.onRendering(p, t) }
             }
             val total = spool.length()
             var last: PrintException? = null
             for (kind in ep.transportOrder) {
                 val t = transportFor(ep.copy(forcedLanguage = lang), kind)
+                (t as? IppTransport)?.options = opts
                 cancel.throwIfCancelled()
                 try {
                     t.send(spool, opts.jobName, cancel) { listener.onSending(it, total) }
                     cancel.throwIfCancelled()
                     attempts += Attempt(t.name, null)
-                    return JobResult(true, t.name, total, lang, attempts, null)
+                    return JobResult(true, t.name, total, lang, attempts, null, (t as? IppTransport)?.lastJobId)
                 } catch (e: PrintException) {
                     attempts += Attempt(t.name, e.message); last = e
                     if (e.kind == ErrorKind.CANCELLED) throw e
@@ -67,5 +76,7 @@ fun defaultTransport(ep: PrinterEndpoint, kind: TransportKind): Transport = when
     TransportKind.RAW_9100 -> RawTcpTransport(ep.host, ep.rawPort)
     TransportKind.LPD -> LpdTransport(ep.host, ep.lpdPort, ep.lpdQueue)
     TransportKind.IPP -> IppTransport(requireNotNull(ep.ippUri) { "IPP URI required" },
-        ep.forcedLanguage ?: DriverProfiles.byId(ep.profileId)?.languages?.first() ?: PageLanguage.PWG_RASTER)
+        ep.forcedLanguage ?: DriverProfiles.byId(ep.profileId)?.languages?.first() ?: PageLanguage.PWG_RASTER, ep.dpi ?: 300)
+    TransportKind.USB, TransportKind.BLUETOOTH ->
+        throw PrintException(ErrorKind.BAD_INPUT, "$kind printing needs the Android app's transport", delivery = DeliveryState.NOT_SENT)
 }

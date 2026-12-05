@@ -12,21 +12,33 @@ data class IppValue(val tag: Int, val bytes: ByteArray) {
 }
 data class IppResponse(val status: Int, val requestId: Int, val attributes: Map<String, List<IppValue>>) {
     fun strings(name: String) = attributes[name].orEmpty().map { it.text() }
+    fun int(name: String): Int? = attributes[name]?.firstOrNull()?.integer()
+}
+/** A raw attribute value for requests (tag + encoded bytes); see [IppAttr.int] / [IppAttr.text]. */
+data class IppAttr(val tag: Int, val name: String, val value: ByteArray) {
+    companion object {
+        fun int(tag: Int, name: String, v: Int) = IppAttr(tag, name, java.nio.ByteBuffer.allocate(4).putInt(v).array())
+        fun text(tag: Int, name: String, v: String) = IppAttr(tag, name, v.toByteArray(Charsets.UTF_8))
+    }
 }
 object IppCodec {
-    fun request(operation: Int, id: Int, uri: String, extra: List<Triple<Int, String, String>> = emptyList()): ByteArray {
+    fun request(operation: Int, id: Int, uri: String, extra: List<Triple<Int, String, String>> = emptyList(),
+                operationRaw: List<IppAttr> = emptyList(), job: List<IppAttr> = emptyList()): ByteArray {
         val bytes = ByteArrayOutputStream()
         DataOutputStream(bytes).use { out ->
             out.writeByte(1); out.writeByte(1); out.writeShort(operation); out.writeInt(id); out.writeByte(1)
-            fun attr(tag: Int, name: String, value: String) {
-                val n = name.toByteArray(Charsets.UTF_8); val v = value.toByteArray(Charsets.UTF_8)
+            fun raw(tag: Int, name: String, v: ByteArray) {
+                val n = name.toByteArray(Charsets.UTF_8)
                 require(n.size <= 65535 && v.size <= 65535)
                 out.writeByte(tag); out.writeShort(n.size); out.write(n); out.writeShort(v.size); out.write(v)
             }
+            fun attr(tag: Int, name: String, value: String) = raw(tag, name, value.toByteArray(Charsets.UTF_8))
             attr(0x47, "attributes-charset", "utf-8")
             attr(0x48, "attributes-natural-language", "en")
             attr(0x45, "printer-uri", uri)
             extra.forEach { (tag, name, value) -> attr(tag, name, value) }
+            operationRaw.forEach { raw(it.tag, it.name, it.value) }
+            if (job.isNotEmpty()) { out.writeByte(2); job.forEach { raw(it.tag, it.name, it.value) } } // job-attributes-tag
             out.writeByte(3)
         }
         return bytes.toByteArray()
@@ -56,25 +68,38 @@ class IppClient(private val printerUri: String) {
     private val uri = URI(printerUri).also {
         require(it.scheme in listOf("ipp", "ipps") && !it.host.isNullOrBlank() && it.userInfo == null && it.fragment == null) { "Use ipp(s)://host:port/path without credentials" }
     }
-    fun attributes(cancel: CancellationToken = CancellationToken()): IppResponse = exchange(0x000b, emptyList(), null, cancel) {}
+    fun attributes(cancel: CancellationToken = CancellationToken()): IppResponse = exchange(0x000b, emptyList(), null, cancel, progress = {})
 
-    fun print(file: File, language: PageLanguage, name: String, cancel: CancellationToken, progress: (Long) -> Unit): IppResponse {
+    fun print(file: File, language: PageLanguage, name: String, cancel: CancellationToken,
+              dpi: Int = 300, color: Boolean = false, duplex: Duplex = Duplex.NONE, progress: (Long) -> Unit): IppResponse {
         val attrs = attributes(cancel)
         val mime = language.mime
-        if (mime !in attrs.strings("document-format-supported")) throw PrintException(ErrorKind.BAD_INPUT, "Printer does not advertise $mime", delivery = DeliveryState.NOT_SENT)
+        fun refuse(msg: String): Nothing = throw PrintException(ErrorKind.BAD_INPUT, msg, delivery = DeliveryState.NOT_SENT)
+        if (mime !in attrs.strings("document-format-supported")) refuse("Printer does not advertise $mime")
         if (language == PageLanguage.PWG_RASTER) {
-            if ("sgray_8" !in attrs.strings("pwg-raster-document-type-supported")) throw PrintException(ErrorKind.BAD_INPUT, "PWG sgray_8 is not advertised", delivery = DeliveryState.NOT_SENT)
-            val resolutions = attrs.attributes["pwg-raster-document-resolution-supported"].orEmpty()
-            if (resolutions.none { v -> v.tag == 0x32 && v.bytes.size == 9 && java.nio.ByteBuffer.wrap(v.bytes).let { it.int == 300 && it.int == 300 && it.get().toInt() == 3 } })
-                throw PrintException(ErrorKind.BAD_INPUT, "PWG 300 dpi is not advertised; choose a supported driver", delivery = DeliveryState.NOT_SENT)
+            val type = if (color) "srgb_8" else "sgray_8"
+            if (type !in attrs.strings("pwg-raster-document-type-supported")) refuse("PWG $type is not advertised")
+            if (dpi !in IppCapabilities.pwgResolutions(attrs)) refuse("PWG $dpi dpi is not advertised; test the printer again")
+        }
+        val sides = when (duplex) { Duplex.NONE -> null; Duplex.LONG_EDGE -> "two-sided-long-edge"; Duplex.SHORT_EDGE -> "two-sided-short-edge" }
+        if (sides != null && sides !in attrs.strings("sides-supported")) refuse("Printer does not advertise $sides")
+        val job = buildList {
+            if (sides != null) add(IppAttr.text(0x44, "sides", sides))
+            val mode = if (color) "color" else "monochrome"
+            if (mode in attrs.strings("print-color-mode-supported")) add(IppAttr.text(0x44, "print-color-mode", mode))
         }
         return exchange(2, listOf(Triple(0x42, "requesting-user-name", "uprint"), Triple(0x42, "job-name", name.take(100)),
-            Triple(0x49, "document-format", mime)), file, cancel, progress)
+            Triple(0x49, "document-format", mime)), file, cancel, progress, job)
     }
 
-    private fun exchange(operation: Int, attrs: List<Triple<Int, String, String>>, file: File?, cancel: CancellationToken, progress: (Long) -> Unit): IppResponse {
+    /** Get-Job-Attributes: job-state (3 pending, 4 held, 5 processing, 6 stopped, 7 canceled, 8 aborted, 9 completed). */
+    fun jobState(jobId: Int, cancel: CancellationToken = CancellationToken()): IppResponse =
+        exchange(0x0009, listOf(Triple(0x42, "requesting-user-name", "uprint")), null, cancel, {}, operationRaw = listOf(IppAttr.int(0x21, "job-id", jobId)))
+
+    private fun exchange(operation: Int, attrs: List<Triple<Int, String, String>>, file: File?, cancel: CancellationToken, progress: (Long) -> Unit,
+                         job: List<IppAttr> = emptyList(), operationRaw: List<IppAttr> = emptyList()): IppResponse {
         val id = ids.incrementAndGet()
-        val header = IppCodec.request(operation, id, printerUri, attrs)
+        val header = IppCodec.request(operation, id, printerUri, attrs, operationRaw, job)
         val url = URI(if (uri.scheme == "ipps") "https" else "http", null, uri.host, if (uri.port >= 0) uri.port else 631,
             uri.path.ifEmpty { "/ipp/print" }, uri.query, null).toURL()
         val connection = url.openConnection() as HttpURLConnection
@@ -133,9 +158,40 @@ val PageLanguage.mime: String get() = when (this) {
     PageLanguage.POSTSCRIPT_RASTER -> "application/postscript"
     PageLanguage.PWG_RASTER -> "image/pwg-raster"
 }
-class IppTransport(private val uri: String, private val language: PageLanguage) : Transport {
+class IppTransport(private val uri: String, private val language: PageLanguage, private val dpi: Int = 300) : Transport {
     override val name = "IPP $uri"
+    /** Per-job options, set by the engine before [send]. */
+    var options: PrintOptions = PrintOptions()
+    /** job-id returned by the printer, for status tracking. */
+    var lastJobId: Int? = null; private set
     override fun send(job: File, jobName: String, cancel: CancellationToken, progress: (Long) -> Unit) {
-        IppClient(uri).print(job, language, jobName, cancel, progress)
+        val r = IppClient(uri).print(job, language, jobName, cancel, dpi, options.color == ColorMode.COLOR, options.duplex, progress)
+        lastJobId = r.int("job-id")
+    }
+}
+
+/** What an IPP printer says it can do, used to configure a saved printer. */
+data class IppCapabilities(val pwg: Boolean, val pwgGray: Boolean, val pwgColor: Boolean, val dpi: Int?, val duplex: Boolean,
+                           val sheetBack: String?, val postscript: Boolean, val pcl: Boolean, val model: String?) {
+    companion object {
+        fun pwgResolutions(a: IppResponse): List<Int> = a.attributes["pwg-raster-document-resolution-supported"].orEmpty()
+            .filter { it.tag == 0x32 && it.bytes.size == 9 }
+            .mapNotNull { v -> java.nio.ByteBuffer.wrap(v.bytes).let { b -> val x = b.int; val y = b.int; val units = b.get().toInt(); if (x == y && units == 3) x else null } }
+
+        fun from(a: IppResponse): IppCapabilities {
+            val formats = a.strings("document-format-supported").toSet()
+            val types = a.strings("pwg-raster-document-type-supported").toSet()
+            // Prefer 300 dpi; otherwise the closest advertised resolution in a sane range (e.g. Epson 360, some 600-only).
+            val dpi = pwgResolutions(a).filter { it in 150..600 }.minByOrNull { kotlin.math.abs(it - 300) * 2 + if (it < 300) 1 else 0 }
+            val sides = a.strings("sides-supported")
+            val back = a.strings("pwg-raster-document-sheet-back").firstOrNull()?.takeIf { it in PwgRasterEncoder.SHEET_BACK }
+            return IppCapabilities(
+                pwg = "image/pwg-raster" in formats && dpi != null,
+                pwgGray = "sgray_8" in types, pwgColor = "srgb_8" in types, dpi = dpi,
+                duplex = sides.any { it.startsWith("two-sided") } && ("image/pwg-raster" !in formats || back != null),
+                sheetBack = back,
+                postscript = PageLanguage.POSTSCRIPT_RASTER.mime in formats, pcl = PageLanguage.PCL5_RASTER.mime in formats,
+                model = a.strings("printer-make-and-model").firstOrNull())
+        }
     }
 }

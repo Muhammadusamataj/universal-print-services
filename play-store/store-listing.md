@@ -2,82 +2,102 @@
 
 ## English (en-US) — default
 
-**App name** (max 30): `Universal Print`
+**App name** (max 30): `PrintScan Pro: Scan & Print`
 
 **Short description** (max 80):
-`Print PDFs, photos and text from your phone to Wi-Fi/LAN office printers.`
+`Scan documents to PDF and print to Wi-Fi, USB and office printers. No account.`
 
 **Full description** (max 4000):
 ```
-Universal Print sends documents from your Android phone straight to printers on your Wi-Fi or office network — no cloud, no account, no ads.
+PrintScan Pro is a document scanner and printer app in one. Scan paper documents into clean PDFs, then print them — or any PDF, photo or text file — to printers on your Wi-Fi, office network or USB. No cloud, no account, no ads.
 
 Made for office and shop laser printers that many phone apps don't support, such as older HP LaserJet models that speak PCL or PostScript.
 
-WHAT YOU CAN DO
-• Print PDF files, photos and plain text
-• See a preview of exactly what will print before you send it
-• Choose pages (e.g. 1-3, 5), copies and paper size (A4, Letter, Legal and more)
-• Print from any app: enable the Print Service and pick your printer in Android's Print menu or Share menu
-• Add printers by IP address, or pick one found on your network
-• Edit saved printers when their IP address changes
-• Keep a print history on your phone
-• English and Urdu, light and dark mode
+SCAN
+• Automatic edge detection: corners are found and the page is straightened
+• Crop, rotate, and clean-up filters (black-and-white, grayscale, colour)
+• Many pages in one PDF; import photos from your gallery
+• Your scans stay on your phone: print, share, save or rename them in "My scans"
 
-PRINTER SUPPORT
-• Connections: RAW (port 9100), LPD, IPP/IPPS
-• Printer languages: PCL5 raster, PostScript raster, PWG Raster (IPP)
-• Black-and-white printing
+PRINT
+• Print PDF files, photos, text and your scans
+• Preview exactly what will print before sending
+• Pages (e.g. 1-3, 5), copies, paper size, fit / actual size / fill, 2 or 4 pages per sheet
+• Two-sided printing on printers with a duplex unit
+• Colour printing on PostScript and IPP colour printers
+• See printer status: paper out, jam, toner, job finished
+• Print from any app: turn on the Print Service and choose PrintScan Pro in Android's Print menu
+• Word / Excel files: open them in their own app and use Print → PrintScan Pro
 
-Not supported yet: color printing, two-sided printing, USB, Bluetooth, Wi-Fi Direct, and printers that need a vendor-only driver (for example Canon CAPT/UFR II, Epson ESC/P-R, Samsung SPL, HP host-based inkjets). Please try the built-in 2-page test page first.
+CONNECTIONS
+• Wi-Fi / LAN: RAW (port 9100), LPD, IPP/IPPS — printers on your network are found automatically
+• Wi-Fi Direct (connect to the printer's DIRECT- network, then one tap)
+• USB printers with an OTG cable
+• Bluetooth printers that accept PCL or PostScript
+
+Not supported: printers that need a vendor-only driver (for example Canon CAPT/UFR II, Epson ESC/P-R, Samsung SPL, HP host-based inkjets) unless they also support IPP Everywhere / Mopria; Bluetooth receipt and label printers. Please try the built-in test page first.
 
 PRIVACY
-Your documents go only from your phone to your printer. Anonymous usage statistics are collected only if you allow it, and you can view, export or delete them in Settings.
+Your documents go only from your phone to your printer. Scans are kept on your phone. Anonymous usage statistics are collected only if you allow it, and you can view, export or delete them in Settings.
 ```
 
-**Release notes (What's new)** for 1.1.0:
+**Release notes (What's new)** for 1.3.0:
 ```
-• Print preview and page selection
-• Edit saved printers
-• Print history
-• Urdu language and dark mode
-• Photos now print the right way up
-• Better printer discovery on Wi-Fi
-• Stability fixes
+• New name: PrintScan Pro
+• Document scanner: automatic edges, crop, filters, multi-page PDF
+• My scans: print, share, save and rename your scans
+• Two-sided and colour printing (on printers that support it)
+• Fit / actual size / fill, and 2 or 4 pages per sheet
+• Printer status after printing (paper, jam, toner)
+• USB, Bluetooth and Wi-Fi Direct printers
+• Default printer
 ```
 
 ## Urdu (ur) — add as a translation
 
-**App name:** `یونیورسل پرنٹ`
+**App name:** `پرنٹ اسکین پرو: اسکین اور پرنٹ`
 
 **Short description:**
-`اپنے فون سے وائی فائی/LAN آفس پرنٹرز پر PDF، تصاویر اور ٹیکسٹ پرنٹ کریں۔`
+`دستاویزات اسکین کر کے PDF بنائیں اور وائی فائی، USB اور آفس پرنٹرز پر پرنٹ کریں۔`
 
 **Full description:**
 ```
-یونیورسل پرنٹ آپ کے اینڈرائیڈ فون سے دستاویزات سیدھا آپ کے وائی فائی یا آفس نیٹ ورک والے پرنٹر پر بھیجتا ہے — نہ کلاؤڈ، نہ اکاؤنٹ، نہ اشتہار۔
+پرنٹ اسکین پرو ایک ہی ایپ میں دستاویز اسکینر اور پرنٹر ہے۔ کاغذ کی دستاویزات اسکین کر کے صاف PDF بنائیں، پھر انہیں — یا کوئی بھی PDF، تصویر یا ٹیکسٹ — اپنے وائی فائی، آفس نیٹ ورک یا USB والے پرنٹر پر پرنٹ کریں۔ نہ کلاؤڈ، نہ اکاؤنٹ، نہ اشتہار۔
 
-خاص طور پر آفس اور دکانوں کے لیزر پرنٹرز کے لیے، جیسے پرانے HP LaserJet ماڈل جو PCL یا PostScript استعمال کرتے ہیں۔
+اسکین
+• کونے خود بخود پہچان کر صفحہ سیدھا کیا جاتا ہے
+• کراپ، گھمائیں، اور صفائی کے فلٹر (بلیک اینڈ وائٹ، گرے، رنگین)
+• کئی صفحات ایک PDF میں؛ گیلری سے تصاویر بھی
+• اسکین صرف آپ کے فون پر رہتے ہیں: "میرے اسکین" میں پرنٹ، شیئر، محفوظ یا نام تبدیل کریں
 
-آپ کیا کر سکتے ہیں
-• PDF، تصاویر اور ٹیکسٹ پرنٹ کریں
-• بھیجنے سے پہلے پیش نظارہ دیکھیں کہ بالکل کیا پرنٹ ہوگا
-• صفحات (مثلاً 1-3, 5)، کاپیاں اور کاغذ کا سائز منتخب کریں
-• کسی بھی ایپ سے پرنٹ: پرنٹ سروس آن کریں اور اینڈرائیڈ کے Print یا Share مینو میں اپنا پرنٹر چنیں
-• IP ایڈریس سے پرنٹر شامل کریں یا نیٹ ورک پر ملا ہوا پرنٹر چنیں
-• IP بدلنے پر محفوظ پرنٹر میں ترمیم کریں
-• فون پر پرنٹ ہسٹری
-• اردو اور انگریزی، لائٹ اور ڈارک موڈ
+پرنٹ
+• PDF، تصاویر، ٹیکسٹ اور اسکین پرنٹ کریں
+• بھیجنے سے پہلے پیش نظارہ
+• صفحات، کاپیاں، کاغذ کا سائز، فٹ / اصل سائز / پورا صفحہ، ایک شیٹ پر 2 یا 4 صفحات
+• ڈوپلیکس والے پرنٹرز پر دونوں طرف پرنٹ
+• PostScript اور IPP رنگین پرنٹرز پر رنگین پرنٹ
+• پرنٹر کی حالت: کاغذ ختم، جام، ٹونر، جاب مکمل
+• کسی بھی ایپ سے پرنٹ: پرنٹ سروس آن کریں اور Print مینو میں پرنٹ اسکین پرو چنیں
 
-ابھی دستیاب نہیں: رنگین پرنٹ، دونوں طرف پرنٹ، USB، بلوٹوتھ، Wi-Fi Direct، اور وہ پرنٹرز جن کو کمپنی کا خاص ڈرائیور چاہیے۔ پہلے بلٹ اِن 2 صفحات والا ٹیسٹ ضرور آزمائیں۔
+کنکشن
+• وائی فائی / LAN: RAW، LPD، IPP — نیٹ ورک کے پرنٹرز خود مل جاتے ہیں
+• Wi-Fi Direct، USB (OTG کیبل)، اور PCL/PostScript والے بلوٹوتھ پرنٹرز
+
+دستیاب نہیں: وہ پرنٹرز جن کو کمپنی کا خاص ڈرائیور چاہیے (جب تک وہ IPP Everywhere / Mopria سپورٹ نہ کریں)، اور بلوٹوتھ رسید/لیبل پرنٹرز۔ پہلے ٹیسٹ صفحہ ضرور آزمائیں۔
 
 رازداری
-آپ کے دستاویزات صرف آپ کے فون سے آپ کے پرنٹر تک جاتے ہیں۔ گمنام استعمال کے اعداد و شمار صرف آپ کی اجازت سے جمع ہوتے ہیں۔
+آپ کے دستاویزات صرف آپ کے فون سے آپ کے پرنٹر تک جاتے ہیں۔ اسکین آپ کے فون پر رہتے ہیں۔ گمنام استعمال کے اعداد و شمار صرف آپ کی اجازت سے جمع ہوتے ہیں۔
 ```
 
 ## Category & details
-- **App category:** Tools (or Productivity)
-- **Tags:** Printing, Office tools
+- **App category:** Productivity (or Tools)
+- **Tags:** Document scanner, Printing, Office tools
 - **Contains ads:** No
 - **In-app purchases:** No (for now)
 - **Graphics:** `icon-512.png`, `feature-graphic-1024x500.png` (this folder)
-- **Phone screenshots:** at least 2 (recommended 4–8), 1080×1920 or similar; take them on a phone: Home, Print with preview, Add printer, History, Settings (Urdu).
+- **Phone screenshots:** at least 2 (recommended 4–8), 1080×1920 or similar; take them on a phone: Home, Scanner, My scans, Print with preview, Add printer, Settings (Urdu).
+
+## Data safety — additions for 1.3.0
+- The app itself still collects only the optional, consent-based usage data described in docs/play-store-release.md.
+- The document scanner is Google Play services (ML Kit). Declare per Google's ML Kit data-disclosure guidance: ML Kit may collect device/app diagnostics and usage metrics to Google ("App info and performance → Diagnostics", "App activity"), processed ephemerally, not used for ads. Check the current ML Kit "Google Play's Data safety" page before submitting.
+- New permission: BLUETOOTH_CONNECT (only for printers the user paired; no scanning, no location).

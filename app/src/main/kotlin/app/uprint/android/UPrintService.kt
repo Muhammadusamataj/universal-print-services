@@ -50,10 +50,18 @@ class UPrintService : PrintService() {
         private suspend fun update(id: PrinterId) {
             val printer = store.all().firstOrNull { generatePrinterId(it.endpoint.id) == id }
             if (printer == null) { if (!destroyed) removePrinters(listOf(id)); published.remove(id); return }
-            val ports = printer.endpoint.transportOrder.map {
-                when (it) { TransportKind.RAW_9100 -> printer.endpoint.rawPort; TransportKind.LPD -> printer.endpoint.lpdPort; TransportKind.IPP -> java.net.URI(printer.endpoint.ippUri!!).port.let { port -> if (port < 0) 631 else port } }
+            val ports = printer.endpoint.transportOrder.mapNotNull {
+                when (it) {
+                    TransportKind.RAW_9100 -> printer.endpoint.rawPort; TransportKind.LPD -> printer.endpoint.lpdPort
+                    TransportKind.IPP -> java.net.URI(printer.endpoint.ippUri!!).port.let { port -> if (port < 0) 631 else port }
+                    TransportKind.USB, TransportKind.BLUETOOTH -> null
+                }
             }.distinct()
-            val up = withContext(Dispatchers.IO) { PortProbe.probe(printer.endpoint.host, ports, 1200).any { it.open } }
+            val up = when (printer.endpoint.transportOrder.first()) {
+                TransportKind.USB -> UsbPrinters.find(applicationContext, printer.endpoint.host) != null
+                TransportKind.BLUETOOTH -> BluetoothPrinters.hasPermission(applicationContext) // no cheap reachability check for SPP
+                else -> withContext(Dispatchers.IO) { NetworkUtil.onPrinterNetwork(applicationContext, printer.endpoint.host) { PortProbe.probe(printer.endpoint.host, ports, 1200).any { it.open } } }
+            }
             if (!destroyed) addPrinters(listOf(info(printer, if (up) PrinterInfo.STATUS_IDLE else PrinterInfo.STATUS_UNAVAILABLE)))
         }
         override fun onStartPrinterStateTracking(id: PrinterId) {
@@ -72,7 +80,8 @@ class UPrintService : PrintService() {
             addResolution(PrintAttributes.Resolution("r${prof.rasterDpi}", "${prof.rasterDpi} dpi", prof.rasterDpi, prof.rasterDpi), true)
             val mil = prof.insetPx300 * 1000 / 300
             setMinMargins(PrintAttributes.Margins(mil, mil, mil, mil))
-            setColorModes(PrintAttributes.COLOR_MODE_MONOCHROME, PrintAttributes.COLOR_MODE_MONOCHROME)
+            if (prof.supportsColor) setColorModes(PrintAttributes.COLOR_MODE_MONOCHROME or PrintAttributes.COLOR_MODE_COLOR, PrintAttributes.COLOR_MODE_MONOCHROME)
+            else setColorModes(PrintAttributes.COLOR_MODE_MONOCHROME, PrintAttributes.COLOR_MODE_MONOCHROME)
             val modes = if (prof.supportsDuplex) PrintAttributes.DUPLEX_MODE_NONE or PrintAttributes.DUPLEX_MODE_LONG_EDGE or PrintAttributes.DUPLEX_MODE_SHORT_EDGE else PrintAttributes.DUPLEX_MODE_NONE
             setDuplexModes(modes, PrintAttributes.DUPLEX_MODE_NONE)
         }.build()
@@ -113,7 +122,7 @@ class UPrintService : PrintService() {
             var copy: File? = null
             try {
                 val target = store.all().firstOrNull { generatePrinterId(it.endpoint.id) == jobInfo.printerId }
-                    ?: throw PrintException(ErrorKind.BAD_INPUT, "Printer was removed from Universal Print")
+                    ?: throw PrintException(ErrorKind.BAD_INPUT, "Printer was removed from PrintScan Pro")
                 if (pfd == null) throw PrintException(ErrorKind.BAD_INPUT, "No document data")
                 val paper = paperOf(jobInfo.attributes?.mediaSize)
                 val result = withContext(Dispatchers.IO) {
@@ -133,7 +142,8 @@ class UPrintService : PrintService() {
                                 PrintAttributes.DUPLEX_MODE_LONG_EDGE -> Duplex.LONG_EDGE
                                 PrintAttributes.DUPLEX_MODE_SHORT_EDGE -> Duplex.SHORT_EDGE
                                 else -> Duplex.NONE
-                            }, jobInfo.label), token, object : JobListener {
+                            }, jobInfo.label,
+                            color = if (jobInfo.attributes?.colorMode == PrintAttributes.COLOR_MODE_COLOR) ColorMode.COLOR else ColorMode.MONO), token, object : JobListener {
                             override fun onRendering(page: Int, total: Int) { scope.launch { job.setStatus("Rendering $page/$total"); job.setProgress(0.5f * page / total) } }
                             override fun onSending(bytes: Long, total: Long) { scope.launch { job.setStatus("Submitting; physical output unconfirmed"); job.setProgress(0.5f + 0.5f * bytes / total.coerceAtLeast(1)) } }
                         })

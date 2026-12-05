@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">یونیورسل پرنٹ</string>
+    <string name="app_name">پرنٹ اسکین پرو</string>
 
     <!-- Home -->
     <string name="enable_service">اینڈرائیڈ پرنٹ سروس آن کریں</string>
@@ -90,7 +90,7 @@
     <string name="about_body">ورژن %1$s۔ کوئی اشتہار نہیں۔ پرنٹنگ آپ کے وائی فائی/LAN پر آف لائن کام کرتی ہے۔</string>
 
     <!-- Onboarding and consent -->
-    <string name="ob_title">یونیورسل پرنٹ میں خوش آمدید</string>
+    <string name="ob_title">پرنٹ اسکین پرو میں خوش آمدید</string>
     <string name="ob_step1">1۔ فون کو اسی وائی فائی سے جوڑیں جس پر پرنٹر ہے۔</string>
     <string name="ob_step2">2۔ پرنٹر کو اس کے IP ایڈریس سے شامل کریں (یہ پرنٹر کے نیٹ ورک کنفیگریشن صفحے پر لکھا ہوتا ہے)۔</string>
     <string name="ob_step3">3۔ اس ایپ سے پرنٹ کریں، یا پرنٹ سروس آن کر کے کسی بھی ایپ کے Print/Share مینو سے۔</string>
@@ -108,10 +108,75 @@
     <string name="later">بعد میں</string>
     <string name="update_downloading">ڈاؤن لوڈ ہو رہا ہے… %1$d%%</string>
     <string name="update_failed">اپ ڈیٹ ناکام: %1$s</string>
-    <string name="update_permission">یونیورسل پرنٹ کے لیے \"نامعلوم ایپس انسٹال کریں\" کی اجازت دیں، پھر دوبارہ اپ ڈیٹ دبائیں۔</string>
+    <string name="update_permission">پرنٹ اسکین پرو کے لیے \"نامعلوم ایپس انسٹال کریں\" کی اجازت دیں، پھر دوبارہ اپ ڈیٹ دبائیں۔</string>
     <string name="updates_play">اپ ڈیٹس گوگل پلے کے ذریعے آتے ہیں۔</string>
     <string name="updates_not_configured">اس بلڈ میں GitHub ریپو سیٹ نہیں، اس لیے اپ ڈیٹ چیک بند ہے۔</string>
     <string name="data_export_title">میرا استعمال کا ڈیٹا</string>
     <string name="ok">ٹھیک ہے</string>
     <string name="data_share">شیئر کریں</string>
+
+    <!-- 1.2 features -->
+    <string name="mode_usb">USB</string>
+    <string name="mode_bt">بلوٹوتھ</string>
+    <string name="usb_none">کوئی USB پرنٹر نہیں ملا۔ پرنٹر کو USB OTG کیبل سے جوڑیں، آن کریں، پھر ریفریش دبائیں۔</string>
+    <string name="refresh">ریفریش</string>
+    <string name="bt_permission">بلوٹوتھ کی اجازت دیں (قریبی آلات)</string>
+    <string name="bt_none">کوئی جوڑا ہوا بلوٹوتھ آلہ نہیں۔ پہلے اینڈرائیڈ بلوٹوتھ سیٹنگز میں پرنٹر کو جوڑیں۔</string>
+    <string name="bt_settings">بلوٹوتھ سیٹنگز کھولیں</string>
+    <string name="bt_note">بلوٹوتھ صرف اُن پرنٹرز پر چلتا ہے جو بلوٹوتھ پر PCL یا PostScript لیتے ہیں۔ رسید اور لیبل پرنٹرز سپورٹ نہیں۔</string>
+    <string name="wifi_direct_title">پرنٹر میں Wi-Fi Direct ہے؟</string>
+    <string name="wifi_direct_body">1۔ پرنٹر پر Wi-Fi Direct آن کریں۔ 2۔ فون کو پرنٹر کے DIRECT-… وائی فائی نیٹ ورک سے جوڑیں (پاس ورڈ پرنٹر کی اسکرین یا کنفیگریشن صفحے پر ہوتا ہے)۔ 3۔ واپس آ کر \"جڑے پرنٹر کا ایڈریس استعمال کریں\" دبائیں۔</string>
+    <string name="wifi_settings">وائی فائی سیٹنگز کھولیں</string>
+    <string name="use_gateway">جڑے پرنٹر کا ایڈریس استعمال کریں</string>
+    <string name="no_gateway">یہ فون کسی پرنٹر کے Wi-Fi Direct نیٹ ورک سے نہیں جڑا۔</string>
+    <string name="caps_title">پرنٹر کی خصوصیات</string>
+    <string name="cap_duplex">دونوں طرف پرنٹ (ڈوپلیکس) یونٹ موجود ہے</string>
+    <string name="cap_color">رنگین پرنٹر</string>
+    <string name="cap_detected">پرنٹر سے معلوم کیا گیا۔</string>
+    <string name="color_label">رنگ</string>
+    <string name="mono">بلیک اینڈ وائٹ</string>
+    <string name="color">رنگین</string>
+    <string name="sides_label">اطراف</string>
+    <string name="one_sided">ایک طرف</string>
+    <string name="long_edge">دونوں طرف (کتاب کی طرح)</string>
+    <string name="short_edge">دونوں طرف (اوپر پلٹیں)</string>
+    <string name="scale_label">سائز</string>
+    <string name="scale_fit">صفحے میں فٹ</string>
+    <string name="scale_actual">اصل سائز</string>
+    <string name="scale_fill">پورا صفحہ بھریں</string>
+    <string name="nup_label">ایک شیٹ پر صفحات</string>
+    <string name="scan_button">کیمرے سے اسکین کریں</string>
+    <string name="doc_mode">دستاویز موڈ (زیادہ صاف کالا متن)</string>
+    <string name="office_title">ورڈ، ایکسل اور پاورپوائنٹ فائلیں</string>
+    <string name="office_body">فائل کو اس کی اپنی ایپ (Word، Excel، Google Docs، WPS…) میں کھولیں، Print دبائیں، پھر پرنٹ اسکین پرو چنیں۔ پہلے پرنٹ سروس آن کریں۔</string>
+    <string name="status_checking">پرنٹر چیک ہو رہا ہے…</string>
+    <string name="printer_says">پرنٹر: %1$s</string>
+    <string name="job_pending">پرنٹر کی قطار میں انتظار…</string>
+    <string name="job_printing">پرنٹ ہو رہا ہے…</string>
+    <string name="job_done">پرنٹ ہو گیا ✓</string>
+    <string name="job_canceled">پرنٹر پر جاب منسوخ ہو گئی</string>
+    <string name="job_aborted">پرنٹر جاب پرنٹ نہیں کر سکا: %1$s</string>
+    <string name="job_stopped">پرنٹر رک گیا: %1$s</string>
+    <string name="check_status">پرنٹر کی حالت چیک کریں</string>
+    <string name="set_default">ڈیفالٹ بنائیں</string>
+    <string name="default_label">ڈیفالٹ</string>
+
+    <!-- 1.3 scanner -->
+    <string name="scan_document">دستاویز اسکین کریں</string>
+    <string name="my_scans">میرے اسکین</string>
+    <string name="scan_new">نئی دستاویز اسکین کریں</string>
+    <string name="scan_privacy">کونے خود بخود پہچان کر سیدھے کیے جاتے ہیں؛ آپ کراپ، گھما اور فلٹر لگا سکتے ہیں۔ اسکین صرف اسی فون پر رہتے ہیں۔</string>
+    <string name="no_scans">ابھی کوئی اسکین نہیں۔ \"نئی دستاویز اسکین کریں\" دبائیں۔</string>
+    <string name="scanner_unavailable">دستاویز اسکینر کے لیے گوگل پلے سروسز چاہییں۔ اس کی جگہ عام کیمرا استعمال ہو رہا ہے۔</string>
+    <string name="share">شیئر</string>
+    <string name="save">محفوظ کریں</string>
+    <string name="rename">نام بدلیں</string>
+    <string name="rename_failed">نام خالی ہے یا پہلے سے استعمال میں ہے</string>
+    <string name="delete_scan_title">اسکین ڈیلیٹ کریں؟</string>
+    <string name="scan_exported">فون میں محفوظ ہو گیا</string>
+    <string name="scan_export_failed">فائل محفوظ نہیں ہو سکی</string>
+    <plurals name="scan_pages">
+        <item quantity="one">%d صفحہ</item>
+        <item quantity="other">%d صفحات</item>
+    </plurals>
 </resources>

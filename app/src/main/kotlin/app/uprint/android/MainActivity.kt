@@ -17,6 +17,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -57,7 +58,7 @@ class MainActivity : ComponentActivity() {
     } else null
 }
 
-private enum class Screen { HOME, ADD, PRINT, HISTORY, SETTINGS }
+private enum class Screen { HOME, ADD, PRINT, HISTORY, SETTINGS, SCANS }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -66,10 +67,13 @@ private fun App(store: PrinterStore, sharedUri: Uri?, onSharedConsumed: () -> Un
     val appSettings = remember { AppSettings(ctx) }
     val analytics = remember { Analytics(ctx) }
     val settings by appSettings.flow.collectAsState(initial = null)
-    var screen by remember { mutableStateOf(Screen.HOME) }
+    // Saveable: the phone may recreate this activity while the scanner/camera/file picker is open; the screen that
+    // launched it must come back so its result is delivered (otherwise a finished scan was silently dropped).
+    var screen by rememberSaveable { mutableStateOf(Screen.HOME) }
     val printers by store.flow.collectAsState(initial = emptyList())
     var selected by remember { mutableStateOf<SavedPrinter?>(null) }
-    var file by remember { mutableStateOf<Uri?>(null) }
+    var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
+    var file by rememberSaveable { mutableStateOf<Uri?>(null) }
     var preset by remember { mutableStateOf<Found?>(null) }
     var editing by remember { mutableStateOf<SavedPrinter?>(null) }
     var confirmRemove by remember { mutableStateOf<SavedPrinter?>(null) }
@@ -78,11 +82,17 @@ private fun App(store: PrinterStore, sharedUri: Uri?, onSharedConsumed: () -> Un
 
     LaunchedEffect(sharedUri) { if (sharedUri != null) { file = sharedUri; screen = Screen.PRINT; onSharedConsumed() } }
     LaunchedEffect(Unit) { Discovery.scan(ctx).collect { f -> if (found.none { it.host == f.host && it.serviceType == f.serviceType }) found += f } }
-    LaunchedEffect(printers) { selected = printers.firstOrNull { it.endpoint.id == selected?.endpoint?.id } ?: printers.firstOrNull() }
+    val defaultId by store.defaultFlow.collectAsState(initial = null)
+    LaunchedEffect(printers, defaultId) {
+        selected = printers.firstOrNull { it.endpoint.id == (selected?.endpoint?.id ?: selectedId) } ?: printers.firstOrNull { it.endpoint.id == defaultId } ?: printers.firstOrNull()
+    }
+    LaunchedEffect(selected) { selected?.let { selectedId = it.endpoint.id } }
     LaunchedEffect(settings?.consent) {
         if (settings?.consent == Consent.GRANTED) { analytics.log("app_open", mapOf("printers" to store.all().size)); runCatching { analytics.uploadIfPossible() } }
     }
     BackHandler(enabled = screen != Screen.HOME) { screen = Screen.HOME }
+    // Scanning from the home screen saves the scan, then opens "My scans" (print / share / save from there).
+    val scanNow = rememberDocumentScanner(onScanned = { screen = Screen.SCANS }, onUnavailable = { screen = Screen.SCANS })
 
     val s = settings ?: return // still loading (a few ms)
     if (!s.onboardingDone) { Onboarding { consent -> scope.launch { appSettings.finishOnboarding(consent) } }; return }
@@ -93,6 +103,7 @@ private fun App(store: PrinterStore, sharedUri: Uri?, onSharedConsumed: () -> Un
         Screen.PRINT -> PrintScreen(selected, file, onPick = { file = it }, onBack = { screen = Screen.HOME })
         Screen.HISTORY -> HistoryScreen { screen = Screen.HOME }
         Screen.SETTINGS -> SettingsScreen(s) { screen = Screen.HOME }
+        Screen.SCANS -> ScansScreen(onPrint = { file = it; screen = Screen.PRINT }, onBack = { screen = Screen.HOME })
         Screen.HOME -> Scaffold(
             topBar = { TopAppBar(title = { Text(stringResource(R.string.app_name)) }, actions = {
                 TextButton(onClick = { screen = Screen.HISTORY }) { Text(stringResource(R.string.history)) }
@@ -101,6 +112,12 @@ private fun App(store: PrinterStore, sharedUri: Uri?, onSharedConsumed: () -> Un
             floatingActionButton = { ExtendedFloatingActionButton(onClick = { preset = null; editing = null; screen = Screen.ADD }) { Text(stringResource(R.string.add_printer)) } },
         ) { pad ->
             LazyColumn(Modifier.padding(pad).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 96.dp)) {
+                item {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = scanNow, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.scan_document)) }
+                        FilledTonalButton(onClick = { screen = Screen.SCANS }, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.my_scans)) }
+                    }
+                }
                 item { OutlinedButton(onClick = { ctx.startActivity(Intent(android.provider.Settings.ACTION_PRINT_SETTINGS)) }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.enable_service)) } }
                 item { Text(stringResource(R.string.my_printers), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp)) }
                 if (printers.isEmpty()) item { Text(stringResource(R.string.no_printers), style = MaterialTheme.typography.bodyMedium) }
@@ -113,6 +130,8 @@ private fun App(store: PrinterStore, sharedUri: Uri?, onSharedConsumed: () -> Un
                                 Text(p.endpoint.name, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 if (isSel) Text("✓ " + stringResource(R.string.printer_selected), style = MaterialTheme.typography.labelMedium)
                             }
+                            if (p.endpoint.id == defaultId) Text("★ " + stringResource(R.string.default_label), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                            else TextButton(onClick = { scope.launch { store.setDefault(p.endpoint.id) } }, contentPadding = PaddingValues(0.dp)) { Text("☆ " + stringResource(R.string.set_default)) }
                             Text("${p.endpoint.host} • ${p.profile.displayName}", style = MaterialTheme.typography.bodySmall)
                             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Button(onClick = { selected = p; screen = Screen.PRINT }) { Text(stringResource(R.string.print_action)) }

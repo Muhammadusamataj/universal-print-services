@@ -13,5 +13,7 @@ fun selectPages(source: PageSource, ranges: List<IntRange>?, originalCount: Int)
         override val pageCount = indices.size
         override fun page(index: Int) = source.page(indices[index])
         override fun page(index: Int, cancel: CancellationToken) = source.page(indices[index], cancel)
+        override val supportsColor get() = source.supportsColor
+        override fun rgbPage(index: Int, dpi: Int, cancel: CancellationToken) = source.rgbPage(indices[index], dpi, cancel)
     }
 }
