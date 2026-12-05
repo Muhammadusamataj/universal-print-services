@@ -79,6 +79,7 @@ class ScanStore(private val ctx: Context) {
                 if (runCatching { f.copyTo(out); f.delete() }.isSuccess) {
                     runCatching { writeThumbFromPdf(out, SavedScan(out, 0).thumb) }
                     Log.i(TAG, "recovered scan ${out.name}")
+                    DriveBackup.schedule(ctx)
                 }
             } else f.delete()
         }
@@ -102,6 +103,7 @@ class ScanStore(private val ctx: Context) {
         // The scanner's own copies are no longer needed.
         listOfNotNull(pdf, firstPage).forEach { u -> if (u.scheme == "file") u.path?.let { File(it) }?.takeIf { it.parentFile == scannerCache }?.delete() }
         Log.i(TAG, "saved scan ${out.name}, ${scan.pages} page(s)")
+        DriveBackup.schedule(ctx) // no-op unless the user turned on Google Drive backup
         return scan
     }
 
@@ -246,7 +248,7 @@ fun ScansScreen(onPrint: (Uri) -> Unit, onBack: () -> Unit) {
         when {
             list == null -> CircularProgressIndicator()
             list.isEmpty() -> Text(stringResource(R.string.no_scans), style = MaterialTheme.typography.bodyMedium)
-            else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
+            else -> LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
                 items(list, key = { it.file.path }) { s ->
                     Card(Modifier.fillMaxWidth()) {
                         Row(Modifier.padding(10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -270,6 +272,8 @@ fun ScansScreen(onPrint: (Uri) -> Unit, onBack: () -> Unit) {
                 }
             }
         }
+        if (list != null && list.isEmpty()) Spacer(Modifier.weight(1f))
+        AdBanner()
     }
 
     renaming?.let { s ->

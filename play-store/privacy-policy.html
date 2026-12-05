@@ -18,7 +18,8 @@
 <h2>Summary</h2>
 <ul>
   <li>Printing works offline on your Wi-Fi/LAN. Your documents go only from your phone to the printer you set up.</li>
-  <li>The app shows no ads and contains no advertising or third-party analytics SDKs.</li>
+  <li>The version from GitHub shows no ads. The Google Play version shows a small banner ad from Google AdMob (see "Ads" below); a one-time purchase removes it. The app contains no third-party analytics SDKs.</li>
+  <li>Google Drive backup is off until you sign in and turn it on; scans then go only to your own Google Drive.</li>
   <li>Anonymous usage data is recorded <strong>only if you tap "Allow"</strong>. You can turn it off, view it, export it or delete it at any time in Settings.</li>
 </ul>
 
@@ -27,7 +28,7 @@
   <li><strong>Printers you add</strong> (name, IP address/hostname, ports, driver). Used to print. Never uploaded.</li>
   <li><strong>Print history</strong> (document name, printer name, time, pages, copies, result). Shown to you in the app. Never uploaded. You can clear it in History.</li>
   <li><strong>Documents you print</strong> are copied to temporary app storage only while printing and deleted afterwards.</li>
-  <li><strong>Documents you scan</strong> are saved as PDF files in the app's private storage on your phone. They are never uploaded. They leave your phone only when you tap Share, Save or Print. You can delete them in My scans; uninstalling the app deletes them too.</li>
+  <li><strong>Documents you scan</strong> are saved as PDF files in the app's private storage on your phone. They leave your phone only when you tap Share, Save or Print, or when you turn on Google Drive backup (below). You can delete them in My scans; uninstalling the app deletes them too.</li>
 </ul>
 
 <h2>Optional anonymous usage data (only with your permission)</h2>
@@ -38,6 +39,12 @@
 
 <h2>Document scanner (Google Play services)</h2>
 <p>The document scanner uses Google's ML Kit Document Scanner, provided by Google Play services on your phone. Camera images are processed on the device and are not sent to the developer. Google Play services may download the scanner module the first time and may send diagnostic and usage information about the scanner to Google, under <a href="https://policies.google.com/privacy">Google's Privacy Policy</a>. The app itself does not request the camera permission; the scanner handles the camera.</p>
+
+<h2>Google Drive backup (optional)</h2>
+<p>If you tap "Sign in with Google" in Settings, Google asks you to let PrintScan Pro use your Google Drive with the limited <em>drive.file</em> permission: the app can only see and create files it puts in a "PrintScan Pro" folder, not your other Drive files. Your scans (PDF files) are then uploaded directly from your phone to your own Drive over an encrypted connection. They are not sent to the developer. The app stores your Google account e-mail address on your phone only, to show which account is used. "Restore from Drive" downloads those files back. Deleting a scan on the phone does not delete the Drive copy; you can delete it in Google Drive. Sign out in Settings to stop backups; you can also remove the app's access at <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>. Google's use of this data is covered by <a href="https://policies.google.com/privacy">Google's Privacy Policy</a>. PrintScan Pro's use of information received from Google APIs adheres to the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use requirements.</p>
+
+<h2>Ads (Google Play version only)</h2>
+<p>The Google Play version shows a banner ad provided by Google AdMob. To show and measure ads, the Google Mobile Ads SDK may collect your device's advertising ID, IP address, approximate location derived from it, and app interaction and diagnostic data, and share it with Google, under <a href="https://policies.google.com/technologies/ads">Google's advertising policies</a>. Where the law requires it (for example in the EEA, the UK and Switzerland), Google's consent form asks you first, and "Ad privacy options" in Settings lets you change your choice. You can reset or delete your advertising ID in Android settings. A one-time "Remove ads" purchase through Google Play stops all ads; Google Play handles the payment and the developer never sees your payment details. Your documents, scans and printers are never used for ads.</p>
 
 <h2>Updates</h2>
 <p>The Google Play version is updated by Google Play. The version distributed on GitHub checks GitHub Releases for a newer version; this request sends no personal data beyond what any web request contains (such as your IP address, received by GitHub).</p>
@@ -58,13 +65,14 @@
 
 <hr>
 <div class="ur">
-<h1>یونیورسل پرنٹ — رازداری کی پالیسی</h1>
+<h1>پرنٹ اسکین پرو — رازداری کی پالیسی</h1>
 <ul>
   <li>پرنٹنگ آپ کے وائی فائی/LAN پر آف لائن کام کرتی ہے۔ آپ کے دستاویزات صرف آپ کے فون سے آپ کے پرنٹر تک جاتے ہیں۔</li>
-  <li>ایپ میں کوئی اشتہار نہیں، نہ کوئی اشتہاری یا تھرڈ پارٹی اینالیٹکس SDK۔</li>
+  <li>گٹ ہب والے ورژن میں کوئی اشتہار نہیں۔ گوگل پلے والے ورژن میں گوگل AdMob کا ایک چھوٹا بینر اشتہار ہے، جو ایک بار کی خریداری سے ہٹ جاتا ہے۔ اشتہارات کے لیے گوگل ایڈورٹائزنگ ID لے سکتا ہے؛ جہاں قانون ہو وہاں پہلے اجازت مانگی جاتی ہے۔</li>
+  <li>گوگل ڈرائیو بیک اپ تب تک بند ہے جب تک آپ سائن اِن کر کے اسے آن نہ کریں؛ پھر اسکین صرف آپ کی اپنی ڈرائیو میں جاتے ہیں۔</li>
   <li>گمنام استعمال کا ڈیٹا <strong>صرف تب</strong> ریکارڈ ہوتا ہے جب آپ "اجازت دیں" دبائیں۔ آپ سیٹنگز میں کسی بھی وقت اسے بند کر سکتے ہیں، دیکھ سکتے ہیں، ایکسپورٹ یا ڈیلیٹ کر سکتے ہیں۔</li>
   <li>آپ کے پرنٹرز اور پرنٹ ہسٹری صرف آپ کے فون پر رہتے ہیں اور کبھی اپلوڈ نہیں ہوتے۔</li>
-  <li>دستاویزات، فائلوں کے نام، پرنٹر ایڈریس، نام، ای میل، فون نمبر، رابطے، لوکیشن یا ایڈورٹائزنگ ID کبھی ریکارڈ نہیں ہوتے۔</li>
+  <li>گمنام استعمال کے ڈیٹا میں دستاویزات، فائلوں کے نام، پرنٹر ایڈریس، نام، ای میل، فون نمبر، رابطے، لوکیشن یا ایڈورٹائزنگ ID کبھی ریکارڈ نہیں ہوتے۔</li>
   <li>اجازت ہونے پر ریکارڈ انٹرنیٹ ملنے پر محفوظ (HTTPS) کنکشن سے ڈویلپر کے سرور پر بھیجے جاتے ہیں، فروخت یا شیئر نہیں کیے جاتے۔</li>
   <li>رابطہ: [CONTACT EMAIL]</li>
 </ul>

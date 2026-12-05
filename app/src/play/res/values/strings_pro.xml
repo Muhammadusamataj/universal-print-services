@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pro_title">Remove ads</string>
+    <string name="pro_body">All features are free. A one-time purchase removes the ads for good, on every phone with your Google account.</string>
+    <string name="pro_owned">Thank you! Ads are removed.</string>
+    <string name="pro_buy">Remove ads</string>
+    <string name="pro_buy_price">Remove ads (%1$s)</string>
+    <string name="pro_restore">Restore purchase</string>
+    <string name="pro_restoring">Checking your purchases with Google Play…</string>
+    <string name="pro_unavailable">Purchase is not available right now. Check that the app was installed from Google Play and you are online.</string>
+    <string name="ad_privacy">Ad privacy options</string>
+</resources>

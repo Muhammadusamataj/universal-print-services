@@ -179,4 +179,28 @@
         <item quantity="one">%d صفحہ</item>
         <item quantity="other">%d صفحات</item>
     </plurals>
+
+    <!-- 1.4 Google Drive backup -->
+    <string name="drive_title">گوگل ڈرائیو بیک اپ</string>
+    <string name="drive_body">آپ کے اسکین آپ کی اپنی گوگل ڈرائیو کے \"PrintScan Pro\" فولڈر میں کاپی ہوتے ہیں۔ ایپ صرف وہی فائلیں دیکھ سکتی ہے جو اس نے وہاں رکھی ہوں، باقی ڈرائیو نہیں۔ فون سے اسکین ڈیلیٹ کرنے سے ڈرائیو والی کاپی نہیں مٹتی۔</string>
+    <string name="drive_sign_in">گوگل سے سائن اِن کریں</string>
+    <string name="drive_account">سائن اِن: %1$s</string>
+    <string name="drive_sign_in_again">بیک اپ جاری رکھنے کے لیے دوبارہ سائن اِن کریں۔</string>
+    <string name="drive_auto">نئے اسکین خود بخود بیک اپ کریں</string>
+    <string name="drive_wifi_only">صرف وائی فائی پر</string>
+    <string name="drive_last">آخری بیک اپ %1$s</string>
+    <string name="drive_backup_now">ابھی بیک اپ کریں</string>
+    <string name="drive_restore">ڈرائیو سے واپس لائیں</string>
+    <string name="drive_sign_out">سائن آؤٹ</string>
+    <string name="drive_done">بیک اپ مکمل</string>
+    <string name="drive_cancelled">سائن اِن منسوخ</string>
+    <string name="drive_failed">گوگل ڈرائیو: %1$s</string>
+    <plurals name="drive_pending">
+        <item quantity="one">%d اسکین باقی</item>
+        <item quantity="other">%d اسکین باقی</item>
+    </plurals>
+    <plurals name="drive_restored">
+        <item quantity="one">%d اسکین واپس آیا</item>
+        <item quantity="other">%d اسکین واپس آئے</item>
+    </plurals>
 </resources>

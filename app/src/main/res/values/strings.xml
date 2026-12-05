@@ -179,4 +179,28 @@
         <item quantity="one">%d page</item>
         <item quantity="other">%d pages</item>
     </plurals>
+
+    <!-- 1.4 Google Drive backup -->
+    <string name="drive_title">Google Drive backup</string>
+    <string name="drive_body">Your scans are copied to a \"PrintScan Pro\" folder in your own Google Drive. The app can only see the files it puts there, not the rest of your Drive. Deleting a scan on the phone never deletes the Drive copy.</string>
+    <string name="drive_sign_in">Sign in with Google</string>
+    <string name="drive_account">Signed in: %1$s</string>
+    <string name="drive_sign_in_again">Google needs you to sign in again before backup can continue.</string>
+    <string name="drive_auto">Back up new scans automatically</string>
+    <string name="drive_wifi_only">Only on Wi-Fi</string>
+    <string name="drive_last">Last backup %1$s</string>
+    <string name="drive_backup_now">Back up now</string>
+    <string name="drive_restore">Restore from Drive</string>
+    <string name="drive_sign_out">Sign out</string>
+    <string name="drive_done">Backup complete</string>
+    <string name="drive_cancelled">Sign-in cancelled</string>
+    <string name="drive_failed">Google Drive: %1$s</string>
+    <plurals name="drive_pending">
+        <item quantity="one">%d scan waiting</item>
+        <item quantity="other">%d scans waiting</item>
+    </plurals>
+    <plurals name="drive_restored">
+        <item quantity="one">%d scan restored</item>
+        <item quantity="other">%d scans restored</item>
+    </plurals>
 </resources>

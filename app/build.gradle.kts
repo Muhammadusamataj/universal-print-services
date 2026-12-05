@@ -1,4 +1,5 @@
 import java.util.Properties
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     id("com.android.application")
@@ -18,6 +19,14 @@ require(analyticsUrl.isEmpty() || analyticsUrl.startsWith("https://")) { "analyt
 // GitHub repository ("owner/repo") whose Releases provide updates for the "github" flavor; set in gradle.properties.
 val githubRepo = (findProperty("githubRepo") as String?).orEmpty().trim()
 require(githubRepo.isEmpty() || githubRepo.matches(Regex("[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+"))) { "githubRepo must look like owner/repo" }
+// AdMob IDs for the "play" flavor, set in gradle.properties (admobAppId, admobBannerId). Defaults are Google's
+// public TEST ids: they show "Test Ad" banners and earn nothing; replace them before publishing on Play.
+val admobTestAppId = "ca-app-pub-3940256099942544~3347511713"
+val admobAppId = (findProperty("admobAppId") as String?)?.trim().takeUnless { it.isNullOrEmpty() } ?: admobTestAppId
+val admobBannerId = (findProperty("admobBannerId") as String?)?.trim().takeUnless { it.isNullOrEmpty() } ?: "ca-app-pub-3940256099942544/9214589741"
+require(admobAppId.matches(Regex("""ca-app-pub-\d+~\d+"""))) { "admobAppId must look like ca-app-pub-XXXX~YYYY" }
+require(admobBannerId.matches(Regex("""ca-app-pub-\d+/\d+"""))) { "admobBannerId must look like ca-app-pub-XXXX/YYYY" }
+if (admobAppId == admobTestAppId) logger.warn("PrintScan Pro: play flavor uses AdMob TEST ids (set admobAppId/admobBannerId in gradle.properties)")
 
 android {
     namespace = "app.uprint.android"
@@ -25,7 +34,7 @@ android {
     defaultConfig {
         applicationId = "app.uprint.android"
         minSdk = 26; targetSdk = 36
-        versionCode = 7; versionName = "1.3.0"
+        versionCode = 8; versionName = "1.4.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Ship only the languages the app is actually translated into (libraries bring 80+).
         resourceConfigurations += listOf("en", "ur")
@@ -36,8 +45,19 @@ android {
     // play:   Google Play build; Play forbids self-updating, so the updater and install permission are absent.
     flavorDimensions += "store"
     productFlavors {
-        create("github") { dimension = "store"; buildConfigField("boolean", "UPDATES_ENABLED", "true") }
-        create("play") { dimension = "store"; buildConfigField("boolean", "UPDATES_ENABLED", "false") }
+        create("github") {
+            dimension = "store"
+            buildConfigField("boolean", "UPDATES_ENABLED", "true")
+            buildConfigField("boolean", "ADS_ENABLED", "false") // no ads, no purchases outside Play
+        }
+        create("play") {
+            dimension = "store"
+            buildConfigField("boolean", "UPDATES_ENABLED", "false")
+            // Free with a banner ad; one-time "remove_ads" purchase removes it (all features stay free).
+            buildConfigField("boolean", "ADS_ENABLED", "true")
+            buildConfigField("String", "ADMOB_BANNER_ID", "\"$admobBannerId\"")
+            manifestPlaceholders["admobAppId"] = admobAppId
+        }
     }
     signingConfigs {
         if (keystoreProps.containsKey("storeFile")) create("release") {
@@ -48,6 +68,8 @@ android {
         }
     }
     buildTypes {
+        // Debug builds always show Google's TEST banner: viewing/clicking your own live ads breaks AdMob policy.
+        debug { buildConfigField("String", "ADMOB_BANNER_ID", "\"ca-app-pub-3940256099942544/9214589741\"") }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
@@ -56,7 +78,6 @@ android {
         }
     }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
-    kotlinOptions { jvmTarget = "17" }
     buildFeatures { compose = true; buildConfig = true }
 }
 dependencies {
@@ -72,8 +93,16 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     // CamScanner-style document scanning (edge detection, crop, filters) via Google Play services, on-device.
     implementation("com.google.android.gms:play-services-mlkit-document-scanner:16.0.0")
+    // Google Drive backup of scans: Google sign-in/consent (drive.file scope) + background uploads.
+    implementation("com.google.android.gms:play-services-auth:21.3.0")
+    implementation("androidx.work:work-runtime-ktx:2.10.0")
     // Google Play in-app updates: only in the Play build.
     "playImplementation"("com.google.android.play:app-update:2.1.0")
     // app-update pulls an old Fragment; 1.3.0+ is required for correct activity results.
     "playImplementation"("androidx.fragment:fragment:1.8.5")
+    // Play build only: banner ads + Google consent form (UMP) + one-time "remove ads" purchase.
+    "playImplementation"("com.google.android.gms:play-services-ads:25.5.0")
+    "playImplementation"("com.google.android.ump:user-messaging-platform:3.2.0")
+    "playImplementation"("com.android.billingclient:billing:8.3.0")
 }
+kotlin { compilerOptions { jvmTarget.set(JvmTarget.JVM_17) } }
