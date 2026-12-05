@@ -40,7 +40,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         playUpdates = PlayUpdates(this)
         DriveBackup.schedule(applicationContext) // uploads scans still waiting from last time (if backup is on)
-        initMonetization(this) // Play build: consent + banner ads + "remove ads"; nothing in the GitHub build
+        initSupport(this) // Play build: connects Google Play Billing for optional tips; nothing in the GitHub build
         shared = sharedUri(intent)
         val store = PrinterStore(applicationContext)
         setContent { AppTheme { App(store, shared, onSharedConsumed = { shared = null }) } }
@@ -112,7 +112,6 @@ private fun App(store: PrinterStore, sharedUri: Uri?, onSharedConsumed: () -> Un
                 TextButton(onClick = { screen = Screen.SETTINGS }) { Text(stringResource(R.string.settings)) }
             }) },
             floatingActionButton = { ExtendedFloatingActionButton(onClick = { preset = null; editing = null; screen = Screen.ADD }) { Text(stringResource(R.string.add_printer)) } },
-            bottomBar = { AdBanner(Modifier.navigationBarsPadding()) },
         ) { pad ->
             LazyColumn(Modifier.padding(pad).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 96.dp)) {
                 item {
@@ -262,7 +261,7 @@ private fun SettingsScreen(s: Settings, onBack: () -> Unit) {
         HorizontalDivider()
         DriveBackupSettings()
 
-        if (BuildConfig.ADS_ENABLED) { HorizontalDivider(); MonetizationSettings() }
+        if (BuildConfig.SUPPORT_ENABLED) { HorizontalDivider(); SupportSection() }
 
         HorizontalDivider()
         Text(stringResource(R.string.language_title), style = MaterialTheme.typography.titleMedium)

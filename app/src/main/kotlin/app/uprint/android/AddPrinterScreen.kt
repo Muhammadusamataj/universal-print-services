@@ -263,12 +263,13 @@ private fun WifiDirectCard(onUseAddress: (String) -> Unit) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(stringResource(R.string.wifi_direct_title), style = MaterialTheme.typography.titleSmall)
             Text(stringResource(R.string.wifi_direct_body), style = MaterialTheme.typography.bodySmall)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = {
+            // Stacked: side by side the second button was squeezed into a tiny circle on normal phones.
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = {
                     val panel = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) Settings.Panel.ACTION_WIFI else Settings.ACTION_WIFI_SETTINGS
                     ctx.startActivity(Intent(panel))
                 }) { Text(stringResource(R.string.wifi_settings)) }
-                OutlinedButton(onClick = {
+                OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = {
                     val gw = NetworkUtil.wifiGateway(ctx)
                     if (gw != null) { onUseAddress(gw); msg = null } else msg = ctx.getString(R.string.no_gateway)
                 }) { Text(stringResource(R.string.use_gateway)) }

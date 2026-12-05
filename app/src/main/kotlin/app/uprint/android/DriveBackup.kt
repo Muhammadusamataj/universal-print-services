@@ -18,6 +18,8 @@ import androidx.compose.ui.unit.dp
 import androidx.work.*
 import com.google.android.gms.auth.api.identity.AuthorizationRequest
 import com.google.android.gms.auth.api.identity.Identity
+import com.google.android.gms.common.api.ApiException
+import com.google.android.gms.common.api.CommonStatusCodes
 import com.google.android.gms.common.api.Scope
 import com.google.android.gms.tasks.Tasks
 import kotlinx.coroutines.Dispatchers
@@ -283,7 +285,19 @@ fun DriveBackupSettings() {
     LaunchedEffect(Unit) { DriveBackup.load(ctx) }
 
     val consent = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { res ->
-        if (res.resultCode != Activity.RESULT_OK) { note = ctx.getString(R.string.drive_cancelled); return@rememberLauncherForActivityResult }
+        if (res.resultCode != Activity.RESULT_OK) {
+            // Google closes its screen with an error status when the app is not registered in Google Cloud
+            // (package + SHA-1); tell that apart from the user pressing back.
+            val code = (runCatching { Identity.getAuthorizationClient(ctx).getAuthorizationResultFromIntent(res.data) }
+                .exceptionOrNull() as? ApiException)?.statusCode
+            Log.i("DriveBackup", "authorization closed: result=${res.resultCode} status=$code")
+            note = when (code) {
+                CommonStatusCodes.DEVELOPER_ERROR -> ctx.getString(R.string.drive_not_configured)
+                null, CommonStatusCodes.CANCELED -> ctx.getString(R.string.drive_cancelled)
+                else -> ctx.getString(R.string.drive_failed, "error $code")
+            }
+            return@rememberLauncherForActivityResult
+        }
         scope.launch {
             runCatching {
                 val r = Identity.getAuthorizationClient(ctx).getAuthorizationResultFromIntent(res.data)

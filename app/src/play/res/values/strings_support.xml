@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="support_title">Support PrintScan Pro</string>
+    <string name="support_body">PrintScan Pro is free, with no ads. If it helps you, you can leave a small tip through Google Play. It unlocks nothing; it just helps keep the app free and improving.</string>
+    <string name="support_supporter">Thank you for supporting PrintScan Pro!</string>
+    <string name="support_unavailable">Support is not available right now. Check that the app was installed from Google Play and you are online.</string>
+    <string name="support_thanks_title">Thank you!</string>
+    <string name="support_thanks_body">Your support means a lot and helps keep PrintScan Pro free for everyone.</string>
+</resources>

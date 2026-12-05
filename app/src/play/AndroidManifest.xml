@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- Play build only: AdMob (banner ads; the SDK adds the AD_ID permission) and Google Play Billing ("remove ads"). -->
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <application>
-        <meta-data android:name="com.google.android.gms.ads.APPLICATION_ID" android:value="${admobAppId}" />
-    </application>
-</manifest>

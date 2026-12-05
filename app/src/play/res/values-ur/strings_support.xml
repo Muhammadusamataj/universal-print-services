@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="support_title">پرنٹ اسکین پرو کو سپورٹ کریں</string>
+    <string name="support_body">پرنٹ اسکین پرو مفت ہے اور اس میں کوئی اشتہار نہیں۔ اگر یہ آپ کے کام آئی ہے تو گوگل پلے کے ذریعے چھوٹا سا تحفہ دے سکتے ہیں۔ اس سے کچھ اَن لاک نہیں ہوتا؛ بس ایپ مفت رکھنے اور بہتر بنانے میں مدد ملتی ہے۔</string>
+    <string name="support_supporter">پرنٹ اسکین پرو کو سپورٹ کرنے کا شکریہ!</string>
+    <string name="support_unavailable">ابھی سپورٹ دستیاب نہیں۔ دیکھیں کہ ایپ گوگل پلے سے انسٹال ہوئی ہے اور انٹرنیٹ چل رہا ہے۔</string>
+    <string name="support_thanks_title">شکریہ!</string>
+    <string name="support_thanks_body">آپ کی سپورٹ بہت قیمتی ہے اور پرنٹ اسکین پرو کو سب کے لیے مفت رکھنے میں مدد کرتی ہے۔</string>
+</resources>

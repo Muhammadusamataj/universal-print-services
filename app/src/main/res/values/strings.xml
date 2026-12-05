@@ -95,7 +95,7 @@
     <string name="ob_step2">2. Add the printer by its IP address (shown on the printer\'s network configuration page).</string>
     <string name="ob_step3">3. Print from this app, or from any app\'s Print/Share menu after enabling the Print Service.</string>
     <string name="ob_data_title">Help improve the app?</string>
-    <string name="ob_data_body">With your permission the app records anonymous usage: app opens, whether prints succeed or fail, driver type, connection type, error type, page and copy counts, app version, phone model, Android version and language. It never records your documents, file names, printer addresses, name, contacts or location. Records are kept on your phone while offline and sent when you are online. You can change this any time in Settings.</string>
+    <string name="ob_data_body">With your permission the app records anonymous usage: app opens, whether prints succeed or fail, driver type, connection type, error type, page and copy counts, app version, phone model, Android version and language. It never records your documents, file names, printer addresses, name, contacts or location. Records stay on this phone; you can view, export or delete them. You can change this any time in Settings.</string>
     <string name="ob_allow">Allow</string>
     <string name="ob_deny">Don\'t allow</string>
 
@@ -194,6 +194,7 @@
     <string name="drive_sign_out">Sign out</string>
     <string name="drive_done">Backup complete</string>
     <string name="drive_cancelled">Sign-in cancelled</string>
+    <string name="drive_not_configured">Google sign-in is not set up for this app yet. Please try again later.</string>
     <string name="drive_failed">Google Drive: %1$s</string>
     <plurals name="drive_pending">
         <item quantity="one">%d scan waiting</item>

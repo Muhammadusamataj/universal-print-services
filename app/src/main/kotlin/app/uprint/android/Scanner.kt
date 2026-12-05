@@ -272,8 +272,6 @@ fun ScansScreen(onPrint: (Uri) -> Unit, onBack: () -> Unit) {
                 }
             }
         }
-        if (list != null && list.isEmpty()) Spacer(Modifier.weight(1f))
-        AdBanner()
     }
 
     renaming?.let { s ->

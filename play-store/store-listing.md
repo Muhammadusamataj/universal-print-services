@@ -5,11 +5,11 @@
 **App name** (max 30): `PrintScan Pro: Scan & Print`
 
 **Short description** (max 80):
-`Scan documents to PDF and print to Wi-Fi, USB and office printers. No account.`
+`Scan documents to PDF and print to Wi-Fi, USB and office printers. Free, no ads.`
 
 **Full description** (max 4000):
 ```
-PrintScan Pro is a document scanner and printer app in one. Scan paper documents into clean PDFs, then print them — or any PDF, photo or text file — to printers on your Wi-Fi, office network or USB. No cloud, no account, no ads.
+PrintScan Pro is a document scanner and printer app in one. Scan paper documents into clean PDFs, then print them — or any PDF, photo or text file — to printers on your Wi-Fi, office network or USB. Free, no ads, no account needed; optional backup to your own Google Drive.
 
 Made for office and shop laser printers that many phone apps don't support, such as older HP LaserJet models that speak PCL or PostScript.
 
@@ -18,6 +18,7 @@ SCAN
 • Crop, rotate, and clean-up filters (black-and-white, grayscale, colour)
 • Many pages in one PDF; import photos from your gallery
 • Your scans stay on your phone: print, share, save or rename them in "My scans"
+• Optional Google Drive backup: new scans are copied to a "PrintScan Pro" folder in your own Drive, and restored on a new phone
 
 PRINT
 • Print PDF files, photos, text and your scans
@@ -38,10 +39,22 @@ CONNECTIONS
 Not supported: printers that need a vendor-only driver (for example Canon CAPT/UFR II, Epson ESC/P-R, Samsung SPL, HP host-based inkjets) unless they also support IPP Everywhere / Mopria; Bluetooth receipt and label printers. Please try the built-in test page first.
 
 PRIVACY
-Your documents go only from your phone to your printer. Scans are kept on your phone. Anonymous usage statistics are collected only if you allow it, and you can view, export or delete them in Settings.
+Your documents go only from your phone to your printer. Scans are kept on your phone, and copied to your own Google Drive only if you turn on backup. Anonymous usage statistics are recorded only if you allow it, and you can view, export or delete them in Settings.
+
+PrintScan Pro is free with no ads. If it helps you, you can support it with an optional tip in Settings.
 ```
 
-**Release notes (What's new)** for 1.3.0:
+**Release notes (What's new)** for 1.4.1 (first Play release; use this):
+```
+• Document scanner: automatic edges, crop, filters, multi-page PDF
+• My scans: print, share, save and rename your scans
+• Google Drive backup and restore for your scans
+• Two-sided and colour printing, 2 or 4 pages per sheet, printer status
+• Wi-Fi, USB, Bluetooth and Wi-Fi Direct printers
+• Free, no ads
+```
+
+Release notes for 1.3.0 (GitHub history):
 ```
 • New name: PrintScan Pro
 • Document scanner: automatic edges, crop, filters, multi-page PDF
@@ -62,7 +75,7 @@ Your documents go only from your phone to your printer. Scans are kept on your p
 
 **Full description:**
 ```
-پرنٹ اسکین پرو ایک ہی ایپ میں دستاویز اسکینر اور پرنٹر ہے۔ کاغذ کی دستاویزات اسکین کر کے صاف PDF بنائیں، پھر انہیں — یا کوئی بھی PDF، تصویر یا ٹیکسٹ — اپنے وائی فائی، آفس نیٹ ورک یا USB والے پرنٹر پر پرنٹ کریں۔ نہ کلاؤڈ، نہ اکاؤنٹ، نہ اشتہار۔
+پرنٹ اسکین پرو ایک ہی ایپ میں دستاویز اسکینر اور پرنٹر ہے۔ کاغذ کی دستاویزات اسکین کر کے صاف PDF بنائیں، پھر انہیں — یا کوئی بھی PDF، تصویر یا ٹیکسٹ — اپنے وائی فائی، آفس نیٹ ورک یا USB والے پرنٹر پر پرنٹ کریں۔ مفت، کوئی اشتہار نہیں، کسی اکاؤنٹ کی ضرورت نہیں؛ چاہیں تو اسکین اپنی گوگل ڈرائیو میں بیک اپ کریں۔
 
 اسکین
 • کونے خود بخود پہچان کر صفحہ سیدھا کیا جاتا ہے
@@ -93,7 +106,10 @@ Your documents go only from your phone to your printer. Scans are kept on your p
 - **App category:** Productivity (or Tools)
 - **Tags:** Document scanner, Printing, Office tools
 - **Contains ads:** No
-- **In-app purchases:** No (for now)
+- **In-app purchases:** Yes — optional tips only (consumable products `support_small`, `support_medium`, `support_large`, e.g. Rs 100 / 300 / 1000; they unlock nothing)
+- **Privacy policy:** https://muhammadusamataj.github.io/privacy-policy.html
+- **Website:** https://muhammadusamataj.github.io
+- **Contact e-mail:** bestfanpage0868@gmail.com
 - **Graphics:** `icon-512.png`, `feature-graphic-1024x500.png` (this folder)
 - **Phone screenshots:** at least 2 (recommended 4–8), 1080×1920 or similar; take them on a phone: Home, Scanner, My scans, Print with preview, Add printer, Settings (Urdu).
 
@@ -101,3 +117,12 @@ Your documents go only from your phone to your printer. Scans are kept on your p
 - The app itself still collects only the optional, consent-based usage data described in docs/play-store-release.md.
 - The document scanner is Google Play services (ML Kit). Declare per Google's ML Kit data-disclosure guidance: ML Kit may collect device/app diagnostics and usage metrics to Google ("App info and performance → Diagnostics", "App activity"), processed ephemerally, not used for ads. Check the current ML Kit "Google Play's Data safety" page before submitting.
 - New permission: BLUETOOTH_CONNECT (only for printers the user paired; no scanning, no location).
+
+## Data safety — additions for 1.4.x
+- **No ads, no advertising ID.** App content → Advertising ID → "No".
+- **Google Drive backup:** *Files and docs* — collected (uploaded to the user's own Google Drive via Google's API),
+  **optional** (only after the user signs in and turns it on), purpose *App functionality*, encrypted in transit;
+  the developer never receives the files. The Google account e-mail is shown in the app but stays on the phone.
+- **Support tips:** payment is handled by Google Play; the app does not receive payment details and sends nothing
+  to the developer (*Financial info / Purchase history*: not collected).
+
