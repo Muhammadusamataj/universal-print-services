@@ -107,6 +107,18 @@ class ScanStore(private val ctx: Context) {
         return scan
     }
 
+    /** Builds an ID card copy (front + back on one A4 page) from the scanner's page images and saves it. */
+    fun saveIdCard(pages: List<Uri>): SavedScan {
+        val out = File(dir, uniqueName(ID_CARD_PREFIX + stamp(System.currentTimeMillis())) + ".pdf")
+        runCatching { IdCardSheet.write(ctx, pages, out) }.onFailure { out.delete(); throw it }
+        val scan = SavedScan(out, pageCount(out))
+        runCatching { writeThumbFromPdf(out, scan.thumb) }
+        pages.forEach { u -> if (u.scheme == "file") u.path?.let { File(it) }?.takeIf { it.parentFile == scannerCache }?.delete() }
+        Log.i(TAG, "saved ID card copy ${out.name} from ${pages.size} side(s)")
+        DriveBackup.schedule(ctx)
+        return scan
+    }
+
     private fun writeThumbFromPdf(pdf: File, target: File) {
         ParcelFileDescriptor.open(pdf, ParcelFileDescriptor.MODE_READ_ONLY).use { fd ->
             PdfRenderer(fd).use { r ->
@@ -159,6 +171,13 @@ class ScanStore(private val ctx: Context) {
     fun exportTo(scan: SavedScan, target: Uri) {
         ctx.contentResolver.openOutputStream(target)!!.use { o -> scan.file.inputStream().use { it.copyTo(o) } }
     }
+
+    companion object {
+        /** File names of ID card copies start with this (kept in English so it does not depend on the app language). */
+        const val ID_CARD_PREFIX = "ID card "
+        /** True for an ID card copy made by [saveIdCard], which should print at actual size to keep the card's real size. */
+        fun isIdCard(uri: Uri?): Boolean = uri?.lastPathSegment?.substringAfterLast('/')?.startsWith(ID_CARD_PREFIX) == true
+    }
 }
 
 private fun Context.findActivity(): Activity? {
@@ -173,7 +192,7 @@ private fun Context.findActivity(): Activity? {
  * scanner module could not be installed, so the caller can fall back to the plain camera.
  */
 @Composable
-fun rememberDocumentScanner(onScanned: (SavedScan) -> Unit, onUnavailable: (String) -> Unit): () -> Unit {
+fun rememberDocumentScanner(onScanned: (SavedScan) -> Unit, onUnavailable: (String) -> Unit, idCard: Boolean = false): () -> Unit {
     val ctx = LocalContext.current
     val store = remember { ScanStore(ctx) }
     val scope = rememberCoroutineScope()
@@ -182,29 +201,34 @@ fun rememberDocumentScanner(onScanned: (SavedScan) -> Unit, onUnavailable: (Stri
         if (res.resultCode != Activity.RESULT_OK) return@rememberLauncherForActivityResult
         val r = GmsDocumentScanningResult.fromActivityResultIntent(res.data)
         val pdf = r?.pdf?.uri
-        if (pdf == null) {
+        val images = r?.pages?.map { it.imageUri }.orEmpty()
+        if (if (idCard) images.isEmpty() else pdf == null) {
             Toast.makeText(ctx, R.string.scan_export_failed, Toast.LENGTH_LONG).show(); return@rememberLauncherForActivityResult
         }
         scope.launch {
-            val saved = withContext(Dispatchers.IO) { runCatching { store.save(pdf, r.pages?.firstOrNull()?.imageUri) } }
-            saved.onSuccess { s -> Analytics(ctx).log("scan_saved", mapOf("pages" to s.pages)); onScanned(s) }
+            val saved = withContext(Dispatchers.IO) {
+                runCatching { if (idCard) store.saveIdCard(images) else store.save(pdf!!, images.firstOrNull()) }
+            }
+            saved.onSuccess { s -> Analytics(ctx).log(if (idCard) "id_card_saved" else "scan_saved", mapOf("pages" to if (idCard) images.size else s.pages)); onScanned(s) }
                 .onFailure {
                     Log.w(TAG, "saving scan failed", it)
                     Toast.makeText(ctx, ctx.getString(R.string.scan_export_failed) + ": " + (it.message ?: ""), Toast.LENGTH_LONG).show()
                 }
         }
     }
-    return remember(launcher) {
+    return remember(launcher, idCard) {
         {
             val activity = ctx.findActivity()
             if (activity == null) onUnavailable("No activity")
             else {
-                val options = GmsDocumentScannerOptions.Builder()
+                if (idCard) Toast.makeText(ctx, R.string.id_card_hint, Toast.LENGTH_LONG).show()
+                val builder = GmsDocumentScannerOptions.Builder()
                     .setGalleryImportAllowed(true)
-                    .setPageLimit(100)
-                    .setResultFormats(GmsDocumentScannerOptions.RESULT_FORMAT_JPEG, GmsDocumentScannerOptions.RESULT_FORMAT_PDF)
                     .setScannerMode(GmsDocumentScannerOptions.SCANNER_MODE_FULL)
-                    .build()
+                // An ID card copy needs the cropped page images (front, back); a document needs the PDF too.
+                if (idCard) builder.setPageLimit(2).setResultFormats(GmsDocumentScannerOptions.RESULT_FORMAT_JPEG)
+                else builder.setPageLimit(100).setResultFormats(GmsDocumentScannerOptions.RESULT_FORMAT_JPEG, GmsDocumentScannerOptions.RESULT_FORMAT_PDF)
+                val options = builder.build()
                 GmsDocumentScanning.getClient(options).getStartScanIntent(activity)
                     .addOnSuccessListener { sender -> launcher.launch(IntentSenderRequest.Builder(sender).build()) }
                     .addOnFailureListener { e -> onUnavailable(e.message ?: e.javaClass.simpleName) }
@@ -228,6 +252,9 @@ fun ScansScreen(onPrint: (Uri) -> Unit, onBack: () -> Unit) {
     LaunchedEffect(Unit) { reload() }
     val unavailable = stringResource(R.string.scanner_unavailable)
     val scan = rememberDocumentScanner(onScanned = { reload(); message = null }, onUnavailable = { message = unavailable + "\n(" + it + ")" })
+    // ID card copy goes straight to printing; it is also kept in the list.
+    val scanIdCard = rememberDocumentScanner(onScanned = { s -> reload(); message = null; onPrint(store.uri(s)) },
+        onUnavailable = { message = unavailable + "\n(" + it + ")" }, idCard = true)
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { target ->
         val s = exporting; exporting = null
         if (target != null && s != null) scope.launch {
@@ -242,6 +269,7 @@ fun ScansScreen(onPrint: (Uri) -> Unit, onBack: () -> Unit) {
             TextButton(onClick = onBack) { Text(stringResource(R.string.back)) }
         }
         Button(onClick = scan, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.scan_new)) }
+        OutlinedButton(onClick = scanIdCard, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.id_card_copy)) }
         Text(stringResource(R.string.scan_privacy), style = MaterialTheme.typography.bodySmall)
         message?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
         val list = scans

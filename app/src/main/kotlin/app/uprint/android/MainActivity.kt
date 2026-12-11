@@ -95,6 +95,9 @@ private fun App(store: PrinterStore, sharedUri: Uri?, onSharedConsumed: () -> Un
     BackHandler(enabled = screen != Screen.HOME) { screen = Screen.HOME }
     // Scanning from the home screen saves the scan, then opens "My scans" (print / share / save from there).
     val scanNow = rememberDocumentScanner(onScanned = { screen = Screen.SCANS }, onUnavailable = { screen = Screen.SCANS })
+    // ID card copy (front + back on one page) opens the print screen right away.
+    val scanIdCard = rememberDocumentScanner(onScanned = { s -> file = ScanStore(ctx).uri(s); screen = Screen.PRINT },
+        onUnavailable = { screen = Screen.SCANS }, idCard = true)
 
     val s = settings ?: return // still loading (a few ms)
     if (!s.onboardingDone) { Onboarding { consent -> scope.launch { appSettings.finishOnboarding(consent) } }; return }
@@ -120,6 +123,7 @@ private fun App(store: PrinterStore, sharedUri: Uri?, onSharedConsumed: () -> Un
                         FilledTonalButton(onClick = { screen = Screen.SCANS }, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.my_scans)) }
                     }
                 }
+                item { OutlinedButton(onClick = scanIdCard, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.id_card_copy)) } }
                 item { OutlinedButton(onClick = { ctx.startActivity(Intent(android.provider.Settings.ACTION_PRINT_SETTINGS)) }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.enable_service)) } }
                 item { Text(stringResource(R.string.my_printers), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp)) }
                 if (printers.isEmpty()) item { Text(stringResource(R.string.no_printers), style = MaterialTheme.typography.bodyMedium) }
