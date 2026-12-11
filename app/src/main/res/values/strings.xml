@@ -204,4 +204,8 @@
         <item quantity="one">%d scan restored</item>
         <item quantity="other">%d scans restored</item>
     </plurals>
+
+    <!-- 1.5 ID card copy -->
+    <string name="id_card_copy">ID card copy (CNIC, front + back)</string>
+    <string name="id_card_hint">Scan the front of the card, then tap + and scan the back. Both print on one page at real size.</string>
 </resources>

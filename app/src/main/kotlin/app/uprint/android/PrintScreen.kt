@@ -74,6 +74,8 @@ fun PrintScreen(printer: SavedPrinter?, file: Uri?, onPick: (Uri) -> Unit, onBac
     var previewErr by remember { mutableStateOf<String?>(null) }
     var previewLoading by remember { mutableStateOf(false) }
     fun closePreview() { val old = preview; preview = null; if (old != null) CoroutineScope(previewDispatcher).launch { runCatching { old.second.close() } } }
+    // An ID card copy prints at actual size, so the card on paper has its real dimensions.
+    LaunchedEffect(file) { if (ScanStore.isIdCard(file)) { scale = ScaleMode.ACTUAL; nUp = 1 } }
     LaunchedEffect(file, testMode, paper) {
         closePreview(); previewImg = null; previewErr = null; previewPage = 0; officeFile = false
         if (!testMode && file == null) return@LaunchedEffect

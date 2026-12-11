@@ -204,4 +204,8 @@
         <item quantity="one">%d اسکین واپس آیا</item>
         <item quantity="other">%d اسکین واپس آئے</item>
     </plurals>
+
+    <!-- 1.5 ID card copy -->
+    <string name="id_card_copy">شناختی کارڈ کاپی (CNIC، آگے + پیچھے)</string>
+    <string name="id_card_hint">پہلے کارڈ کا اگلا حصہ اسکین کریں، پھر + دبا کر پچھلا حصہ۔ دونوں ایک صفحے پر اصل سائز میں پرنٹ ہوں گے۔</string>
 </resources>
