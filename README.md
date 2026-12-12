@@ -1,6 +1,11 @@
-# PrintScan Pro 1.6.0 (project: UniversalPrint)
+# PrintScan Pro 1.6.1 (project: UniversalPrint)
 
 Ad-free document scanner + printer: ML Kit document scanner (Google Play services), offline-first in-app printing (Wi-Fi/LAN, Wi-Fi Direct, USB OTG, Bluetooth SPP) aur real Android PrintService. App ka naam 1.3.0 se "PrintScan Pro" hai; package id `app.uprint.android` wahi hai taake purani installs update ho sakein, aur GitHub release asset ka naam `UniversalPrint-<ver>-github.apk` hi rehta hai (updater isi naam ko dhoondta hai). **Debug APK build ho chuka hai. Kisi physical printer ki compatibility abhi verified nahin hai.**
+
+## 1.6.1 mein naya
+
+- Bheji hui IPP job ko printer par hi cancel karna ("Cancel on printer" print screen par, aur Android ke print dialog ke Cancel se bhi).
+- Android ke native print dialog mein printer ki apni media sizes (A4, Letter, Legal, A3...) ab offer hoti hain.
 
 ## 1.6.0 mein naya
 

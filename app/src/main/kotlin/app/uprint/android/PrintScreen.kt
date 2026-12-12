@@ -57,6 +57,9 @@ fun PrintScreen(printer: SavedPrinter?, file: Uri?, onPick: (Uri) -> Unit, onBac
     var docMode by remember { mutableStateOf(false) }
     var officeFile by remember { mutableStateOf(false) }
     var followToken by remember { mutableStateOf<CancellationToken?>(null) }
+    // IPP job-id returned by the printer: lets the user cancel the job on the printer, not just locally.
+    var remoteJob by remember { mutableStateOf<Int?>(null) }
+    var remoteCancelling by remember { mutableStateOf(false) }
     val isImage = !testMode && file != null && remember(file) { ctx.contentResolver.getType(file)?.startsWith("image/") == true }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { u -> if (u != null) { testMode = false; pagesText = ""; docMode = false; onPick(u) } }
     var scanTarget by remember { mutableStateOf<android.net.Uri?>(null) }
@@ -222,7 +225,7 @@ fun PrintScreen(printer: SavedPrinter?, file: Uri?, onPick: (Uri) -> Unit, onBac
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(enabled = printer != null && (file != null || testMode) && !officeFile && token == null && rangeError == null, onClick = {
-                followToken?.cancel(); followToken = null
+                followToken?.cancel(); followToken = null; remoteJob = null; remoteCancelling = false
                 val c = CancellationToken(); token = c; status = ctx.getString(R.string.status_rendering)
                 val p = printer!!; val ranges = pagesText; val cp = copies; val pp = paper; val test = testMode; val uri = file
                 val ro = renderOptions.copy(pages = null); val col = if (showColor) ColorMode.COLOR else ColorMode.MONO; val dx = if (canDuplex) duplex else Duplex.NONE
@@ -256,6 +259,7 @@ fun PrintScreen(printer: SavedPrinter?, file: Uri?, onPick: (Uri) -> Unit, onBac
                         val base = msg
                         val jobId = result?.remoteJobId
                         val kind = p.endpoint.transportOrder.first()
+                        if (jobId != null && kind == TransportKind.IPP) remoteJob = jobId
                         scope.launch {
                             withContext(Dispatchers.IO) {
                                 if (jobId != null && kind == TransportKind.IPP) runner.followIppJob(p, jobId, f) { j ->
@@ -269,7 +273,12 @@ fun PrintScreen(printer: SavedPrinter?, file: Uri?, onPick: (Uri) -> Unit, onBac
                                         JobProgress.State.STOPPED -> ctx.getString(R.string.job_stopped, reasons)
                                         JobProgress.State.UNKNOWN -> null
                                     }
-                                    if (line != null) scope.launch { if (followToken === f) status = "$base\n$line" }
+                                    if (line != null) scope.launch {
+                                        if (followToken === f) {
+                                            status = "$base\n$line"
+                                            if (j.finished) remoteJob = null
+                                        }
+                                    }
                                 }
                                 else if (kind == TransportKind.RAW_9100 || kind == TransportKind.LPD) runner.followPjlPrinter(p, f) { s ->
                                     if (s.state != PrinterStatus.State.UNKNOWN) scope.launch { if (followToken === f) status = "$base\n" + ctx.getString(R.string.printer_says, s.message) }
@@ -287,7 +296,18 @@ fun PrintScreen(printer: SavedPrinter?, file: Uri?, onPick: (Uri) -> Unit, onBac
                 }
             }) { Text(stringResource(R.string.print_button)) }
             OutlinedButton(enabled = token != null, onClick = { token?.cancel() }) { Text(stringResource(R.string.cancel)) }
-            TextButton(enabled = token == null, onClick = onBack) { Text(stringResource(R.string.back)) }
+            if (remoteJob != null) OutlinedButton(enabled = !remoteCancelling, onClick = {
+                val p = printer ?: return@OutlinedButton
+                val id = remoteJob ?: return@OutlinedButton
+                remoteCancelling = true
+                followToken?.cancel(); followToken = null
+                scope.launch {
+                    val ok = withContext(Dispatchers.IO) { runner.cancelIppJob(p, id) }
+                    status = ctx.getString(if (ok) R.string.remote_cancel_sent else R.string.remote_cancel_failed)
+                    remoteJob = null; remoteCancelling = false
+                }
+            }) { Text(stringResource(if (remoteCancelling) R.string.remote_cancelling else R.string.cancel_on_printer)) }
+            TextButton(enabled = token == null && !remoteCancelling, onClick = onBack) { Text(stringResource(R.string.back)) }
         }
         if (token != null) LinearProgressIndicator(Modifier.fillMaxWidth())
         if (status.isNotEmpty()) Card(Modifier.fillMaxWidth(), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) { Text(status, Modifier.padding(12.dp)) }
