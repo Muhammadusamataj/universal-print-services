@@ -96,6 +96,10 @@ class IppClient(private val printerUri: String) {
     fun jobState(jobId: Int, cancel: CancellationToken = CancellationToken()): IppResponse =
         exchange(0x0009, listOf(Triple(0x42, "requesting-user-name", "uprint")), null, cancel, {}, operationRaw = listOf(IppAttr.int(0x21, "job-id", jobId)))
 
+    /** Cancel-Job (RFC 3998, op 0x0006): asks the printer to stop a job we already submitted. */
+    fun cancelJob(jobId: Int, cancel: CancellationToken = CancellationToken()): IppResponse =
+        exchange(0x0006, listOf(Triple(0x42, "requesting-user-name", "uprint")), null, cancel, {}, operationRaw = listOf(IppAttr.int(0x21, "job-id", jobId)))
+
     private fun exchange(operation: Int, attrs: List<Triple<Int, String, String>>, file: File?, cancel: CancellationToken, progress: (Long) -> Unit,
                          job: List<IppAttr> = emptyList(), operationRaw: List<IppAttr> = emptyList()): IppResponse {
         val id = ids.incrementAndGet()

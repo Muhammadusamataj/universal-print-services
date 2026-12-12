@@ -96,6 +96,14 @@ class PrintRunner(private val ctx: Context) {
         }
     } catch (e: Exception) { PrinterStatus(PrinterStatus.State.OFFLINE, e.message ?: "Printer not reachable") }
 
+    /** Asks the printer to cancel an IPP job already submitted. Best effort: pages already printed cannot be undone. */
+    fun cancelIppJob(p: SavedPrinter, jobId: Int): Boolean {
+        val uri = p.endpoint.ippUri ?: return false
+        return NetworkUtil.onPrinterNetwork(ctx, p.endpoint.host) {
+            runCatching { IppClient(uri).cancelJob(jobId); true }.getOrDefault(false)
+        }
+    }
+
     /** Follows an IPP job until it finishes (or [maxMs]); [onUpdate] gets every change. */
     fun followIppJob(p: SavedPrinter, jobId: Int, cancel: CancellationToken, maxMs: Long = 180_000, onUpdate: (JobProgress) -> Unit): JobProgress? =
         NetworkUtil.onPrinterNetwork(ctx, p.endpoint.host) { followIpp(p, jobId, cancel, maxMs, onUpdate) }

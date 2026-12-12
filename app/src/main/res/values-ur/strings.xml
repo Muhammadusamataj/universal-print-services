@@ -309,4 +309,9 @@
 
     <!-- IPPS note -->
     <string name="ipps_note">محفوظ پرنٹنگ (IPPS): کنکشن انکرپٹڈ ہے۔ پرنٹر کا سرٹیفکیٹ اینڈرائیڈ پر قابلِ اعتماد ہونا چاہیے؛ خود دستخط شدہ سرٹیفکیٹ بغیر دستی انسٹالیشن کے کام نہیں کر سکتے۔</string>
+    <!-- Cancel a submitted IPP job on the printer itself -->
+    <string name="cancel_on_printer">پرنٹر پر منسوخ کریں</string>
+    <string name="remote_cancelling">پرنٹر پر منسوخ ہو رہا ہے…</string>
+    <string name="remote_cancel_sent">پرنٹر کو منسوخی کی درخواست بھیج دی گئی</string>
+    <string name="remote_cancel_failed">پرنٹر پر جاب منسوخ نہیں ہو سکی</string>
 </resources>

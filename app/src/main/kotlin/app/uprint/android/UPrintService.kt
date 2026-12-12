@@ -15,13 +15,15 @@ class UPrintService : PrintService() {
     private val crashGuard = CoroutineExceptionHandler { _, e -> android.util.Log.w("UPrintService", "Background task failed", e) }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate + crashGuard)
     private val tokens = mutableMapOf<PrintJobId, CancellationToken>()
+    /** IPP URI + job-id of submitted jobs, so Android's Cancel button can also cancel them on the printer. */
+    private val remoteJobs = mutableMapOf<PrintJobId, Pair<String, Int>>()
     private val store by lazy { PrinterStore(applicationContext) }
     private val runner by lazy { PrintRunner(applicationContext) }
     private val history by lazy { PrintHistory(applicationContext) }
     private val analytics by lazy { Analytics(applicationContext) }
 
-    override fun onDisconnected() { tokens.values.forEach { it.cancel() }; super.onDisconnected() }
-    override fun onDestroy() { tokens.values.forEach { it.cancel() }; scope.cancel(); super.onDestroy() }
+    override fun onDisconnected() { tokens.values.forEach { it.cancel() }; remoteJobs.clear(); super.onDisconnected() }
+    override fun onDestroy() { tokens.values.forEach { it.cancel() }; remoteJobs.clear(); scope.cancel(); super.onDestroy() }
 
     override fun onCreatePrinterDiscoverySession(): PrinterDiscoverySession = object : PrinterDiscoverySession() {
         private val session = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate + crashGuard)
@@ -76,7 +78,9 @@ class UPrintService : PrintService() {
         val id = generatePrinterId(p.endpoint.id)
         val prof = p.profile
         val caps = PrinterCapabilitiesInfo.Builder(id).apply {
-            prof.papers.forEachIndexed { i, ps -> addMediaSize(media(ps), i == 0) }
+            // Advertised IPP sizes win; the profile's fixed list is only the fallback.
+            val papers = p.endpoint.mediaSizes.takeIf { it.isNotEmpty() } ?: prof.papers.toList()
+            papers.forEachIndexed { i, ps -> addMediaSize(media(ps), i == 0) }
             addResolution(PrintAttributes.Resolution("r${prof.rasterDpi}", "${prof.rasterDpi} dpi", prof.rasterDpi, prof.rasterDpi), true)
             val mil = prof.insetPx300 * 1000 / 300
             setMinMargins(PrintAttributes.Margins(mil, mil, mil, mil))
@@ -108,7 +112,11 @@ class UPrintService : PrintService() {
 
     override fun onRequestCancelPrintJob(job: PrintJob) {
         tokens[job.id]?.cancel() ?: job.cancel()
-        job.setStatus("Cancelling; pages already received by printer may still print")
+        val remote = remoteJobs.remove(job.id)
+        if (remote != null) scope.launch {
+            withContext(Dispatchers.IO) { runCatching { IppClient(remote.first).cancelJob(remote.second) } }
+            job.setStatus("Cancelling locally; cancel request sent to the printer")
+        } else job.setStatus("Cancelling; pages already received by printer may still print")
     }
 
     override fun onPrintJobQueued(job: PrintJob) {
@@ -149,6 +157,9 @@ class UPrintService : PrintService() {
                         })
                     }
                 }
+                val remoteId = result.remoteJobId
+                if (remoteId != null && target.endpoint.ippUri != null && target.endpoint.transportOrder.first() == TransportKind.IPP)
+                    remoteJobs[job.id] = target.endpoint.ippUri!! to remoteId
                 when {
                     token.isCancelled -> { job.cancel(); record(jobInfo, target, false, "Cancelled", null) }
                     result.success -> { job.setStatus("Submitted; physical output unconfirmed"); job.complete(); record(jobInfo, target, true, "Sent via ${result.transportUsed}", result) }
@@ -157,7 +168,7 @@ class UPrintService : PrintService() {
             } catch (e: Exception) {
                 if (token.isCancelled || e is CancellationException) job.cancel() else job.fail(e.message ?: "Print failed")
                 if (e !is CancellationException) record(jobInfo, null, false, if (token.isCancelled) "Cancelled" else e.message ?: "Print failed", null, (e as? PrintException)?.kind)
-            } finally { runCatching { pfd?.close() }; copy?.delete(); tokens.remove(job.id) }
+            } finally { runCatching { pfd?.close() }; copy?.delete(); tokens.remove(job.id); remoteJobs.remove(job.id) }
         }
     }
 }

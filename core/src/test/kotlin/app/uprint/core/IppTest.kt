@@ -46,6 +46,27 @@ class IppTest {
             assertTrue(String(print.copyOfRange(0, print.size - file.length().toInt())).contains("image/pwg-raster"))
         } finally { server.stop(0); file.delete() }
     }
+    @Test fun cancelJobSendsCancelOperationWithJobId() {
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        var op = 0
+        var body = ByteArray(0)
+        server.createContext("/ipp/print") { exchange ->
+            body = exchange.requestBody.readBytes()
+            op = ByteBuffer.wrap(body).getShort(2).toInt()
+            val id = ByteBuffer.wrap(body).getInt(4)
+            val bytes = response(id)
+            exchange.sendResponseHeaders(200, bytes.size.toLong()); exchange.responseBody.use { it.write(bytes) }; exchange.close()
+        }
+        server.start()
+        try {
+            val r = IppClient("ipp://127.0.0.1:${server.address.port}/ipp/print").cancelJob(42)
+            assertEquals(0x0006, op)
+            assertEquals(0, r.status)
+            val text = String(body)
+            assertTrue(text.contains("job-id")); assertTrue(text.contains("requesting-user-name"))
+            assertTrue((0..body.size - 4).any { ByteBuffer.wrap(body, it, 4).int == 42 })
+        } finally { server.stop(0) }
+    }
     @Test fun unsupportedFormatStopsBeforePrintJob() {
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         var requests = 0
