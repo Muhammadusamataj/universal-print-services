@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.Intent
 import android.os.Build
 import android.provider.Settings
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -43,20 +44,24 @@ private fun modeOf(order: List<TransportKind>) = when (order) {
 /** Adds a new printer, or edits [editing] in place (same id, so the Android Print Service keeps it). */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun AddPrinterScreen(store: PrinterStore, presetHost: String = "", presetName: String = "", editing: SavedPrinter? = null, onDone: () -> Unit) {
+fun AddPrinterScreen(store: PrinterStore, editing: SavedPrinter? = null, details: QuickAddResult.NeedsDetails? = null,
+                     found: List<Found>? = null, onDone: () -> Unit) {
     val scope = rememberCoroutineScope()
     val ctx = LocalContext.current
     val e = editing?.endpoint
-    var mode by remember { mutableStateOf(e?.let { modeOf(it.transportOrder) } ?: MODE_RAW_LPD) }
-    var host by remember { mutableStateOf(e?.host ?: presetHost) }
-    var name by remember { mutableStateOf(e?.name ?: presetName) }
+    // New printers start with the one-tap setup; the full form is "Advanced", or opens by itself when a printer needs a driver.
+    var advanced by remember { mutableStateOf(editing != null || details != null) }
+    var notice by remember { mutableStateOf(if (details != null) ctx.getString(R.string.needs_driver) else null) }
+    var mode by remember { mutableStateOf(e?.let { modeOf(it.transportOrder) } ?: if (details?.usb == true) MODE_USB else MODE_RAW_LPD) }
+    var host by remember { mutableStateOf(e?.host ?: details?.host ?: "") }
+    var name by remember { mutableStateOf(e?.name ?: details?.name ?: "") }
     var rawPort by remember { mutableStateOf((e?.rawPort ?: 9100).toString()) }
     var lpdPort by remember { mutableStateOf((e?.lpdPort ?: 515).toString()) }
     var queue by remember { mutableStateOf(e?.lpdQueue ?: "raw") }
     var ippUri by remember { mutableStateOf(e?.ippUri ?: "") }
     var log by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
-    var model by remember { mutableStateOf(editing?.model) }
+    var model by remember { mutableStateOf(editing?.model ?: details?.model) }
     var profile by remember { mutableStateOf(editing?.let { DriverProfiles.byId(it.profileId) }) }
     var language by remember { mutableStateOf(e?.forcedLanguage ?: editing?.let { DriverProfiles.byId(it.profileId) }?.languages?.firstOrNull()) }
     var duplex by remember { mutableStateOf(e?.duplex ?: false) }
@@ -92,8 +97,21 @@ fun AddPrinterScreen(store: PrinterStore, presetHost: String = "", presetName: S
         log = text
     }
 
+    if (!advanced) {
+        QuickAddPane(store, found, onDone = onDone,
+            onDetails = { d ->
+                host = d.host; name = d.name; model = d.model; mode = if (d.usb) MODE_USB else MODE_RAW_LPD
+                notice = ctx.getString(R.string.needs_driver); advanced = true
+            },
+            onBluetooth = { host = ""; mode = MODE_BT; notice = null; advanced = true },
+            onAdvanced = { notice = null; advanced = true })
+        return
+    }
+
     Column(Modifier.fillMaxSize().safeDrawingPadding().padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(stringResource(if (editing != null) R.string.edit_printer else R.string.add_printer), style = MaterialTheme.typography.headlineSmall)
+        if (editing == null) TextButton(onClick = { advanced = false; notice = null }, enabled = !busy, contentPadding = PaddingValues(0.dp)) { Text("← " + stringResource(R.string.simple_setup)) }
+        notice?.let { Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) { Text(it, Modifier.padding(12.dp)) } }
         Text(stringResource(R.string.connection_type), style = MaterialTheme.typography.labelLarge)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             (NETWORK_MODES + MODE_USB + MODE_BT).forEach { value ->
@@ -232,6 +250,103 @@ fun AddPrinterScreen(store: PrinterStore, presetHost: String = "", presetName: S
                 }
             }) { Text(stringResource(R.string.save_printer)) }
             TextButton(onClick = onDone, enabled = !busy) { Text(stringResource(R.string.back)) }
+        }
+    }
+}
+
+/**
+ * One-tap setup: printers on the Wi-Fi, an IP box, Wi-Fi Direct and USB, each added with a single tap; ports, drivers and
+ * IPP addresses stay behind "Advanced settings". [found] is the home screen's discovery list; null scans here instead.
+ */
+@Composable
+private fun QuickAddPane(store: PrinterStore, found: List<Found>?, onDone: () -> Unit, onDetails: (QuickAddResult.NeedsDetails) -> Unit,
+                         onBluetooth: () -> Unit, onAdvanced: () -> Unit) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val own = remember { mutableStateListOf<Found>() }
+    if (found == null) LaunchedEffect(Unit) { Discovery.scan(ctx).collect { f -> if (own.none { it.host == f.host && it.serviceType == f.serviceType }) own += f } }
+    val printers = (found ?: own).onePerPrinter()
+    val saved by store.flow.collectAsState(initial = emptyList())
+    var busyKey by remember { mutableStateOf<String?>(null) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var ip by remember { mutableStateOf("") }
+    var usbDevices by remember { mutableStateOf(UsbPrinters.list(ctx)) }
+    val validIp = ip.isNotBlank() && ip.length <= 253 && ip.none { it.isWhitespace() || it in "/\\?#@" }
+
+    fun run(key: String, block: suspend () -> QuickAddResult) {
+        busyKey = key; error = null
+        scope.launch {
+            val r = try { block() } catch (ex: Exception) { QuickAddResult.Failed(ex.message ?: ex.javaClass.simpleName) }
+            busyKey = null
+            when (r) {
+                is QuickAddResult.Added -> { Toast.makeText(ctx, ctx.getString(R.string.printer_added, r.printer.endpoint.name), Toast.LENGTH_LONG).show(); onDone() }
+                is QuickAddResult.NeedsDetails -> onDetails(r)
+                is QuickAddResult.Failed -> error = r.message
+            }
+        }
+    }
+
+    Column(Modifier.fillMaxSize().safeDrawingPadding().padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(stringResource(R.string.add_printer), style = MaterialTheme.typography.headlineSmall)
+        Text(stringResource(R.string.quick_add_hint), style = MaterialTheme.typography.bodyMedium)
+
+        Text(stringResource(R.string.wifi_printers), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 4.dp))
+        if (printers.isEmpty()) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp); Text(stringResource(R.string.searching), style = MaterialTheme.typography.bodySmall)
+        }
+        val notSaved = printers.filter { f -> saved.none { it.endpoint.host == f.host } }
+        if (notSaved.size >= 2) Button(enabled = busyKey == null, modifier = Modifier.fillMaxWidth(), onClick = {
+            busyKey = "*"; error = null
+            scope.launch {
+                val (added, left) = QuickAdd.all(ctx, store, notSaved) { busyKey = it }
+                busyKey = null
+                Toast.makeText(ctx, ctx.resources.getQuantityString(R.plurals.printers_added, added, added), Toast.LENGTH_LONG).show()
+                if (left.isEmpty()) onDone() else error = ctx.getString(R.string.not_automatic, left.joinToString())
+            }
+        }) { Text(if (busyKey != null) stringResource(R.string.setting_up) else stringResource(R.string.add_all, notSaved.size)) }
+        printers.forEach { f ->
+            val already = saved.any { it.endpoint.host == f.host }
+            QuickRow(f.name, stringResource(if (already) R.string.already_added else R.string.tap_to_add), busy = busyKey == f.host,
+                enabled = busyKey == null && !already) { run(f.host) { QuickAdd.network(ctx, store, f.host, f.name, f.ippPort) } }
+        }
+
+        OutlinedTextField(ip, { ip = it.trim() }, label = { Text(stringResource(R.string.ip_manual_label)) }, singleLine = true, enabled = busyKey == null,
+            modifier = Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
+        Button(enabled = validIp && busyKey == null, onClick = { val h = ip; run(h) { QuickAdd.network(ctx, store, h, "") } }, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(if (busyKey != null && busyKey == ip) R.string.setting_up else R.string.add_action))
+        }
+        TextButton(enabled = busyKey == null, onClick = {
+            val gw = NetworkUtil.wifiGateway(ctx)
+            if (gw == null) error = ctx.getString(R.string.no_gateway) else run(gw) { QuickAdd.network(ctx, store, gw, "") }
+        }) { Text(stringResource(R.string.wifi_direct_quick)) }
+        error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
+
+        Text(stringResource(R.string.usb_printers), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 4.dp))
+        if (usbDevices.isEmpty()) Text(stringResource(R.string.usb_none), style = MaterialTheme.typography.bodySmall)
+        usbDevices.forEach { d ->
+            val already = saved.any { it.endpoint.host == d.key }
+            QuickRow(d.label, stringResource(if (already) R.string.already_added else R.string.tap_to_add), busy = busyKey == d.key,
+                enabled = busyKey == null && !already) { run(d.key) { QuickAdd.usb(ctx, store, d) } }
+        }
+        OutlinedButton(onClick = { usbDevices = UsbPrinters.list(ctx) }, enabled = busyKey == null) { Text(stringResource(R.string.refresh)) }
+
+        OutlinedButton(onClick = onBluetooth, enabled = busyKey == null, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.bt_printer_button)) }
+        HorizontalDivider(Modifier.padding(vertical = 4.dp))
+        TextButton(onClick = onAdvanced, enabled = busyKey == null) { Text(stringResource(R.string.advanced_settings)) }
+        TextButton(onClick = onDone, enabled = busyKey == null) { Text(stringResource(R.string.back)) }
+    }
+}
+
+@Composable
+private fun QuickRow(title: String, subtitle: String, busy: Boolean, enabled: Boolean, onClick: () -> Unit) {
+    Card(Modifier.fillMaxWidth().clickable(enabled = enabled, onClick = onClick)) {
+        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.titleSmall)
+                Text(if (busy) stringResource(R.string.setting_up) else subtitle, style = MaterialTheme.typography.bodySmall)
+            }
+            if (busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+            else if (enabled) Text(stringResource(R.string.add_action), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
         }
     }
 }
