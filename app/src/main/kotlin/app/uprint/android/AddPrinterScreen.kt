@@ -69,6 +69,8 @@ fun AddPrinterScreen(store: PrinterStore, editing: SavedPrinter? = null, details
     var dpi by remember { mutableStateOf(e?.dpi) }
     var sheetBack by remember { mutableStateOf(e?.sheetBack) }
     var capsDetected by remember { mutableStateOf(false) }
+    var mediaSizes by remember { mutableStateOf(e?.mediaSizes ?: emptyList<PaperSize>()) }
+    var esclUrl by remember { mutableStateOf(e?.esclUrl) }
     // USB / Bluetooth device lists
     var usbDevices by remember { mutableStateOf(UsbPrinters.list(ctx)) }
     var btGranted by remember { mutableStateOf(BluetoothPrinters.hasPermission(ctx)) }
@@ -124,8 +126,13 @@ fun AddPrinterScreen(store: PrinterStore, editing: SavedPrinter? = null, details
         }
 
         when (mode) {
-            "IPP" -> OutlinedTextField(ippUri, { ippUri = it.trim() }, label = { Text("ipp(s)://host:631/ipp/print") }, enabled = !busy, singleLine = true, modifier = Modifier.fillMaxWidth(),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
+            "IPP" -> {
+                OutlinedTextField(ippUri, { ippUri = it.trim() }, label = { Text("ipp(s)://host:631/ipp/print") }, enabled = !busy, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
+                if (ippUri.startsWith("ipps://")) Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
+                    Text(stringResource(R.string.ipps_note), Modifier.padding(10.dp), style = MaterialTheme.typography.bodySmall)
+                }
+            }
             MODE_USB -> {
                 if (usbDevices.isEmpty()) Text(stringResource(R.string.usb_none), style = MaterialTheme.typography.bodySmall)
                 usbDevices.forEach { d ->
@@ -184,9 +191,12 @@ fun AddPrinterScreen(store: PrinterStore, editing: SavedPrinter? = null, details
                             }
                             duplex = caps.duplex; sheetBack = caps.sheetBack; dpi = caps.dpi
                             color = if (p == DriverProfiles.GENERIC_PWG) caps.pwgColor else color
+                            mediaSizes = caps.mediaSizes
+                            esclUrl = withContext(Dispatchers.IO) { EsclClient.detect(URI(ippUri).host) }
                             capsDetected = true
+                            val esclLine = if (esclUrl != null) "\neSCL scanner: $esclUrl" else "\neSCL scanner: not found"
                             applyDetection(caps.model, DriverRegistry.Detection(p, if (p == null) "No supported format advertised" else "IPP"),
-                                "IPP formats: ${a.strings("document-format-supported")}\nPWG: ${a.strings("pwg-raster-document-type-supported")} @ ${caps.dpi ?: "-"} dpi\nSides: ${a.strings("sides-supported")}")
+                                "IPP formats: ${a.strings("document-format-supported")}\nPWG: ${a.strings("pwg-raster-document-type-supported")} @ ${caps.dpi ?: "-"} dpi\nSides: ${a.strings("sides-supported")}\nMedia: ${caps.mediaSizes.map { it.name }}$esclLine")
                         }
                         MODE_USB -> {
                             val d = UsbPrinters.find(ctx, host)
@@ -197,8 +207,10 @@ fun AddPrinterScreen(store: PrinterStore, editing: SavedPrinter? = null, details
                         else -> {
                             val (info, text) = withContext(Dispatchers.IO) {
                                 NetworkUtil.onPrinterNetwork(ctx, host) {
-                                    val ports = PortProbe.probe(host, listOf(rawPort.toInt(), lpdPort.toInt()))
-                                    val info = if (ports.first().open) PjlProbe.identify(host, rawPort.toInt()) else null
+                                    // Ask PJL first: an empty test connection to the RAW port makes HP JetDirect ignore the next one for a while.
+                                    val info = PjlProbe.identify(host, rawPort.toInt())
+                                    val ports = if (info != null) listOf(PortResult(rawPort.toInt(), true, 0)) + PortProbe.probe(host, listOf(lpdPort.toInt()))
+                                        else PortProbe.probe(host, listOf(rawPort.toInt(), lpdPort.toInt()))
                                     info to ports.joinToString("\n") { "Port ${it.port}: ${if (it.open) "open" else "closed (${it.error})"}" }
                                 }
                             }
@@ -240,7 +252,8 @@ fun AddPrinterScreen(store: PrinterStore, editing: SavedPrinter? = null, details
                         val ep = PrinterEndpoint(e?.id ?: UUID.randomUUID().toString(), name.trim().ifBlank { model ?: h },
                             h, rawPort.toIntOrNull() ?: 9100, lpdPort.toIntOrNull() ?: 515, queue,
                             order, p.id, language, if (mode == "IPP") ippUri else null,
-                            duplex = duplex, color = color && colorPossible, dpi = if (mode == "IPP") dpi else null, sheetBack = if (mode == "IPP") sheetBack else null)
+                            duplex = duplex, color = color && colorPossible, dpi = if (mode == "IPP") dpi else null, sheetBack = if (mode == "IPP") sheetBack else null,
+                            mediaSizes = if (mode == "IPP") mediaSizes else emptyList(), esclUrl = if (mode == "IPP") esclUrl else null)
                         store.upsert(SavedPrinter(ep, model, p.id))
                         Analytics(ctx).log(if (editing != null) "printer_edited" else "printer_added", mapOf("profile" to p.id, "mode" to mode, "language" to language?.name,
                             "detected" to (model != null), "duplex" to duplex, "color" to color))

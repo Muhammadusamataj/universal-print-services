@@ -36,7 +36,9 @@ fun PrintScreen(printer: SavedPrinter?, file: Uri?, onPick: (Uri) -> Unit, onBac
     val runner = remember { PrintRunner(ctx) }
     val history = remember { PrintHistory(ctx) }
     val analytics = remember { Analytics(ctx) }
-    val papers = printer?.profile?.papers?.toList() ?: listOf(PaperSize.A4)
+    val papers = printer?.endpoint?.mediaSizes?.takeIf { it.isNotEmpty() }
+        ?: printer?.profile?.papers?.toList()
+        ?: listOf(PaperSize.A4)
     // Default to A4 only when the printer offers it; otherwise its first supported size.
     var paper by remember(printer?.endpoint?.id) { mutableStateOf(if (PaperSize.A4 in papers) PaperSize.A4 else papers.first()) }
     var copies by remember { mutableIntStateOf(1) }

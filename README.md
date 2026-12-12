@@ -1,6 +1,12 @@
-# PrintScan Pro 1.3.0 (project: UniversalPrint)
+# PrintScan Pro 1.6.0 (project: UniversalPrint)
 
 Ad-free document scanner + printer: ML Kit document scanner (Google Play services), offline-first in-app printing (Wi-Fi/LAN, Wi-Fi Direct, USB OTG, Bluetooth SPP) aur real Android PrintService. App ka naam 1.3.0 se "PrintScan Pro" hai; package id `app.uprint.android` wahi hai taake purani installs update ho sakein, aur GitHub release asset ka naam `UniversalPrint-<ver>-github.apk` hi rehta hai (updater isi naam ko dhoondta hai). **Debug APK build ho chuka hai. Kisi physical printer ki compatibility abhi verified nahin hai.**
+
+## 1.6.0 mein naya
+
+- eSCL (AirPrint/Mopria) network scanners se seedha scan, phir print ya save; scanner auto-detect hota hai.
+- IPP `media-supported` se paper sizes, aur home screen par live printer state (ready/printing/stopped + reason).
+- Naya home layout (bada Print card, Scan/ID-card/My scans tiles) aur HP JetDirect detection fix.
 
 ## Build
 

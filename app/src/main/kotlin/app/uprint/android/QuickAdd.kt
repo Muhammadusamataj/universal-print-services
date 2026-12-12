@@ -63,20 +63,27 @@ object QuickAdd {
 
     /** Blocking; returns a [Detected] or a [QuickAddResult]. */
     private fun detectNetwork(ctx: Context, host: String, name: String, ippPort: Int): Any {
-        val open = PortProbe.probe(host, listOf(ippPort, 9100, 515).distinct()).filter { it.open }.map { it.port }.toSet()
-        if (open.isEmpty()) return QuickAddResult.Failed(ctx.getString(R.string.quick_unreachable, host))
+        // Port 9100 is NOT probed with an empty connection: HP JetDirect treats one as a print job and refuses the next
+        // connection for a while, so the PJL question right after it went unanswered. PJL itself tells us 9100 is open.
+        val open = PortProbe.probe(host, listOf(ippPort, 515).distinct()).filter { it.open }.map { it.port }.toMutableSet()
         // IPP tells us everything (formats, duplex, colour, resolution), so it wins when the printer offers it.
         // IPv6 literals (fe80::…%wlan0) do not fit in an ipp:// URI without escaping; they fall back to RAW/LPD.
         if (ippPort in open && ':' !in host) ipp(host, ippPort, name)?.let { return it }
+        var info = PjlProbe.identify(host, 9100)
+        if (info == null) { Thread.sleep(1500); info = PjlProbe.identify(host, 9100, timeoutMs = 4000) }
+        if (info != null || PortProbe.probe(host, listOf(9100)).first().open) open += 9100
+        if (open.isEmpty()) return QuickAddResult.Failed(ctx.getString(R.string.quick_unreachable, host))
         if (9100 in open) {
-            val info = PjlProbe.identify(host, 9100)
-            // A printer that answers PJL speaks HP's job language, where PCL5 is the common ground; without PJL we cannot tell.
-            val p = DriverRegistry().detect(info?.model).profile ?: if (info != null) DriverProfiles.GENERIC_PCL5 else null
+            // The model from PJL, else the name the printer announced on the Wi-Fi (e.g. "HP LaserJet 3390 (2146D2)"),
+            // matched only against known model profiles. A printer that answers PJL speaks HP's job language, where PCL5
+            // is the common ground; without PJL or a known model we cannot tell.
+            val known = DriverProfiles.all.firstOrNull { it.modelRegex != null && name.isNotBlank() && it.modelRegex!!.containsMatchIn(name) }
+            val p = DriverRegistry().detect(info?.model).profile ?: known ?: if (info != null) DriverProfiles.GENERIC_PCL5 else null
             if (p == null || p.languages.first() == PageLanguage.PWG_RASTER) return QuickAddResult.NeedsDetails(host, name, info?.model)
             val order = if (515 in open) listOf(TransportKind.RAW_9100, TransportKind.LPD) else listOf(TransportKind.RAW_9100)
             val ep = PrinterEndpoint(id = "", name = name.ifBlank { info?.model ?: host }, host = host, transportOrder = order,
                 profileId = p.id, forcedLanguage = p.languages.first())
-            return Detected(ep, info?.model, p, if (515 in open) "RAW then LPD" else "RAW")
+            return Detected(ep, info?.model ?: known?.let { name }, p, if (515 in open) "RAW then LPD" else "RAW")
         }
         return QuickAddResult.NeedsDetails(host, name, null) // LPD only: it cannot tell us the printer's language
     }
@@ -91,9 +98,11 @@ object QuickAdd {
                 caps.pcl -> DriverProfiles.GENERIC_PCL5
                 else -> null
             } ?: continue
+            val escl = EsclClient.detect(host)
             val ep = PrinterEndpoint(id = "", name = name.ifBlank { caps.model ?: host }, host = host, transportOrder = listOf(TransportKind.IPP),
                 profileId = p.id, forcedLanguage = p.languages.first(), ippUri = uri,
-                duplex = caps.duplex, color = p == DriverProfiles.GENERIC_PWG && caps.pwgColor, dpi = caps.dpi, sheetBack = caps.sheetBack)
+                duplex = caps.duplex, color = p == DriverProfiles.GENERIC_PWG && caps.pwgColor, dpi = caps.dpi, sheetBack = caps.sheetBack,
+                mediaSizes = caps.mediaSizes, esclUrl = escl)
             return Detected(ep, caps.model, p, "IPP")
         }
         return null

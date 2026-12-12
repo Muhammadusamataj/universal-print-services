@@ -39,10 +39,10 @@
     <string name="prev">‹ Previous</string>
     <string name="next">Next ›</string>
     <string name="print_button">Print</string>
-    <string name="status_rendering">Rendering…</string>
-    <string name="status_rendered">Rendered page %1$d/%2$d</string>
-    <string name="status_sending">Sending %1$d / %2$d KB</string>
-    <string name="status_sent">Sent to printer via %1$s. Sent is not the same as printed: check the paper tray.</string>
+    <string name="status_rendering">Preparing pages…</string>
+    <string name="status_rendered">Preparing page %1$d of %2$d</string>
+    <string name="status_sending">Sending to the printer… %1$d / %2$d KB</string>
+    <string name="status_sent">Sent to the printer (%1$s). Please check the paper tray.</string>
     <string name="status_failed">Failed: %1$s</string>
     <string name="status_cancelled">Cancelled</string>
     <string name="pick_printer_first">Add and select a printer first.</string>
@@ -92,8 +92,8 @@
     <!-- Onboarding and consent -->
     <string name="ob_title">Welcome to PrintScan Pro</string>
     <string name="ob_step1">1. Connect this phone to the same Wi-Fi as the printer.</string>
-    <string name="ob_step2">2. Add the printer by its IP address (shown on the printer\'s network configuration page).</string>
-    <string name="ob_step3">3. Print from this app, or from any app\'s Print/Share menu after enabling the Print Service.</string>
+    <string name="ob_step2">2. Tap \"Add printer\", then tap your printer. The app sets it up by itself.</string>
+    <string name="ob_step3">3. Print, scan or copy an ID card from this app, or print from WhatsApp, Gallery and other apps.</string>
     <string name="ob_data_title">Help improve the app?</string>
     <string name="ob_data_body">With your permission the app records anonymous usage: app opens, whether prints succeed or fail, driver type, connection type, error type, page and copy counts, app version, phone model, Android version and language. It never records your documents, file names, printer addresses, name, contacts or location. Records stay on this phone; you can view, export or delete them. You can change this any time in Settings.</string>
     <string name="ob_allow">Allow</string>
@@ -272,4 +272,41 @@
     <string name="id_side1">Side 1: fronts</string>
     <string name="id_side2">Side 2: backs</string>
     <string name="id_duplex_auto">Two-sided printing (long edge) is selected for this ID card template.</string>
+    <!-- 1.5.1 home screen -->
+    <string name="prints_on">Prints on %1$s</string>
+    <string name="add_printer_first_short">Add a printer first</string>
+    <string name="tile_scan">Scan</string>
+    <string name="tile_id_card">ID card copy</string>
+    <string name="service_title">Print from other apps too</string>
+    <string name="service_body">Turn on PrintScan Pro in Android\'s printing settings to print from WhatsApp, Gallery, Chrome and other apps.</string>
+    <string name="service_turn_on">Turn on</string>
+    <string name="no_printer_title">No printer yet</string>
+    <string name="no_printer_body">Add your printer once. The app finds printers on your Wi-Fi and sets them up by itself.</string>
+    <string name="conn_wifi">Wi-Fi</string>
+    <string name="conn_usb">USB cable</string>
+    <string name="conn_bt">Bluetooth</string>
+    <string name="service_hide">Hide</string>
+
+    <!-- eSCL scanner -->
+    <string name="tile_escl_scan">Scan from printer</string>
+    <string name="escl_title">Scan from printer</string>
+    <string name="escl_printer">Scanner: %1$s</string>
+    <string name="escl_loading">Loading scanner settings…</string>
+    <string name="escl_color_label">Colour mode</string>
+    <string name="escl_bw">Black &amp; white</string>
+    <string name="escl_gray">Grayscale</string>
+    <string name="escl_color">Colour</string>
+    <string name="escl_dpi_label">Resolution</string>
+    <string name="escl_scan_button">Scan</string>
+    <string name="escl_scanning">Scanning…</string>
+    <string name="escl_done">Scan complete</string>
+    <string name="escl_failed">Scan failed: %1$s</string>
+
+    <!-- IPP printer state -->
+    <string name="printer_state_idle">Ready</string>
+    <string name="printer_state_processing">Printing…</string>
+    <string name="printer_state_stopped">Stopped: %1$s</string>
+
+    <!-- IPPS note -->
+    <string name="ipps_note">Secure printing (IPPS): the connection is encrypted. The printer\'s certificate must be trusted by Android; self-signed certificates may not work without manual installation.</string>
 </resources>

@@ -172,26 +172,39 @@ class IppTransport(private val uri: String, private val language: PageLanguage, 
 
 /** What an IPP printer says it can do, used to configure a saved printer. */
 data class IppCapabilities(val pwg: Boolean, val pwgGray: Boolean, val pwgColor: Boolean, val dpi: Int?, val duplex: Boolean,
-                           val sheetBack: String?, val postscript: Boolean, val pcl: Boolean, val model: String?) {
+                           val sheetBack: String?, val postscript: Boolean, val pcl: Boolean, val model: String?,
+                           val mediaSizes: List<PaperSize> = emptyList(),
+                           /** printer-state: 3=idle, 4=processing, 5=stopped */
+                           val printerState: Int? = null,
+                           val printerStateReasons: List<String> = emptyList()) {
     companion object {
         fun pwgResolutions(a: IppResponse): List<Int> = a.attributes["pwg-raster-document-resolution-supported"].orEmpty()
             .filter { it.tag == 0x32 && it.bytes.size == 9 }
             .mapNotNull { v -> java.nio.ByteBuffer.wrap(v.bytes).let { b -> val x = b.int; val y = b.int; val units = b.get().toInt(); if (x == y && units == 3) x else null } }
 
+        private val IPP_TO_PAPER = mapOf(
+            "iso_a4_210x297mm" to PaperSize.A4, "na_letter_8.5x11in" to PaperSize.LETTER,
+            "na_legal_8.5x14in" to PaperSize.LEGAL, "iso_a3_297x420mm" to PaperSize.A3,
+            "iso_a5_148x210mm" to PaperSize.A5, "jis_b5_182x257mm" to PaperSize.B5,
+            "na_executive_7.25x10.5in" to PaperSize.EXECUTIVE)
+
         fun from(a: IppResponse): IppCapabilities {
             val formats = a.strings("document-format-supported").toSet()
             val types = a.strings("pwg-raster-document-type-supported").toSet()
-            // Prefer 300 dpi; otherwise the closest advertised resolution in a sane range (e.g. Epson 360, some 600-only).
             val dpi = pwgResolutions(a).filter { it in 150..600 }.minByOrNull { kotlin.math.abs(it - 300) * 2 + if (it < 300) 1 else 0 }
             val sides = a.strings("sides-supported")
             val back = a.strings("pwg-raster-document-sheet-back").firstOrNull()?.takeIf { it in PwgRasterEncoder.SHEET_BACK }
+            val media = a.strings("media-supported").mapNotNull { IPP_TO_PAPER[it] }.distinct()
+            val state = a.int("printer-state")
+            val reasons = a.strings("printer-state-reasons").filter { it != "none" }
             return IppCapabilities(
                 pwg = "image/pwg-raster" in formats && dpi != null,
                 pwgGray = "sgray_8" in types, pwgColor = "srgb_8" in types, dpi = dpi,
                 duplex = sides.any { it.startsWith("two-sided") } && ("image/pwg-raster" !in formats || back != null),
                 sheetBack = back,
                 postscript = PageLanguage.POSTSCRIPT_RASTER.mime in formats, pcl = PageLanguage.PCL5_RASTER.mime in formats,
-                model = a.strings("printer-make-and-model").firstOrNull())
+                model = a.strings("printer-make-and-model").firstOrNull(),
+                mediaSizes = media, printerState = state, printerStateReasons = reasons)
         }
     }
 }

@@ -26,7 +26,7 @@ android {
     defaultConfig {
         applicationId = "app.uprint.android"
         minSdk = 26; targetSdk = 36
-        versionCode = 11; versionName = "1.5.1"
+        versionCode = 12; versionName = "1.6.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Ship only the languages the app is actually translated into (libraries bring 80+).
         resourceConfigurations += listOf("en", "ur")
@@ -58,6 +58,8 @@ android {
         }
     }
     buildTypes {
+        // Debug builds install beside the Play version (own id), so they can be tried on a phone without removing it.
+        debug { applicationIdSuffix = ".debug"; versionNameSuffix = "-debug" }
         release {
             isMinifyEnabled = true
             isShrinkResources = true

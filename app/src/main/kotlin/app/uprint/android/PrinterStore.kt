@@ -49,6 +49,7 @@ class PrinterStore(private val ctx: Context) {
             put("order", JSONArray(e.transportOrder.map { it.name })); put("profile", p.profileId); put("model", p.model ?: "")
             put("lang", e.forcedLanguage?.name ?: ""); put("ipp", e.ippUri ?: "")
             put("duplex", e.duplex); put("color", e.color); put("dpi", e.dpi ?: 0); put("sheetBack", e.sheetBack ?: "")
+            put("media", JSONArray(e.mediaSizes.map { it.name })); put("escl", e.esclUrl ?: "")
         }) }
     }.toString()
 
@@ -70,7 +71,9 @@ class PrinterStore(private val ctx: Context) {
                     PrinterEndpoint(o.getString("id"), o.getString("name"), o.getString("host"), o.optInt("raw", 9100), o.optInt("lpd", 515), o.optString("queue", "raw"), order,
                         o.getString("profile"), o.optString("lang").takeIf { it.isNotEmpty() }?.let { PageLanguage.valueOf(it) }, o.optString("ipp").takeIf { it.isNotEmpty() },
                         duplex = o.optBoolean("duplex"), color = o.optBoolean("color"), dpi = o.optInt("dpi").takeIf { it in 75..1200 },
-                        sheetBack = o.optString("sheetBack").takeIf { it.isNotEmpty() }),
+                        sheetBack = o.optString("sheetBack").takeIf { it.isNotEmpty() },
+                        mediaSizes = o.optJSONArray("media")?.let { a -> (0 until a.length()).mapNotNull { runCatching { PaperSize.valueOf(a.getString(it)) }.getOrNull() } } ?: emptyList(),
+                        esclUrl = o.optString("escl").takeIf { it.isNotEmpty() }),
                     o.optString("model").ifEmpty { null }, o.getString("profile"))
                     .takeIf { TransportKind.IPP !in it.endpoint.transportOrder || it.endpoint.ippUri != null }
             } catch (e: Exception) { Log.w(TAG, "Skipping unreadable saved printer #$i", e); null }
