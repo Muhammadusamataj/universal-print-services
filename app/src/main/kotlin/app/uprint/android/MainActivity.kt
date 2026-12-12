@@ -61,7 +61,7 @@ class MainActivity : ComponentActivity() {
     } else null
 }
 
-private enum class Screen { HOME, ADD, PRINT, HISTORY, SETTINGS, SCANS }
+private enum class Screen { HOME, ADD, PRINT, HISTORY, SETTINGS, SCANS, IDCARD }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -98,8 +98,16 @@ private fun App(store: PrinterStore, sharedUri: Uri?, onSharedConsumed: () -> Un
     // Scanning from the home screen saves the scan, then opens "My scans" (print / share / save from there).
     val scanNow = rememberDocumentScanner(onScanned = { screen = Screen.SCANS }, onUnavailable = { screen = Screen.SCANS })
     // ID card copy (front + back on one page) opens the print screen right away.
-    val scanIdCard = rememberDocumentScanner(onScanned = { s -> file = ScanStore(ctx).uri(s); screen = Screen.PRINT },
+    val scanIdCard = rememberDocumentScanner(onScanned = { screen = Screen.IDCARD },
         onUnavailable = { screen = Screen.SCANS }, idCard = true)
+
+    // Is our print service switched on in Android settings? Checked again each time the app comes back (e.g. from Settings).
+    var serviceOn by remember { mutableStateOf(PrintServiceState.isEnabled(ctx)) }
+    @Suppress("DEPRECATION") val lifecycle = androidx.compose.ui.platform.LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle) {
+        val obs = androidx.lifecycle.LifecycleEventObserver { _, e -> if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) serviceOn = PrintServiceState.isEnabled(ctx) }
+        lifecycle.addObserver(obs); onDispose { lifecycle.removeObserver(obs) }
+    }
 
     // One tap on a printer found on the Wi-Fi: set it up and select it; open Advanced only if it needs a driver chosen.
     fun quickAdd(f: Found) {
@@ -124,7 +132,8 @@ private fun App(store: PrinterStore, sharedUri: Uri?, onSharedConsumed: () -> Un
         Screen.PRINT -> PrintScreen(selected, file, onPick = { file = it }, onBack = { screen = Screen.HOME })
         Screen.HISTORY -> HistoryScreen { screen = Screen.HOME }
         Screen.SETTINGS -> SettingsScreen(s) { screen = Screen.HOME }
-        Screen.SCANS -> ScansScreen(onPrint = { file = it; screen = Screen.PRINT }, onBack = { screen = Screen.HOME })
+        Screen.SCANS -> ScansScreen(onPrint = { file = it; screen = Screen.PRINT }, onIdCard = { screen = Screen.IDCARD }, onBack = { screen = Screen.HOME })
+        Screen.IDCARD -> IdCardScreen(onPrint = { file = it; screen = Screen.PRINT }, onBack = { screen = Screen.HOME })
         Screen.HOME -> Scaffold(
             topBar = { TopAppBar(title = { Text(stringResource(R.string.app_name)) }, actions = {
                 TextButton(onClick = { screen = Screen.HISTORY }) { Text(stringResource(R.string.history)) }
@@ -149,7 +158,8 @@ private fun App(store: PrinterStore, sharedUri: Uri?, onSharedConsumed: () -> Un
                     }
                 }
                 item { OutlinedButton(onClick = scanIdCard, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.id_card_copy)) } }
-                item { OutlinedButton(onClick = { ctx.startActivity(Intent(android.provider.Settings.ACTION_PRINT_SETTINGS)) }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.enable_service)) } }
+                // Only while our print service is still switched off in Android settings (checked again whenever the app comes back).
+                if (!serviceOn) item { OutlinedButton(onClick = { ctx.startActivity(Intent(android.provider.Settings.ACTION_PRINT_SETTINGS)) }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.enable_service)) } }
                 item { Text(stringResource(R.string.my_printers), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp)) }
                 if (printers.isEmpty()) item { Text(stringResource(R.string.no_printers), style = MaterialTheme.typography.bodyMedium) }
                 items(printers, key = { it.endpoint.id }) { p ->

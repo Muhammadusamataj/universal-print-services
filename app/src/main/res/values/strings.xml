@@ -233,4 +233,43 @@
         <item quantity="one">%d printer added</item>
         <item quantity="other">%d printers added</item>
     </plurals>
+    <!-- 1.5.1 ID card copies, simpler print screen -->
+    <string name="id_card_help_title">ID card copy</string>
+    <string name="id_card_help_body">1. Scan the FRONT of the card.\n2. Tap + and scan the BACK.\n3. Tap Save.\n\nNext you choose how many copies you need. Up to 4 copies fit on one A4 page, at the card\'s real size.</string>
+    <string name="id_card_help_start">Start scanning</string>
+    <string name="id_card_title">ID card copies</string>
+    <string name="id_card_missing">The card scan was not found. Go back and scan the card again.</string>
+    <string name="id_front">Front</string>
+    <string name="id_back">Back</string>
+    <string name="id_size">Size</string>
+    <string name="id_size_real">Real size</string>
+    <string name="id_size_large">Large (1.5×)</string>
+    <string name="id_copies_label">How many copies?</string>
+    <string name="id_layout_one_side">Only one side was scanned, so 8 copies fit on a page.</string>
+    <plurals name="id_sheets">
+        <item quantity="one">%1$d page of paper (up to %2$d copies per page)</item>
+        <item quantity="other">%1$d pages of paper (up to %2$d copies per page)</item>
+    </plurals>
+    <string name="id_continue">Continue to print</string>
+    <string name="more_settings">More settings</string>
+    <string name="all_pages">All pages</string>
+    <string name="some_pages">Some pages</string>
+    <string name="id_template">Template</string>
+    <string name="id_tpl_single">One copy</string>
+    <string name="id_tpl_single_desc">Front and back side by side on one page.</string>
+    <string name="id_tpl_multi">Many copies, one side of the paper</string>
+    <string name="id_tpl_multi_desc">Each row: front on the left, back on the right. Up to 4 copies per page.</string>
+    <string name="id_tpl_duplex">Like the real card, both sides of the paper</string>
+    <string name="id_tpl_duplex_desc">Fronts on one side, backs exactly behind them on the other. Cut out, each piece is like the real card. Up to 8 copies per sheet.</string>
+    <string name="id_tpl_duplex_needs_back">Needs both sides of the card: scan the front and the back.</string>
+    <string name="id_paper_front">Paper side 1</string>
+    <string name="id_paper_back">Paper side 2</string>
+    <string name="id_duplex_note">Prints two-sided, flipping on the long edge. If your printer cannot print both sides, the print screen guides you to print side 1, turn the paper over and print side 2. Try one sheet first.</string>
+    <string name="id_save_print">Save in My scans and print</string>
+    <string name="id_saved">Saved in My scans</string>
+    <string name="id_manual_title">Print both sides in two steps</string>
+    <string name="id_manual_body">Your printer prints one side only.\n1. Choose \"Side 1\" and print.\n2. Put the printed sheets back in the tray, turned over on the long edge (like turning a book page).\n3. Choose \"Side 2\" and print.\nTry with one sheet first to see which way your printer takes the paper.</string>
+    <string name="id_side1">Side 1: fronts</string>
+    <string name="id_side2">Side 2: backs</string>
+    <string name="id_duplex_auto">Two-sided printing (long edge) is selected for this ID card template.</string>
 </resources>

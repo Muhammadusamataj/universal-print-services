@@ -233,4 +233,43 @@
         <item quantity="one">%d پرنٹر شامل ہو گیا</item>
         <item quantity="other">%d پرنٹر شامل ہو گئے</item>
     </plurals>
+    <!-- 1.5.1 ID card copies, simpler print screen -->
+    <string name="id_card_help_title">شناختی کارڈ کاپی</string>
+    <string name="id_card_help_body">1. کارڈ کا اگلا حصہ اسکین کریں۔\n2. + دبائیں اور پچھلا حصہ اسکین کریں۔\n3. Save دبائیں۔\n\nاس کے بعد آپ چنیں گے کہ کتنی کاپیاں چاہییں۔ ایک A4 صفحے پر کارڈ کے اصل سائز میں 4 کاپیاں آ جاتی ہیں۔</string>
+    <string name="id_card_help_start">اسکین شروع کریں</string>
+    <string name="id_card_title">شناختی کارڈ کاپیاں</string>
+    <string name="id_card_missing">کارڈ کا اسکین نہیں ملا۔ واپس جا کر کارڈ دوبارہ اسکین کریں۔</string>
+    <string name="id_front">آگے</string>
+    <string name="id_back">پیچھے</string>
+    <string name="id_size">سائز</string>
+    <string name="id_size_real">اصل سائز</string>
+    <string name="id_size_large">بڑا (1.5 گنا)</string>
+    <string name="id_copies_label">کتنی کاپیاں چاہییں؟</string>
+    <string name="id_layout_one_side">صرف ایک رخ اسکین ہوا، اس لیے ایک صفحے پر 8 کاپیاں آئیں گی۔</string>
+    <plurals name="id_sheets">
+        <item quantity="one">%1$d صفحہ کاغذ (ایک صفحے پر %2$d کاپیاں تک)</item>
+        <item quantity="other">%1$d صفحے کاغذ (ایک صفحے پر %2$d کاپیاں تک)</item>
+    </plurals>
+    <string name="id_continue">پرنٹ کی طرف جائیں</string>
+    <string name="more_settings">مزید سیٹنگز</string>
+    <string name="all_pages">تمام صفحے</string>
+    <string name="some_pages">کچھ صفحے</string>
+    <string name="id_template">ٹیمپلیٹ</string>
+    <string name="id_tpl_single">ایک کاپی</string>
+    <string name="id_tpl_single_desc">آگے اور پیچھے ایک صفحے پر ساتھ ساتھ۔</string>
+    <string name="id_tpl_multi">کئی کاپیاں، کاغذ کی ایک طرف</string>
+    <string name="id_tpl_multi_desc">ہر لائن میں بائیں طرف آگے، دائیں طرف پیچھے۔ ایک صفحے پر 4 کاپیاں تک۔</string>
+    <string name="id_tpl_duplex">اصل کارڈ جیسا، کاغذ کی دونوں طرف</string>
+    <string name="id_tpl_duplex_desc">ایک طرف آگے والے، دوسری طرف ان کے بالکل پیچھے پیچھے والے۔ کاٹنے پر ہر ٹکڑا اصل کارڈ جیسا۔ ایک کاغذ پر 8 کاپیاں تک۔</string>
+    <string name="id_tpl_duplex_needs_back">اس کے لیے کارڈ کے دونوں رخ چاہییں: آگے اور پیچھے دونوں اسکین کریں۔</string>
+    <string name="id_paper_front">کاغذ کی پہلی طرف</string>
+    <string name="id_paper_back">کاغذ کی دوسری طرف</string>
+    <string name="id_duplex_note">یہ کاغذ کی دونوں طرف پرنٹ ہوگا، لمبے کنارے سے پلٹ کر۔ اگر آپ کا پرنٹر دونوں طرف پرنٹ نہیں کرتا تو پرنٹ اسکرین بتائے گی: پہلی طرف پرنٹ کریں، کاغذ پلٹیں، دوسری طرف پرنٹ کریں۔ پہلے ایک کاغذ سے آزما لیں۔</string>
+    <string name="id_save_print">میرے اسکینز میں محفوظ کریں اور پرنٹ کریں</string>
+    <string name="id_saved">میرے اسکینز میں محفوظ ہو گیا</string>
+    <string name="id_manual_title">دونوں طرف پرنٹ، دو مرحلوں میں</string>
+    <string name="id_manual_body">آپ کا پرنٹر صرف ایک طرف پرنٹ کرتا ہے۔\n1. \"پہلی طرف\" چنیں اور پرنٹ کریں۔\n2. پرنٹ شدہ کاغذ لمبے کنارے سے پلٹ کر (جیسے کتاب کا صفحہ پلٹتے ہیں) دوبارہ ٹرے میں ڈالیں۔\n3. \"دوسری طرف\" چنیں اور پرنٹ کریں۔\nپہلے ایک کاغذ سے آزما لیں کہ آپ کا پرنٹر کاغذ کس طرح لیتا ہے۔</string>
+    <string name="id_side1">پہلی طرف: آگے والے</string>
+    <string name="id_side2">دوسری طرف: پیچھے والے</string>
+    <string name="id_duplex_auto">اس شناختی کارڈ ٹیمپلیٹ کے لیے دونوں طرف پرنٹ (لمبا کنارہ) خود چن لیا گیا ہے۔</string>
 </resources>

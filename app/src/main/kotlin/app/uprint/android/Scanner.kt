@@ -107,16 +107,45 @@ class ScanStore(private val ctx: Context) {
         return scan
     }
 
-    /** Builds an ID card copy (front + back on one A4 page) from the scanner's page images and saves it. */
+    /**
+     * Keeps the card sides of an ID card scan (for laying out copies, see IdCardScreen) and saves a one-copy ID card
+     * PDF in My scans.
+     */
     fun saveIdCard(pages: List<Uri>): SavedScan {
         val out = File(dir, uniqueName(ID_CARD_PREFIX + stamp(System.currentTimeMillis())) + ".pdf")
-        runCatching { IdCardSheet.write(ctx, pages, out) }.onFailure { out.delete(); throw it }
+        runCatching {
+            val sides = IdCardSheet.saveSides(ctx, pages)
+            try { IdCardSheet.write(sides, 1, false, IdCardSheet.Layout.SINGLE, out) } finally { sides.forEach { it.recycle() } }
+        }.onFailure { out.delete(); throw it }
+        markIdCard(out, IdCardSheet.Layout.SINGLE)
         val scan = SavedScan(out, pageCount(out))
         runCatching { writeThumbFromPdf(out, scan.thumb) }
         pages.forEach { u -> if (u.scheme == "file") u.path?.let { File(it) }?.takeIf { it.parentFile == scannerCache }?.delete() }
         Log.i(TAG, "saved ID card copy ${out.name} from ${pages.size} side(s)")
         DriveBackup.schedule(ctx)
         return scan
+    }
+
+    /**
+     * Saves an ID card template in My scans, so it can be printed again later without scanning. [name] is the
+     * readable part of the file name; it always starts with "ID card".
+     */
+    fun saveIdCardTemplate(sides: List<Bitmap>, copies: Int, large: Boolean, layout: IdCardSheet.Layout, name: String): SavedScan {
+        val out = File(dir, uniqueName(ID_CARD_PREFIX + name + " " + stamp(System.currentTimeMillis())) + ".pdf")
+        runCatching { IdCardSheet.write(sides, copies, large, layout, out) }.onFailure { out.delete(); throw it }
+        markIdCard(out, layout)
+        val scan = SavedScan(out, pageCount(out))
+        runCatching { writeThumbFromPdf(out, scan.thumb) }
+        Log.i(TAG, "saved ID card template ${out.name}")
+        DriveBackup.schedule(ctx)
+        return scan
+    }
+
+    /** ID card PDFs carry a small marker beside them (kept on rename), so the print screen knows how to print them. */
+    private val idMarks: File get() = File(dir, ".idcard").apply { mkdirs() }
+    private fun markIdCard(pdf: File, layout: IdCardSheet.Layout) {
+        idMarks.listFiles { f -> f.name.startsWith(pdf.name + ".") }?.forEach { it.delete() }
+        File(idMarks, pdf.name + "." + layout.name.lowercase()).createNewFile()
     }
 
     private fun writeThumbFromPdf(pdf: File, target: File) {
@@ -154,12 +183,17 @@ class ScanStore(private val ctx: Context) {
         val target = File(dir, "$clean.pdf")
         if (target.exists()) return false
         val oldThumb = scan.thumb
+        val oldName = scan.file.name
         if (!scan.file.renameTo(target)) return false
         oldThumb.renameTo(File(dir, ".thumbs/$clean.jpg"))
+        idMarks.listFiles { f -> f.name.startsWith("$oldName.") }?.forEach { it.renameTo(File(idMarks, target.name + it.name.removePrefix(oldName))) }
         return true
     }
 
-    fun delete(scan: SavedScan) { scan.file.delete(); scan.thumb.delete() }
+    fun delete(scan: SavedScan) {
+        scan.file.delete(); scan.thumb.delete()
+        idMarks.listFiles { f -> f.name.startsWith(scan.file.name + ".") }?.forEach { it.delete() }
+    }
 
     fun uri(scan: SavedScan): Uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.exports", scan.file)
 
@@ -174,9 +208,22 @@ class ScanStore(private val ctx: Context) {
 
     companion object {
         /** File names of ID card copies start with this (kept in English so it does not depend on the app language). */
-        const val ID_CARD_PREFIX = "ID card "
+        const val ID_CARD_PREFIX = IdCardSheet.NAME_PREFIX
         /** True for an ID card copy made by [saveIdCard], which should print at actual size to keep the card's real size. */
         fun isIdCard(uri: Uri?): Boolean = uri?.lastPathSegment?.substringAfterLast('/')?.startsWith(ID_CARD_PREFIX) == true
+
+        /**
+         * The ID card template of a document, or null for any other document: from the marker saved beside it in My
+         * scans (survives renaming), else from its name (e.g. a copy restored from Google Drive).
+         */
+        fun idCardLayout(ctx: Context, uri: Uri?): IdCardSheet.Layout? {
+            val name = uri?.lastPathSegment?.substringAfterLast('/') ?: return null
+            File(ctx.filesDir, "scans/.idcard").listFiles { f -> f.name.startsWith("$name.") }?.firstOrNull()?.let { m ->
+                return runCatching { IdCardSheet.Layout.valueOf(m.name.substringAfterLast('.').uppercase()) }.getOrNull()
+            }
+            if (!name.startsWith(ID_CARD_PREFIX)) return null
+            return if (name.contains("two-sided", ignoreCase = true)) IdCardSheet.Layout.DUPLEX else IdCardSheet.Layout.MULTI
+        }
     }
 }
 
@@ -216,12 +263,13 @@ fun rememberDocumentScanner(onScanned: (SavedScan) -> Unit, onUnavailable: (Stri
                 }
         }
     }
-    return remember(launcher, idCard) {
+    // ID card: say what to do (front, then +, then back) before the scanner opens, which looks the same as for documents.
+    var showIdHelp by remember { mutableStateOf(false) }
+    val start = remember(launcher, idCard) {
         {
             val activity = ctx.findActivity()
             if (activity == null) onUnavailable("No activity")
             else {
-                if (idCard) Toast.makeText(ctx, R.string.id_card_hint, Toast.LENGTH_LONG).show()
                 val builder = GmsDocumentScannerOptions.Builder()
                     .setGalleryImportAllowed(true)
                     .setScannerMode(GmsDocumentScannerOptions.SCANNER_MODE_FULL)
@@ -235,11 +283,17 @@ fun rememberDocumentScanner(onScanned: (SavedScan) -> Unit, onUnavailable: (Stri
             }
         }
     }
+    if (showIdHelp) AlertDialog(onDismissRequest = { showIdHelp = false },
+        title = { Text(stringResource(R.string.id_card_help_title)) },
+        text = { Text(stringResource(R.string.id_card_help_body)) },
+        confirmButton = { Button(onClick = { showIdHelp = false; start() }) { Text(stringResource(R.string.id_card_help_start)) } },
+        dismissButton = { TextButton(onClick = { showIdHelp = false }) { Text(stringResource(R.string.cancel)) } })
+    return remember(start, idCard) { { if (idCard) showIdHelp = true else start() } }
 }
 
 /** "My scans": scan new documents, then print, share, save to phone, rename or delete them. */
 @Composable
-fun ScansScreen(onPrint: (Uri) -> Unit, onBack: () -> Unit) {
+fun ScansScreen(onPrint: (Uri) -> Unit, onIdCard: () -> Unit, onBack: () -> Unit) {
     val ctx = LocalContext.current
     val store = remember { ScanStore(ctx) }
     val scope = rememberCoroutineScope()
@@ -252,8 +306,8 @@ fun ScansScreen(onPrint: (Uri) -> Unit, onBack: () -> Unit) {
     LaunchedEffect(Unit) { reload() }
     val unavailable = stringResource(R.string.scanner_unavailable)
     val scan = rememberDocumentScanner(onScanned = { reload(); message = null }, onUnavailable = { message = unavailable + "\n(" + it + ")" })
-    // ID card copy goes straight to printing; it is also kept in the list.
-    val scanIdCard = rememberDocumentScanner(onScanned = { s -> reload(); message = null; onPrint(store.uri(s)) },
+    // ID card copy opens the copies / size screen; a one-copy PDF is also kept in the list.
+    val scanIdCard = rememberDocumentScanner(onScanned = { reload(); message = null; onIdCard() },
         onUnavailable = { message = unavailable + "\n(" + it + ")" }, idCard = true)
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { target ->
         val s = exporting; exporting = null
