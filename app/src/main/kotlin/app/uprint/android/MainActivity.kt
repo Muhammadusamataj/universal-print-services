@@ -5,6 +5,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.text.format.DateUtils
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -76,7 +77,8 @@ private fun App(store: PrinterStore, sharedUri: Uri?, onSharedConsumed: () -> Un
     var selected by remember { mutableStateOf<SavedPrinter?>(null) }
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
     var file by rememberSaveable { mutableStateOf<Uri?>(null) }
-    var preset by remember { mutableStateOf<Found?>(null) }
+    var details by remember { mutableStateOf<QuickAddResult.NeedsDetails?>(null) }
+    var quickBusy by remember { mutableStateOf<String?>(null) }
     var editing by remember { mutableStateOf<SavedPrinter?>(null) }
     var confirmRemove by remember { mutableStateOf<SavedPrinter?>(null) }
     val found = remember { mutableStateListOf<Found>() }
@@ -99,12 +101,26 @@ private fun App(store: PrinterStore, sharedUri: Uri?, onSharedConsumed: () -> Un
     val scanIdCard = rememberDocumentScanner(onScanned = { s -> file = ScanStore(ctx).uri(s); screen = Screen.PRINT },
         onUnavailable = { screen = Screen.SCANS }, idCard = true)
 
+    // One tap on a printer found on the Wi-Fi: set it up and select it; open Advanced only if it needs a driver chosen.
+    fun quickAdd(f: Found) {
+        quickBusy = f.host
+        scope.launch {
+            val r = try { QuickAdd.network(ctx, store, f.host, f.name, f.ippPort) } catch (ex: Exception) { QuickAddResult.Failed(ex.message ?: ex.javaClass.simpleName) }
+            quickBusy = null
+            when (r) {
+                is QuickAddResult.Added -> { selected = r.printer; Toast.makeText(ctx, ctx.getString(R.string.printer_added, r.printer.endpoint.name), Toast.LENGTH_LONG).show() }
+                is QuickAddResult.NeedsDetails -> { details = r; editing = null; screen = Screen.ADD }
+                is QuickAddResult.Failed -> Toast.makeText(ctx, r.message, Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
     val s = settings ?: return // still loading (a few ms)
     if (!s.onboardingDone) { Onboarding { consent -> scope.launch { appSettings.finishOnboarding(consent) } }; return }
     GithubUpdatePrompt()
 
     when (screen) {
-        Screen.ADD -> AddPrinterScreen(store, preset?.host ?: "", preset?.name ?: "", editing) { screen = Screen.HOME }
+        Screen.ADD -> AddPrinterScreen(store, editing, details, found) { screen = Screen.HOME }
         Screen.PRINT -> PrintScreen(selected, file, onPick = { file = it }, onBack = { screen = Screen.HOME })
         Screen.HISTORY -> HistoryScreen { screen = Screen.HOME }
         Screen.SETTINGS -> SettingsScreen(s) { screen = Screen.HOME }
@@ -114,12 +130,21 @@ private fun App(store: PrinterStore, sharedUri: Uri?, onSharedConsumed: () -> Un
                 TextButton(onClick = { screen = Screen.HISTORY }) { Text(stringResource(R.string.history)) }
                 TextButton(onClick = { screen = Screen.SETTINGS }) { Text(stringResource(R.string.settings)) }
             }) },
-            floatingActionButton = { ExtendedFloatingActionButton(onClick = { preset = null; editing = null; screen = Screen.ADD }) { Text(stringResource(R.string.add_printer)) } },
+            floatingActionButton = { ExtendedFloatingActionButton(onClick = { details = null; editing = null; screen = Screen.ADD }) { Text(stringResource(R.string.add_printer)) } },
         ) { pad ->
             LazyColumn(Modifier.padding(pad).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 96.dp)) {
+                // The main action: print any document or photo on the selected printer (or add a printer first).
+                item {
+                    Button(modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp), onClick = {
+                        if (selected == null) {
+                            Toast.makeText(ctx, R.string.pick_printer_first, Toast.LENGTH_SHORT).show()
+                            details = null; editing = null; screen = Screen.ADD
+                        } else { file = null; screen = Screen.PRINT }
+                    }) { Text(stringResource(R.string.print_document), style = MaterialTheme.typography.titleMedium) }
+                }
                 item {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = scanNow, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.scan_document)) }
+                        FilledTonalButton(onClick = scanNow, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.scan_document)) }
                         FilledTonalButton(onClick = { screen = Screen.SCANS }, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.my_scans)) }
                     }
                 }
@@ -141,17 +166,41 @@ private fun App(store: PrinterStore, sharedUri: Uri?, onSharedConsumed: () -> Un
                             Text("${p.endpoint.host} • ${p.profile.displayName}", style = MaterialTheme.typography.bodySmall)
                             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Button(onClick = { selected = p; screen = Screen.PRINT }) { Text(stringResource(R.string.print_action)) }
-                                TextButton(onClick = { editing = p; preset = null; screen = Screen.ADD }) { Text(stringResource(R.string.edit)) }
+                                TextButton(onClick = { editing = p; details = null; screen = Screen.ADD }) { Text(stringResource(R.string.edit)) }
                                 TextButton(onClick = { confirmRemove = p }) { Text(stringResource(R.string.remove)) }
                             }
                         }
                     }
                 }
-                item { Text(stringResource(R.string.found_on_network), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp)) }
+                // One card per printer (not one per protocol), and only printers that are not added yet.
+                val newFound = found.onePerPrinter().filter { f -> printers.none { it.endpoint.host == f.host } }
+                if (found.isEmpty() || newFound.isNotEmpty()) item { Text(stringResource(R.string.found_on_network), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp)) }
                 if (found.isEmpty()) item { Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp); Text(stringResource(R.string.searching), style = MaterialTheme.typography.bodySmall) } }
-                items(found) { f -> OutlinedCard(Modifier.fillMaxWidth().clickable { preset = f; editing = null; screen = Screen.ADD }) {
-                    Column(Modifier.padding(12.dp)) { Text(f.name); Text("${f.host}:${f.port} ${f.serviceType}", style = MaterialTheme.typography.bodySmall) } } }
+                if (newFound.size >= 2) item {
+                    OutlinedButton(enabled = quickBusy == null, modifier = Modifier.fillMaxWidth(), onClick = {
+                        quickBusy = "*"
+                        scope.launch {
+                            val (added, left) = QuickAdd.all(ctx, store, newFound) { quickBusy = it }
+                            quickBusy = null
+                            val msg = ctx.resources.getQuantityString(R.plurals.printers_added, added, added) +
+                                if (left.isEmpty()) "" else "\n" + ctx.getString(R.string.not_automatic, left.joinToString())
+                            Toast.makeText(ctx, msg, Toast.LENGTH_LONG).show()
+                        }
+                    }) { Text(if (quickBusy != null) stringResource(R.string.setting_up) else stringResource(R.string.add_all, newFound.size)) }
+                }
+                items(newFound, key = { it.host }) { f ->
+                    OutlinedCard(Modifier.fillMaxWidth().clickable(enabled = quickBusy == null) { quickAdd(f) }) {
+                        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(f.name, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                Text(stringResource(if (quickBusy == f.host) R.string.setting_up else R.string.tap_to_add), style = MaterialTheme.typography.bodySmall)
+                            }
+                            if (quickBusy == f.host) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                            else Text(stringResource(R.string.add_action), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
+                        }
+                    }
+                }
             }
         }
     }

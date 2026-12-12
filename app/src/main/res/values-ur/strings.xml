@@ -13,7 +13,7 @@
     <string name="remove_confirm_title">پرنٹر ہٹائیں؟</string>
     <string name="remove_confirm_body">%1$s اس فون سے ہٹا دیا جائے گا۔</string>
     <string name="cancel">منسوخ</string>
-    <string name="found_on_network">نیٹ ورک پر ملے (پرنٹ کی تصدیق نہیں ہوئی)</string>
+    <string name="found_on_network">آپ کے Wi-Fi پر پرنٹر: شامل کرنے کے لیے ٹیپ کریں</string>
     <string name="searching">وائی فائی نیٹ ورک پر تلاش جاری ہے…</string>
     <string name="history">ہسٹری</string>
     <string name="settings">سیٹنگز</string>
@@ -208,4 +208,29 @@
     <!-- 1.5 ID card copy -->
     <string name="id_card_copy">شناختی کارڈ کاپی (CNIC، آگے + پیچھے)</string>
     <string name="id_card_hint">پہلے کارڈ کا اگلا حصہ اسکین کریں، پھر + دبا کر پچھلا حصہ۔ دونوں ایک صفحے پر اصل سائز میں پرنٹ ہوں گے۔</string>
+
+    <!-- 1.5 one-tap printer setup and Print button -->
+    <string name="print_document">دستاویز یا تصویر پرنٹ کریں</string>
+    <string name="quick_add_hint">اپنے پرنٹر پر ٹیپ کریں۔ ایپ صحیح سیٹنگز خود ڈھونڈ لے گی۔</string>
+    <string name="wifi_printers">آپ کے Wi-Fi پر پرنٹر</string>
+    <string name="tap_to_add">شامل کرنے کے لیے ٹیپ کریں</string>
+    <string name="already_added">پہلے سے شامل ہے</string>
+    <string name="add_action">شامل کریں</string>
+    <string name="ip_manual_label">فہرست میں نہیں؟ پرنٹر کا IP ایڈریس لکھیں</string>
+    <string name="wifi_direct_quick">فون پرنٹر کے اپنے DIRECT-… Wi-Fi سے جڑا ہے؟ اسے شامل کریں</string>
+    <string name="usb_printers">USB کیبل (OTG)</string>
+    <string name="bt_printer_button">بلوٹوتھ پرنٹر</string>
+    <string name="advanced_settings">ایڈوانس سیٹنگز (پورٹ، ڈرائیور، IPP)</string>
+    <string name="simple_setup">آسان طریقے پر واپس جائیں</string>
+    <string name="setting_up">سیٹ اپ ہو رہا ہے…</string>
+    <string name="printer_added">%1$s شامل ہو گیا۔ پرنٹ کے لیے تیار ہے۔</string>
+    <string name="quick_unreachable">%1$s پر کسی پرنٹر نے جواب نہیں دیا۔ دیکھیں کہ پرنٹر آن ہے اور فون اسی Wi-Fi پر ہے۔</string>
+    <string name="needs_driver">پرنٹر مل گیا، لیکن اس کی پرنٹ زبان کی تصدیق نہیں ہو سکی۔ نیچے ڈرائیور چنیں، پھر محفوظ کریں دبائیں۔</string>
+    <string name="usb_denied">USB کی اجازت نہیں ملی۔ پرنٹر پر دوبارہ ٹیپ کر کے Allow چنیں۔</string>
+    <string name="add_all">تمام %1$d پرنٹر شامل کریں</string>
+    <string name="not_automatic">یہ خود سیٹ اپ نہیں ہو سکے: %1$s۔ ڈرائیور چننے کے لیے ان پر ٹیپ کریں۔</string>
+    <plurals name="printers_added">
+        <item quantity="one">%d پرنٹر شامل ہو گیا</item>
+        <item quantity="other">%d پرنٹر شامل ہو گئے</item>
+    </plurals>
 </resources>

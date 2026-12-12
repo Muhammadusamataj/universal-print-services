@@ -13,7 +13,7 @@
     <string name="remove_confirm_title">Remove printer?</string>
     <string name="remove_confirm_body">%1$s will be removed from this phone.</string>
     <string name="cancel">Cancel</string>
-    <string name="found_on_network">Found on network (not verified as printable)</string>
+    <string name="found_on_network">Printers on your Wi-Fi: tap one to add it</string>
     <string name="searching">Searching the Wi-Fi network…</string>
     <string name="history">History</string>
     <string name="settings">Settings</string>
@@ -208,4 +208,29 @@
     <!-- 1.5 ID card copy -->
     <string name="id_card_copy">ID card copy (CNIC, front + back)</string>
     <string name="id_card_hint">Scan the front of the card, then tap + and scan the back. Both print on one page at real size.</string>
+
+    <!-- 1.5 one-tap printer setup and Print button -->
+    <string name="print_document">Print a document or photo</string>
+    <string name="quick_add_hint">Tap your printer. The app finds the right settings by itself.</string>
+    <string name="wifi_printers">Printers on your Wi-Fi</string>
+    <string name="tap_to_add">Tap to add</string>
+    <string name="already_added">Already added</string>
+    <string name="add_action">Add</string>
+    <string name="ip_manual_label">Not in the list? Type the printer\'s IP address</string>
+    <string name="wifi_direct_quick">Phone connected to the printer\'s own DIRECT-… Wi-Fi? Add it</string>
+    <string name="usb_printers">USB cable (OTG)</string>
+    <string name="bt_printer_button">Bluetooth printer</string>
+    <string name="advanced_settings">Advanced settings (ports, driver, IPP)</string>
+    <string name="simple_setup">Back to simple setup</string>
+    <string name="setting_up">Setting up…</string>
+    <string name="printer_added">%1$s added. Ready to print.</string>
+    <string name="quick_unreachable">No printer answered at %1$s. Check that the printer is on and the phone is on the same Wi-Fi.</string>
+    <string name="needs_driver">Printer found, but its print language could not be confirmed. Choose a driver below, then tap Save.</string>
+    <string name="usb_denied">USB access was not allowed. Tap the printer again and choose Allow.</string>
+    <string name="add_all">Add all %1$d printers</string>
+    <string name="not_automatic">Could not be set up by themselves: %1$s. Tap one to choose its driver.</string>
+    <plurals name="printers_added">
+        <item quantity="one">%d printer added</item>
+        <item quantity="other">%d printers added</item>
+    </plurals>
 </resources>

@@ -13,7 +13,14 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.resume
 
-data class Found(val name: String, val host: String, val port: Int, val serviceType: String)
+data class Found(val name: String, val host: String, val port: Int, val serviceType: String) {
+    /** The IPP port, when this entry is the printer's IPP announcement. */
+    val ippPort: Int? get() = port.takeIf { serviceType.startsWith("_ipp") }
+}
+
+/** One entry per printer: a printer announces itself up to three times (RAW, LPD, IPP); the IPP entry is kept when there is one. */
+fun List<Found>.onePerPrinter(): List<Found> =
+    groupBy { it.host }.map { (_, same) -> same.firstOrNull { it.ippPort != null } ?: same.first() }
 
 /** mDNS/DNS-SD discovery. Discovery is optional: manual IP entry never depends on it. A found device is NOT automatically print-compatible. */
 object Discovery {
