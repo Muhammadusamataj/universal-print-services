@@ -1,0 +1,151 @@
+package app.uprint.android
+
+import android.graphics.Bitmap
+import android.net.Uri
+import android.widget.Toast
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import app.uprint.android.IdCardSheet.Layout
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/**
+ * After an ID card scan: pick a template (one copy / many copies on one side / real-card style on both sides of the
+ * paper), the size and the number of copies, with a preview. The result is saved in My scans (print it again any time)
+ * and opens in the print screen, which sets actual size and two-sided printing by itself.
+ */
+@Composable
+fun IdCardScreen(onPrint: (Uri) -> Unit, onBack: () -> Unit) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val store = remember { ScanStore(ctx) }
+    var sides by remember { mutableStateOf<List<Bitmap>?>(null) }
+    var layout by rememberSaveable { mutableStateOf(Layout.MULTI) }
+    var copies by rememberSaveable { mutableIntStateOf(4) }
+    var large by rememberSaveable { mutableStateOf(false) }
+    var front by remember { mutableStateOf<Bitmap?>(null) }
+    var back by remember { mutableStateOf<Bitmap?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val labels = stringResource(R.string.id_front) to stringResource(R.string.id_back)
+
+    LaunchedEffect(Unit) { sides = withContext(Dispatchers.IO) { IdCardSheet.loadSides(ctx) } }
+    LaunchedEffect(sides) { if (sides?.size == 1 && layout == Layout.DUPLEX) layout = Layout.MULTI }
+    // Start each template with a full sheet of paper (4 copies on one side, 8 on both sides).
+    LaunchedEffect(layout) { if (layout == Layout.DUPLEX && copies == 4) copies = 8 else if (layout == Layout.MULTI && copies == 8) copies = 4 }
+    DisposableEffect(Unit) { onDispose { sides?.forEach { it.recycle() } } }
+    LaunchedEffect(sides, layout, copies, large) {
+        val s = sides?.takeIf { it.isNotEmpty() } ?: return@LaunchedEffect
+        front = withContext(Dispatchers.Default) { IdCardSheet.preview(s, copies, large, layout, labels, 700) }
+        back = if (layout == Layout.DUPLEX) withContext(Dispatchers.Default) { IdCardSheet.preview(s, copies, large, layout, labels, 700, backSide = true) } else null
+    }
+
+    Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.id_card_title), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
+            TextButton(onClick = onBack, enabled = !busy) { Text(stringResource(R.string.back)) }
+        }
+        val s = sides
+        when {
+            s == null -> CircularProgressIndicator()
+            s.isEmpty() -> Text(stringResource(R.string.id_card_missing), color = MaterialTheme.colorScheme.error)
+            else -> {
+                Text(stringResource(R.string.id_template), style = MaterialTheme.typography.labelLarge)
+                TemplateRow(stringResource(R.string.id_tpl_single), stringResource(R.string.id_tpl_single_desc), layout == Layout.SINGLE, !busy) { layout = Layout.SINGLE }
+                TemplateRow(stringResource(R.string.id_tpl_multi), stringResource(if (s.size == 1) R.string.id_layout_one_side else R.string.id_tpl_multi_desc),
+                    layout == Layout.MULTI, !busy) { layout = Layout.MULTI }
+                TemplateRow(stringResource(R.string.id_tpl_duplex),
+                    stringResource(if (s.size == 2) R.string.id_tpl_duplex_desc else R.string.id_tpl_duplex_needs_back),
+                    layout == Layout.DUPLEX, !busy && s.size == 2) { layout = Layout.DUPLEX }
+
+                // Preview: the first sheet of paper (both sides for the two-sided template). Labels are not printed.
+                if (layout == Layout.DUPLEX) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SheetPreview(front, stringResource(R.string.id_paper_front), Modifier.weight(1f))
+                    SheetPreview(back, stringResource(R.string.id_paper_back), Modifier.weight(1f))
+                } else SheetPreview(front, null, Modifier.fillMaxWidth())
+
+                Text(stringResource(R.string.id_size), style = MaterialTheme.typography.labelLarge)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(!large, { large = false }, { Text(stringResource(R.string.id_size_real)) }, enabled = !busy)
+                    FilterChip(large, { large = true }, { Text(stringResource(R.string.id_size_large)) }, enabled = !busy)
+                }
+
+                if (layout != Layout.SINGLE) {
+                    Text(stringResource(R.string.id_copies_label), style = MaterialTheme.typography.labelLarge)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        OutlinedButton({ if (copies > 1) copies-- }, enabled = !busy && copies > 1) { Text("−") }
+                        Text("$copies", style = MaterialTheme.typography.headlineSmall)
+                        OutlinedButton({ if (copies < 40) copies++ }, enabled = !busy && copies < 40) { Text("+") }
+                    }
+                }
+                val sheets = IdCardSheet.sheetsFor(copies, s.size, large, layout)
+                Text(pluralStringResource(R.plurals.id_sheets, sheets, sheets, IdCardSheet.copiesPerSheet(s.size, large, layout)),
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+                if (layout == Layout.DUPLEX) Text(stringResource(R.string.id_duplex_note), style = MaterialTheme.typography.bodySmall)
+
+                error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                Button(enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), onClick = {
+                    busy = true; error = null
+                    val n = if (layout == Layout.SINGLE) 1 else copies
+                    // File names stay in English (the print screen and Drive copies rely on them), e.g. "ID card 8 copies two-sided".
+                    val name = when (layout) {
+                        Layout.SINGLE -> "1 copy"
+                        Layout.MULTI -> "$n copies"
+                        Layout.DUPLEX -> "$n copies two-sided"
+                    } + if (large) " large" else ""
+                    scope.launch {
+                        val r = withContext(Dispatchers.IO) { runCatching { store.saveIdCardTemplate(s, n, large, layout, name) } }
+                        busy = false
+                        r.onSuccess { scan ->
+                            Toast.makeText(ctx, R.string.id_saved, Toast.LENGTH_SHORT).show()
+                            Analytics(ctx).log("id_card_template", mapOf("layout" to layout.name, "copies" to n, "large" to large, "sides" to s.size, "sheets" to sheets))
+                            onPrint(store.uri(scan))
+                        }.onFailure { error = it.message ?: it.javaClass.simpleName }
+                    }
+                }) { Text(stringResource(if (busy) R.string.setting_up else R.string.id_save_print)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TemplateRow(title: String, desc: String, selected: Boolean, enabled: Boolean, onClick: () -> Unit) {
+    val colors = if (selected) CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer) else CardDefaults.cardColors()
+    Card(Modifier.fillMaxWidth().clickable(enabled = enabled, onClick = onClick), colors = colors) {
+        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            RadioButton(selected, onClick, enabled = enabled)
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.titleSmall)
+                Text(desc, style = MaterialTheme.typography.bodySmall)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SheetPreview(bmp: Bitmap?, caption: String?, modifier: Modifier) {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        caption?.let { Text(it, style = MaterialTheme.typography.labelMedium) }
+        Box(Modifier.fillMaxWidth().aspectRatio(IdCardSheet.PAGE_W / IdCardSheet.PAGE_H.toFloat())
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant).background(Color.White), contentAlignment = Alignment.Center) {
+            bmp?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize()) } ?: CircularProgressIndicator()
+        }
+    }
+}

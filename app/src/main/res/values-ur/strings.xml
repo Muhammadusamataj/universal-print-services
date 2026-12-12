@@ -41,8 +41,8 @@
     <string name="print_button">پرنٹ کریں</string>
     <string name="status_rendering">تیار ہو رہا ہے…</string>
     <string name="status_rendered">صفحہ %1$d/%2$d تیار</string>
-    <string name="status_sending">بھیجا جا رہا ہے %1$d / %2$d KB</string>
-    <string name="status_sent">%1$s کے ذریعے پرنٹر کو بھیج دیا۔ بھیجنے کا مطلب پرنٹ ہونا نہیں: کاغذ کی ٹرے چیک کریں۔</string>
+    <string name="status_sending">پرنٹر کو بھیجا جا رہا ہے… %1$d / %2$d KB</string>
+    <string name="status_sent">پرنٹر کو بھیج دیا (%1$s)۔ کاغذ کی ٹرے دیکھ لیں۔</string>
     <string name="status_failed">ناکام: %1$s</string>
     <string name="status_cancelled">منسوخ ہو گیا</string>
     <string name="pick_printer_first">پہلے پرنٹر شامل کر کے منتخب کریں۔</string>
@@ -92,8 +92,8 @@
     <!-- Onboarding and consent -->
     <string name="ob_title">پرنٹ اسکین پرو میں خوش آمدید</string>
     <string name="ob_step1">1۔ فون کو اسی وائی فائی سے جوڑیں جس پر پرنٹر ہے۔</string>
-    <string name="ob_step2">2۔ پرنٹر کو اس کے IP ایڈریس سے شامل کریں (یہ پرنٹر کے نیٹ ورک کنفیگریشن صفحے پر لکھا ہوتا ہے)۔</string>
-    <string name="ob_step3">3۔ اس ایپ سے پرنٹ کریں، یا پرنٹ سروس آن کر کے کسی بھی ایپ کے Print/Share مینو سے۔</string>
+    <string name="ob_step2">2۔ \"پرنٹر شامل کریں\" دبائیں، پھر اپنے پرنٹر پر ٹیپ کریں۔ ایپ اسے خود سیٹ کر دے گی۔</string>
+    <string name="ob_step3">3۔ اس ایپ سے پرنٹ، اسکین یا شناختی کارڈ کاپی کریں، یا WhatsApp، گیلری اور دوسری ایپس سے پرنٹ کریں۔</string>
     <string name="ob_data_title">ایپ بہتر بنانے میں مدد کریں؟</string>
     <string name="ob_data_body">آپ کی اجازت سے ایپ گمنام استعمال کا ریکارڈ رکھتی ہے: ایپ کھولنا، پرنٹ کامیاب ہوا یا ناکام، ڈرائیور کی قسم، کنکشن کی قسم، غلطی کی قسم، صفحات اور کاپیوں کی تعداد، ایپ ورژن، فون ماڈل، اینڈرائیڈ ورژن اور زبان۔ آپ کے دستاویزات، فائلوں کے نام، پرنٹر کے ایڈریس، نام، رابطے یا لوکیشن کبھی ریکارڈ نہیں ہوتے۔ ریکارڈ اسی فون پر رہتے ہیں؛ آپ انہیں دیکھ، ایکسپورٹ یا ڈیلیٹ کر سکتے ہیں۔ آپ سیٹنگز میں کسی بھی وقت اسے بدل سکتے ہیں۔</string>
     <string name="ob_allow">اجازت دیں</string>
@@ -233,4 +233,80 @@
         <item quantity="one">%d پرنٹر شامل ہو گیا</item>
         <item quantity="other">%d پرنٹر شامل ہو گئے</item>
     </plurals>
+    <!-- 1.5.1 ID card copies, simpler print screen -->
+    <string name="id_card_help_title">شناختی کارڈ کاپی</string>
+    <string name="id_card_help_body">1. کارڈ کا اگلا حصہ اسکین کریں۔\n2. + دبائیں اور پچھلا حصہ اسکین کریں۔\n3. Save دبائیں۔\n\nاس کے بعد آپ چنیں گے کہ کتنی کاپیاں چاہییں۔ ایک A4 صفحے پر کارڈ کے اصل سائز میں 4 کاپیاں آ جاتی ہیں۔</string>
+    <string name="id_card_help_start">اسکین شروع کریں</string>
+    <string name="id_card_title">شناختی کارڈ کاپیاں</string>
+    <string name="id_card_missing">کارڈ کا اسکین نہیں ملا۔ واپس جا کر کارڈ دوبارہ اسکین کریں۔</string>
+    <string name="id_front">آگے</string>
+    <string name="id_back">پیچھے</string>
+    <string name="id_size">سائز</string>
+    <string name="id_size_real">اصل سائز</string>
+    <string name="id_size_large">بڑا (1.5 گنا)</string>
+    <string name="id_copies_label">کتنی کاپیاں چاہییں؟</string>
+    <string name="id_layout_one_side">صرف ایک رخ اسکین ہوا، اس لیے ایک صفحے پر 8 کاپیاں آئیں گی۔</string>
+    <plurals name="id_sheets">
+        <item quantity="one">%1$d صفحہ کاغذ (ایک صفحے پر %2$d کاپیاں تک)</item>
+        <item quantity="other">%1$d صفحے کاغذ (ایک صفحے پر %2$d کاپیاں تک)</item>
+    </plurals>
+    <string name="id_continue">پرنٹ کی طرف جائیں</string>
+    <string name="more_settings">مزید سیٹنگز</string>
+    <string name="all_pages">تمام صفحے</string>
+    <string name="some_pages">کچھ صفحے</string>
+    <string name="id_template">ٹیمپلیٹ</string>
+    <string name="id_tpl_single">ایک کاپی</string>
+    <string name="id_tpl_single_desc">آگے اور پیچھے ایک صفحے پر ساتھ ساتھ۔</string>
+    <string name="id_tpl_multi">کئی کاپیاں، کاغذ کی ایک طرف</string>
+    <string name="id_tpl_multi_desc">ہر لائن میں بائیں طرف آگے، دائیں طرف پیچھے۔ ایک صفحے پر 4 کاپیاں تک۔</string>
+    <string name="id_tpl_duplex">اصل کارڈ جیسا، کاغذ کی دونوں طرف</string>
+    <string name="id_tpl_duplex_desc">ایک طرف آگے والے، دوسری طرف ان کے بالکل پیچھے پیچھے والے۔ کاٹنے پر ہر ٹکڑا اصل کارڈ جیسا۔ ایک کاغذ پر 8 کاپیاں تک۔</string>
+    <string name="id_tpl_duplex_needs_back">اس کے لیے کارڈ کے دونوں رخ چاہییں: آگے اور پیچھے دونوں اسکین کریں۔</string>
+    <string name="id_paper_front">کاغذ کی پہلی طرف</string>
+    <string name="id_paper_back">کاغذ کی دوسری طرف</string>
+    <string name="id_duplex_note">یہ کاغذ کی دونوں طرف پرنٹ ہوگا، لمبے کنارے سے پلٹ کر۔ اگر آپ کا پرنٹر دونوں طرف پرنٹ نہیں کرتا تو پرنٹ اسکرین بتائے گی: پہلی طرف پرنٹ کریں، کاغذ پلٹیں، دوسری طرف پرنٹ کریں۔ پہلے ایک کاغذ سے آزما لیں۔</string>
+    <string name="id_save_print">میرے اسکینز میں محفوظ کریں اور پرنٹ کریں</string>
+    <string name="id_saved">میرے اسکینز میں محفوظ ہو گیا</string>
+    <string name="id_manual_title">دونوں طرف پرنٹ، دو مرحلوں میں</string>
+    <string name="id_manual_body">آپ کا پرنٹر صرف ایک طرف پرنٹ کرتا ہے۔\n1. \"پہلی طرف\" چنیں اور پرنٹ کریں۔\n2. پرنٹ شدہ کاغذ لمبے کنارے سے پلٹ کر (جیسے کتاب کا صفحہ پلٹتے ہیں) دوبارہ ٹرے میں ڈالیں۔\n3. \"دوسری طرف\" چنیں اور پرنٹ کریں۔\nپہلے ایک کاغذ سے آزما لیں کہ آپ کا پرنٹر کاغذ کس طرح لیتا ہے۔</string>
+    <string name="id_side1">پہلی طرف: آگے والے</string>
+    <string name="id_side2">دوسری طرف: پیچھے والے</string>
+    <string name="id_duplex_auto">اس شناختی کارڈ ٹیمپلیٹ کے لیے دونوں طرف پرنٹ (لمبا کنارہ) خود چن لیا گیا ہے۔</string>
+    <!-- 1.5.1 home screen -->
+    <string name="prints_on">%1$s پر پرنٹ ہوگا</string>
+    <string name="add_printer_first_short">پہلے پرنٹر شامل کریں</string>
+    <string name="tile_scan">اسکین</string>
+    <string name="tile_id_card">شناختی کارڈ کاپی</string>
+    <string name="service_title">دوسری ایپس سے بھی پرنٹ کریں</string>
+    <string name="service_body">WhatsApp، گیلری، Chrome اور دوسری ایپس سے پرنٹ کرنے کے لیے Android کی پرنٹنگ سیٹنگز میں PrintScan Pro آن کریں۔</string>
+    <string name="service_turn_on">آن کریں</string>
+    <string name="no_printer_title">ابھی کوئی پرنٹر نہیں</string>
+    <string name="no_printer_body">اپنا پرنٹر ایک بار شامل کریں۔ ایپ آپ کے Wi-Fi پر پرنٹر خود ڈھونڈ کر سیٹ کر دیتی ہے۔</string>
+    <string name="conn_wifi">Wi-Fi</string>
+    <string name="conn_usb">USB کیبل</string>
+    <string name="conn_bt">بلوٹوتھ</string>
+    <string name="service_hide">چھپائیں</string>
+
+    <!-- eSCL scanner -->
+    <string name="tile_escl_scan">پرنٹر سے اسکین کریں</string>
+    <string name="escl_title">پرنٹر سے اسکین</string>
+    <string name="escl_printer">اسکینر: %1$s</string>
+    <string name="escl_loading">اسکینر کی سیٹنگز لوڈ ہو رہی ہیں…</string>
+    <string name="escl_color_label">رنگ کا طریقہ</string>
+    <string name="escl_bw">بلیک اینڈ وائٹ</string>
+    <string name="escl_gray">سرمئی</string>
+    <string name="escl_color">رنگین</string>
+    <string name="escl_dpi_label">ریزولیوشن</string>
+    <string name="escl_scan_button">اسکین کریں</string>
+    <string name="escl_scanning">اسکین ہو رہا ہے…</string>
+    <string name="escl_done">اسکین مکمل</string>
+    <string name="escl_failed">اسکین ناکام: %1$s</string>
+
+    <!-- IPP printer state -->
+    <string name="printer_state_idle">تیار</string>
+    <string name="printer_state_processing">پرنٹ ہو رہا ہے…</string>
+    <string name="printer_state_stopped">رکا ہوا: %1$s</string>
+
+    <!-- IPPS note -->
+    <string name="ipps_note">محفوظ پرنٹنگ (IPPS): کنکشن انکرپٹڈ ہے۔ پرنٹر کا سرٹیفکیٹ اینڈرائیڈ پر قابلِ اعتماد ہونا چاہیے؛ خود دستخط شدہ سرٹیفکیٹ بغیر دستی انسٹالیشن کے کام نہیں کر سکتے۔</string>
 </resources>

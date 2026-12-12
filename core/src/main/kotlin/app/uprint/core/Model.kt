@@ -91,6 +91,10 @@ data class PrinterEndpoint(
     val dpi: Int? = null,
     /** IPP pwg-raster-document-sheet-back (normal, flipped, rotated, manual-tumble), needed for PWG duplex. */
     val sheetBack: String? = null,
+    /** Paper sizes advertised by the printer via IPP media-supported; empty = use profile default. */
+    val mediaSizes: List<PaperSize> = emptyList(),
+    /** eSCL scanner base URL (e.g. http://host/eSCL), null if not detected. */
+    val esclUrl: String? = null,
 )
 
 class CancellationToken {

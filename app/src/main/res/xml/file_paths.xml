@@ -6,6 +6,8 @@
     <cache-path name="updates" path="updates/" />
     <!-- Camera document scans: the camera app writes the photo here, then it is printed. -->
     <cache-path name="scans" path="scans/" />
+    <!-- Network (eSCL) scanner downloads, printed straight from the app. -->
+    <cache-path name="escl_scans" path="escl-scans/" />
     <!-- Saved document scans (app-private), shared only when the user taps Share or Print. -->
     <files-path name="saved_scans" path="scans/" />
 </paths>

@@ -44,7 +44,16 @@ Your documents go only from your phone to your printer. Scans are kept on your p
 PrintScan Pro is free with no ads. If it helps you, you can support it with an optional tip in Settings.
 ```
 
-**Release notes (What's new)** for 1.4.1 (first Play release; use this):
+**Release notes (What's new)** for 1.6.0 (use this):
+```
+• Scan directly from an eSCL / AirPrint / Mopria network scanner, then print or save the result
+• Paper sizes come from the printer's own advertised media (A4, Letter, Legal, A3 and more)
+• Live printer status on the home screen (ready, printing, stopped with the reason)
+• Simpler home screen: one big Print button, scan and ID-card shortcuts, easier printer list
+• Faster printer setup and more reliable detection on HP JetDirect printers
+```
+
+Release notes for 1.4.1 (first Play release):
 ```
 • Document scanner: automatic edges, crop, filters, multi-page PDF
 • My scans: print, share, save and rename your scans

@@ -36,7 +36,9 @@ fun PrintScreen(printer: SavedPrinter?, file: Uri?, onPick: (Uri) -> Unit, onBac
     val runner = remember { PrintRunner(ctx) }
     val history = remember { PrintHistory(ctx) }
     val analytics = remember { Analytics(ctx) }
-    val papers = printer?.profile?.papers?.toList() ?: listOf(PaperSize.A4)
+    val papers = printer?.endpoint?.mediaSizes?.takeIf { it.isNotEmpty() }
+        ?: printer?.profile?.papers?.toList()
+        ?: listOf(PaperSize.A4)
     // Default to A4 only when the printer offers it; otherwise its first supported size.
     var paper by remember(printer?.endpoint?.id) { mutableStateOf(if (PaperSize.A4 in papers) PaperSize.A4 else papers.first()) }
     var copies by remember { mutableIntStateOf(1) }
@@ -51,6 +53,7 @@ fun PrintScreen(printer: SavedPrinter?, file: Uri?, onPick: (Uri) -> Unit, onBac
     var duplex by remember(printer?.endpoint?.id) { mutableStateOf(Duplex.NONE) }
     var scale by remember { mutableStateOf(ScaleMode.FIT) }
     var nUp by remember { mutableIntStateOf(1) }
+    var moreSettings by remember { mutableStateOf(false) }
     var docMode by remember { mutableStateOf(false) }
     var officeFile by remember { mutableStateOf(false) }
     var followToken by remember { mutableStateOf<CancellationToken?>(null) }
@@ -75,7 +78,11 @@ fun PrintScreen(printer: SavedPrinter?, file: Uri?, onPick: (Uri) -> Unit, onBac
     var previewLoading by remember { mutableStateOf(false) }
     fun closePreview() { val old = preview; preview = null; if (old != null) CoroutineScope(previewDispatcher).launch { runCatching { old.second.close() } } }
     // An ID card copy prints at actual size, so the card on paper has its real dimensions.
-    LaunchedEffect(file) { if (ScanStore.isIdCard(file)) { scale = ScaleMode.ACTUAL; nUp = 1 } }
+    // A two-sided template prints two-sided (flip on the long edge) when the printer can; otherwise in two runs, below.
+    val idLayout = remember(file) { ScanStore.idCardLayout(ctx, file) }
+    LaunchedEffect(file, printer?.endpoint?.id) {
+        if (idLayout != null) { scale = ScaleMode.ACTUAL; nUp = 1; if (idLayout == IdCardSheet.Layout.DUPLEX && canDuplex) duplex = Duplex.LONG_EDGE }
+    }
     LaunchedEffect(file, testMode, paper) {
         closePreview(); previewImg = null; previewErr = null; previewPage = 0; officeFile = false
         if (!testMode && file == null) return@LaunchedEffect
@@ -142,16 +149,30 @@ fun PrintScreen(printer: SavedPrinter?, file: Uri?, onPick: (Uri) -> Unit, onBac
             }
         }
 
-        Text(stringResource(R.string.paper), style = MaterialTheme.typography.labelLarge)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { papers.forEach { FilterChip(paper == it, { paper = it }, { Text(it.name) }, enabled = token == null) } }
+        // Two-sided ID card template on a printer without duplex: print the fronts, flip the paper, print the backs.
+        val docPages = documentPages
+        if (idLayout == IdCardSheet.Layout.DUPLEX && !canDuplex && docPages != null && docPages >= 2) {
+            val odd = (1..docPages step 2).joinToString(","); val even = (2..docPages step 2).joinToString(",")
+            LaunchedEffect(docPages) { if (pagesText.isBlank()) pagesText = odd }
+            Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.id_manual_title), style = MaterialTheme.typography.titleSmall)
+                    Text(stringResource(R.string.id_manual_body), style = MaterialTheme.typography.bodySmall)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(pagesText == odd, { pagesText = odd; previewPage = 0 }, { Text(stringResource(R.string.id_side1)) }, enabled = token == null)
+                        FilterChip(pagesText == even, { pagesText = even; previewPage = 0 }, { Text(stringResource(R.string.id_side2)) }, enabled = token == null)
+                    }
+                }
+            }
+        } else if (idLayout == IdCardSheet.Layout.DUPLEX && canDuplex)
+            Text(stringResource(R.string.id_duplex_auto), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+
+        // Everyday choices stay in view; the rest has sensible defaults (A4, all pages, one-sided, fit to page) under "More settings".
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton({ if (copies > 1) copies-- }, enabled = token == null) { Text("−") }
             Text(stringResource(R.string.copies, copies))
             OutlinedButton({ if (copies < 99) copies++ }, enabled = token == null) { Text("+") }
         }
-        OutlinedTextField(pagesText, { pagesText = it.take(100) }, label = { Text(stringResource(R.string.pages_label)) }, placeholder = { Text(stringResource(R.string.pages_hint)) },
-            singleLine = true, enabled = token == null, isError = rangeError != null, supportingText = rangeError?.let { { Text(it) } },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii), modifier = Modifier.fillMaxWidth())
         if (canColor) {
             Text(stringResource(R.string.color_label), style = MaterialTheme.typography.labelLarge)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -159,6 +180,20 @@ fun PrintScreen(printer: SavedPrinter?, file: Uri?, onPick: (Uri) -> Unit, onBac
                 FilterChip(color, { color = true }, { Text(stringResource(R.string.color)) }, enabled = token == null)
             }
         }
+        val summary = listOf(paper.name,
+            stringResource(if (pagesText.isBlank()) R.string.all_pages else R.string.some_pages),
+            stringResource(when (duplex) { Duplex.LONG_EDGE -> R.string.long_edge; Duplex.SHORT_EDGE -> R.string.short_edge; else -> R.string.one_sided }),
+            stringResource(when (scale) { ScaleMode.ACTUAL -> R.string.scale_actual; ScaleMode.FILL -> R.string.scale_fill; else -> R.string.scale_fit })
+        ).joinToString(" · ")
+        TextButton(onClick = { moreSettings = !moreSettings }, contentPadding = PaddingValues(0.dp)) {
+            Text((if (moreSettings) "▲ " else "▼ ") + stringResource(R.string.more_settings) + if (moreSettings) "" else ": $summary")
+        }
+        if (moreSettings) {
+        Text(stringResource(R.string.paper), style = MaterialTheme.typography.labelLarge)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { papers.forEach { FilterChip(paper == it, { paper = it }, { Text(it.name) }, enabled = token == null) } }
+        OutlinedTextField(pagesText, { pagesText = it.take(100) }, label = { Text(stringResource(R.string.pages_label)) }, placeholder = { Text(stringResource(R.string.pages_hint)) },
+            singleLine = true, enabled = token == null, isError = rangeError != null, supportingText = rangeError?.let { { Text(it) } },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii), modifier = Modifier.fillMaxWidth())
         if (canDuplex) {
             Text(stringResource(R.string.sides_label), style = MaterialTheme.typography.labelLarge)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -181,6 +216,9 @@ fun PrintScreen(printer: SavedPrinter?, file: Uri?, onPick: (Uri) -> Unit, onBac
         } else Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.doc_mode), Modifier.weight(1f)); Switch(docMode, { docMode = it }, enabled = token == null)
         }
+        }
+        // A page range with a mistake must be visible even while "More settings" is closed.
+        if (!moreSettings && rangeError != null) Text(rangeError, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(enabled = printer != null && (file != null || testMode) && !officeFile && token == null && rangeError == null, onClick = {

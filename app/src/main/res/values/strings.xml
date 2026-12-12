@@ -39,10 +39,10 @@
     <string name="prev">‹ Previous</string>
     <string name="next">Next ›</string>
     <string name="print_button">Print</string>
-    <string name="status_rendering">Rendering…</string>
-    <string name="status_rendered">Rendered page %1$d/%2$d</string>
-    <string name="status_sending">Sending %1$d / %2$d KB</string>
-    <string name="status_sent">Sent to printer via %1$s. Sent is not the same as printed: check the paper tray.</string>
+    <string name="status_rendering">Preparing pages…</string>
+    <string name="status_rendered">Preparing page %1$d of %2$d</string>
+    <string name="status_sending">Sending to the printer… %1$d / %2$d KB</string>
+    <string name="status_sent">Sent to the printer (%1$s). Please check the paper tray.</string>
     <string name="status_failed">Failed: %1$s</string>
     <string name="status_cancelled">Cancelled</string>
     <string name="pick_printer_first">Add and select a printer first.</string>
@@ -92,8 +92,8 @@
     <!-- Onboarding and consent -->
     <string name="ob_title">Welcome to PrintScan Pro</string>
     <string name="ob_step1">1. Connect this phone to the same Wi-Fi as the printer.</string>
-    <string name="ob_step2">2. Add the printer by its IP address (shown on the printer\'s network configuration page).</string>
-    <string name="ob_step3">3. Print from this app, or from any app\'s Print/Share menu after enabling the Print Service.</string>
+    <string name="ob_step2">2. Tap \"Add printer\", then tap your printer. The app sets it up by itself.</string>
+    <string name="ob_step3">3. Print, scan or copy an ID card from this app, or print from WhatsApp, Gallery and other apps.</string>
     <string name="ob_data_title">Help improve the app?</string>
     <string name="ob_data_body">With your permission the app records anonymous usage: app opens, whether prints succeed or fail, driver type, connection type, error type, page and copy counts, app version, phone model, Android version and language. It never records your documents, file names, printer addresses, name, contacts or location. Records stay on this phone; you can view, export or delete them. You can change this any time in Settings.</string>
     <string name="ob_allow">Allow</string>
@@ -233,4 +233,80 @@
         <item quantity="one">%d printer added</item>
         <item quantity="other">%d printers added</item>
     </plurals>
+    <!-- 1.5.1 ID card copies, simpler print screen -->
+    <string name="id_card_help_title">ID card copy</string>
+    <string name="id_card_help_body">1. Scan the FRONT of the card.\n2. Tap + and scan the BACK.\n3. Tap Save.\n\nNext you choose how many copies you need. Up to 4 copies fit on one A4 page, at the card\'s real size.</string>
+    <string name="id_card_help_start">Start scanning</string>
+    <string name="id_card_title">ID card copies</string>
+    <string name="id_card_missing">The card scan was not found. Go back and scan the card again.</string>
+    <string name="id_front">Front</string>
+    <string name="id_back">Back</string>
+    <string name="id_size">Size</string>
+    <string name="id_size_real">Real size</string>
+    <string name="id_size_large">Large (1.5×)</string>
+    <string name="id_copies_label">How many copies?</string>
+    <string name="id_layout_one_side">Only one side was scanned, so 8 copies fit on a page.</string>
+    <plurals name="id_sheets">
+        <item quantity="one">%1$d page of paper (up to %2$d copies per page)</item>
+        <item quantity="other">%1$d pages of paper (up to %2$d copies per page)</item>
+    </plurals>
+    <string name="id_continue">Continue to print</string>
+    <string name="more_settings">More settings</string>
+    <string name="all_pages">All pages</string>
+    <string name="some_pages">Some pages</string>
+    <string name="id_template">Template</string>
+    <string name="id_tpl_single">One copy</string>
+    <string name="id_tpl_single_desc">Front and back side by side on one page.</string>
+    <string name="id_tpl_multi">Many copies, one side of the paper</string>
+    <string name="id_tpl_multi_desc">Each row: front on the left, back on the right. Up to 4 copies per page.</string>
+    <string name="id_tpl_duplex">Like the real card, both sides of the paper</string>
+    <string name="id_tpl_duplex_desc">Fronts on one side, backs exactly behind them on the other. Cut out, each piece is like the real card. Up to 8 copies per sheet.</string>
+    <string name="id_tpl_duplex_needs_back">Needs both sides of the card: scan the front and the back.</string>
+    <string name="id_paper_front">Paper side 1</string>
+    <string name="id_paper_back">Paper side 2</string>
+    <string name="id_duplex_note">Prints two-sided, flipping on the long edge. If your printer cannot print both sides, the print screen guides you to print side 1, turn the paper over and print side 2. Try one sheet first.</string>
+    <string name="id_save_print">Save in My scans and print</string>
+    <string name="id_saved">Saved in My scans</string>
+    <string name="id_manual_title">Print both sides in two steps</string>
+    <string name="id_manual_body">Your printer prints one side only.\n1. Choose \"Side 1\" and print.\n2. Put the printed sheets back in the tray, turned over on the long edge (like turning a book page).\n3. Choose \"Side 2\" and print.\nTry with one sheet first to see which way your printer takes the paper.</string>
+    <string name="id_side1">Side 1: fronts</string>
+    <string name="id_side2">Side 2: backs</string>
+    <string name="id_duplex_auto">Two-sided printing (long edge) is selected for this ID card template.</string>
+    <!-- 1.5.1 home screen -->
+    <string name="prints_on">Prints on %1$s</string>
+    <string name="add_printer_first_short">Add a printer first</string>
+    <string name="tile_scan">Scan</string>
+    <string name="tile_id_card">ID card copy</string>
+    <string name="service_title">Print from other apps too</string>
+    <string name="service_body">Turn on PrintScan Pro in Android\'s printing settings to print from WhatsApp, Gallery, Chrome and other apps.</string>
+    <string name="service_turn_on">Turn on</string>
+    <string name="no_printer_title">No printer yet</string>
+    <string name="no_printer_body">Add your printer once. The app finds printers on your Wi-Fi and sets them up by itself.</string>
+    <string name="conn_wifi">Wi-Fi</string>
+    <string name="conn_usb">USB cable</string>
+    <string name="conn_bt">Bluetooth</string>
+    <string name="service_hide">Hide</string>
+
+    <!-- eSCL scanner -->
+    <string name="tile_escl_scan">Scan from printer</string>
+    <string name="escl_title">Scan from printer</string>
+    <string name="escl_printer">Scanner: %1$s</string>
+    <string name="escl_loading">Loading scanner settings…</string>
+    <string name="escl_color_label">Colour mode</string>
+    <string name="escl_bw">Black &amp; white</string>
+    <string name="escl_gray">Grayscale</string>
+    <string name="escl_color">Colour</string>
+    <string name="escl_dpi_label">Resolution</string>
+    <string name="escl_scan_button">Scan</string>
+    <string name="escl_scanning">Scanning…</string>
+    <string name="escl_done">Scan complete</string>
+    <string name="escl_failed">Scan failed: %1$s</string>
+
+    <!-- IPP printer state -->
+    <string name="printer_state_idle">Ready</string>
+    <string name="printer_state_processing">Printing…</string>
+    <string name="printer_state_stopped">Stopped: %1$s</string>
+
+    <!-- IPPS note -->
+    <string name="ipps_note">Secure printing (IPPS): the connection is encrypted. The printer\'s certificate must be trusted by Android; self-signed certificates may not work without manual installation.</string>
 </resources>

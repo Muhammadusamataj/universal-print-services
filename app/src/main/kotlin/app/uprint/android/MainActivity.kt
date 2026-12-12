@@ -16,7 +16,21 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.*
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextAlign
+import app.uprint.core.TransportKind
+import app.uprint.core.IppCapabilities
+import app.uprint.core.IppClient
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -61,7 +75,7 @@ class MainActivity : ComponentActivity() {
     } else null
 }
 
-private enum class Screen { HOME, ADD, PRINT, HISTORY, SETTINGS, SCANS }
+private enum class Screen { HOME, ADD, PRINT, HISTORY, SETTINGS, SCANS, IDCARD, ESCL_SCAN }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -98,8 +112,16 @@ private fun App(store: PrinterStore, sharedUri: Uri?, onSharedConsumed: () -> Un
     // Scanning from the home screen saves the scan, then opens "My scans" (print / share / save from there).
     val scanNow = rememberDocumentScanner(onScanned = { screen = Screen.SCANS }, onUnavailable = { screen = Screen.SCANS })
     // ID card copy (front + back on one page) opens the print screen right away.
-    val scanIdCard = rememberDocumentScanner(onScanned = { s -> file = ScanStore(ctx).uri(s); screen = Screen.PRINT },
+    val scanIdCard = rememberDocumentScanner(onScanned = { screen = Screen.IDCARD },
         onUnavailable = { screen = Screen.SCANS }, idCard = true)
+
+    // Is our print service switched on in Android settings? Checked again each time the app comes back (e.g. from Settings).
+    var serviceOn by remember { mutableStateOf(PrintServiceState.isEnabled(ctx) || PrintServiceState.isDismissed(ctx)) }
+    @Suppress("DEPRECATION") val lifecycle = androidx.compose.ui.platform.LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle) {
+        val obs = androidx.lifecycle.LifecycleEventObserver { _, e -> if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) serviceOn = PrintServiceState.isEnabled(ctx) || PrintServiceState.isDismissed(ctx) }
+        lifecycle.addObserver(obs); onDispose { lifecycle.removeObserver(obs) }
+    }
 
     // One tap on a printer found on the Wi-Fi: set it up and select it; open Advanced only if it needs a driver chosen.
     fun quickAdd(f: Found) {
@@ -124,51 +146,120 @@ private fun App(store: PrinterStore, sharedUri: Uri?, onSharedConsumed: () -> Un
         Screen.PRINT -> PrintScreen(selected, file, onPick = { file = it }, onBack = { screen = Screen.HOME })
         Screen.HISTORY -> HistoryScreen { screen = Screen.HOME }
         Screen.SETTINGS -> SettingsScreen(s) { screen = Screen.HOME }
-        Screen.SCANS -> ScansScreen(onPrint = { file = it; screen = Screen.PRINT }, onBack = { screen = Screen.HOME })
+        Screen.SCANS -> ScansScreen(onPrint = { file = it; screen = Screen.PRINT }, onIdCard = { screen = Screen.IDCARD }, onBack = { screen = Screen.HOME })
+        Screen.IDCARD -> IdCardScreen(onPrint = { file = it; screen = Screen.PRINT }, onBack = { screen = Screen.HOME })
+        Screen.ESCL_SCAN -> selected?.let { p ->
+            EsclScanScreen(p, onScanned = { uri -> file = uri; screen = Screen.PRINT }, onBack = { screen = Screen.HOME })
+        } ?: run { screen = Screen.HOME }
         Screen.HOME -> Scaffold(
             topBar = { TopAppBar(title = { Text(stringResource(R.string.app_name)) }, actions = {
-                TextButton(onClick = { screen = Screen.HISTORY }) { Text(stringResource(R.string.history)) }
-                TextButton(onClick = { screen = Screen.SETTINGS }) { Text(stringResource(R.string.settings)) }
+                IconButton(onClick = { screen = Screen.HISTORY }) { Icon(Icons.AutoMirrored.Filled.List, stringResource(R.string.history)) }
+                IconButton(onClick = { screen = Screen.SETTINGS }) { Icon(Icons.Filled.Settings, stringResource(R.string.settings)) }
             }) },
-            floatingActionButton = { ExtendedFloatingActionButton(onClick = { details = null; editing = null; screen = Screen.ADD }) { Text(stringResource(R.string.add_printer)) } },
+            // With no printer yet, the empty-state card has the Add button; a second floating one would cover it.
+            floatingActionButton = {
+                if (printers.isNotEmpty()) ExtendedFloatingActionButton(onClick = { details = null; editing = null; screen = Screen.ADD },
+                    icon = { Icon(Icons.Filled.Add, null) }, text = { Text(stringResource(R.string.add_printer)) })
+            },
         ) { pad ->
-            LazyColumn(Modifier.padding(pad).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 96.dp)) {
+            LazyColumn(Modifier.padding(pad).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(top = 4.dp, bottom = 96.dp)) {
                 // The main action: print any document or photo on the selected printer (or add a printer first).
                 item {
-                    Button(modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp), onClick = {
-                        if (selected == null) {
+                    val target = selected
+                    Card(Modifier.fillMaxWidth().clickable {
+                        if (target == null) {
                             Toast.makeText(ctx, R.string.pick_printer_first, Toast.LENGTH_SHORT).show()
                             details = null; editing = null; screen = Screen.ADD
                         } else { file = null; screen = Screen.PRINT }
-                    }) { Text(stringResource(R.string.print_document), style = MaterialTheme.typography.titleMedium) }
-                }
-                item {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilledTonalButton(onClick = scanNow, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.scan_document)) }
-                        FilledTonalButton(onClick = { screen = Screen.SCANS }, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.my_scans)) }
+                    }, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary)) {
+                        Row(Modifier.padding(horizontal = 20.dp, vertical = 18.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                            Icon(painterResource(R.drawable.ic_print), null, Modifier.size(40.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(stringResource(R.string.print_document), style = MaterialTheme.typography.titleLarge)
+                                Text(if (target != null) stringResource(R.string.prints_on, target.endpoint.name) else stringResource(R.string.add_printer_first_short),
+                                    style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
                     }
                 }
-                item { OutlinedButton(onClick = scanIdCard, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.id_card_copy)) } }
-                item { OutlinedButton(onClick = { ctx.startActivity(Intent(android.provider.Settings.ACTION_PRINT_SETTINGS)) }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.enable_service)) } }
-                item { Text(stringResource(R.string.my_printers), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp)) }
-                if (printers.isEmpty()) item { Text(stringResource(R.string.no_printers), style = MaterialTheme.typography.bodyMedium) }
+                item {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        HomeTile(R.drawable.ic_scan, stringResource(R.string.tile_scan), Modifier.weight(1f), onClick = scanNow)
+                        HomeTile(R.drawable.ic_id_card, stringResource(R.string.tile_id_card), Modifier.weight(1f), onClick = scanIdCard)
+                        HomeTile(R.drawable.ic_folder, stringResource(R.string.my_scans), Modifier.weight(1f)) { screen = Screen.SCANS }
+                    }
+                }
+                // eSCL scan tile: only when the selected printer has a scanner
+                if (selected?.endpoint?.esclUrl != null) item {
+                    HomeTile(R.drawable.ic_scan, stringResource(R.string.tile_escl_scan), Modifier.fillMaxWidth()) { screen = Screen.ESCL_SCAN }
+                }
+                // Only while our print service is still switched off in Android settings (checked again whenever the app comes back).
+                if (!serviceOn) item {
+                    OutlinedCard(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(stringResource(R.string.service_title), style = MaterialTheme.typography.titleSmall)
+                            Text(stringResource(R.string.service_body), style = MaterialTheme.typography.bodySmall)
+                            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                                TextButton(onClick = { ctx.startActivity(Intent(android.provider.Settings.ACTION_PRINT_SETTINGS)) }, contentPadding = PaddingValues(0.dp)) {
+                                    Text(stringResource(R.string.service_turn_on))
+                                }
+                                TextButton(onClick = { PrintServiceState.dismiss(ctx); serviceOn = true }, contentPadding = PaddingValues(0.dp)) {
+                                    Text(stringResource(R.string.service_hide))
+                                }
+                            }
+                        }
+                    }
+                }
+                item { Text(stringResource(R.string.my_printers), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 6.dp)) }
+                if (printers.isEmpty()) item {
+                    Card(Modifier.fillMaxWidth()) {
+                        Column(Modifier.fillMaxWidth().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Icon(painterResource(R.drawable.ic_print), null, Modifier.size(48.dp), tint = MaterialTheme.colorScheme.primary)
+                            Text(stringResource(R.string.no_printer_title), style = MaterialTheme.typography.titleMedium)
+                            Text(stringResource(R.string.no_printer_body), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
+                            Button(onClick = { details = null; editing = null; screen = Screen.ADD }) { Text(stringResource(R.string.add_printer)) }
+                        }
+                    }
+                }
                 items(printers, key = { it.endpoint.id }) { p ->
                     val isSel = selected?.endpoint?.id == p.endpoint.id
+                    val isDefault = p.endpoint.id == defaultId
+                    var printerStatus by remember(p.endpoint.id) { mutableStateOf<String?>(null) }
+                    // Fetch IPP printer-state in background when this printer is selected
+                    LaunchedEffect(isSel, p.endpoint.ippUri) {
+                        if (!isSel || p.endpoint.ippUri == null) return@LaunchedEffect
+                        val ippUri = p.endpoint.ippUri!!
+                        printerStatus = withContext(Dispatchers.IO) {
+                            runCatching {
+                                val caps = NetworkUtil.onPrinterNetwork(ctx, p.endpoint.host) { IppCapabilities.from(IppClient(ippUri).attributes()) }
+                                when (caps.printerState) {
+                                    3 -> ctx.getString(R.string.printer_state_idle)
+                                    4 -> ctx.getString(R.string.printer_state_processing)
+                                    5 -> ctx.getString(R.string.printer_state_stopped, caps.printerStateReasons.joinToString())
+                                    else -> null
+                                }
+                            }.getOrNull()
+                        }
+                    }
                     Card(Modifier.fillMaxWidth().clickable { selected = p },
                         colors = if (isSel) CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer) else CardDefaults.cardColors()) {
-                        Column(Modifier.padding(12.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(p.endpoint.name, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                if (isSel) Text("✓ " + stringResource(R.string.printer_selected), style = MaterialTheme.typography.labelMedium)
+                        Row(Modifier.padding(start = 16.dp, end = 4.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(if (isSel) rememberVectorPainter(Icons.Filled.CheckCircle) else painterResource(R.drawable.ic_print), null, Modifier.size(28.dp),
+                                tint = if (isSel) MaterialTheme.colorScheme.primary else LocalContentColor.current)
+                            Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                                Text(p.endpoint.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                val how = stringResource(when (p.endpoint.transportOrder.firstOrNull()) {
+                                    TransportKind.USB -> R.string.conn_usb; TransportKind.BLUETOOTH -> R.string.conn_bt; else -> R.string.conn_wifi })
+                                Text(listOfNotNull(how, if (isSel) stringResource(R.string.printer_selected) else null,
+                                    if (isDefault) stringResource(R.string.default_label) else null,
+                                    printerStatus).joinToString(" · "), style = MaterialTheme.typography.bodySmall)
                             }
-                            if (p.endpoint.id == defaultId) Text("★ " + stringResource(R.string.default_label), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-                            else TextButton(onClick = { scope.launch { store.setDefault(p.endpoint.id) } }, contentPadding = PaddingValues(0.dp)) { Text("☆ " + stringResource(R.string.set_default)) }
-                            Text("${p.endpoint.host} • ${p.profile.displayName}", style = MaterialTheme.typography.bodySmall)
-                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Button(onClick = { selected = p; screen = Screen.PRINT }) { Text(stringResource(R.string.print_action)) }
-                                TextButton(onClick = { editing = p; details = null; screen = Screen.ADD }) { Text(stringResource(R.string.edit)) }
-                                TextButton(onClick = { confirmRemove = p }) { Text(stringResource(R.string.remove)) }
+                            IconButton(onClick = { scope.launch { store.setDefault(if (isDefault) null else p.endpoint.id) } }) {
+                                Icon(Icons.Filled.Star, stringResource(if (isDefault) R.string.default_label else R.string.set_default),
+                                    tint = if (isDefault) MaterialTheme.colorScheme.primary else LocalContentColor.current.copy(alpha = 0.35f))
                             }
+                            IconButton(onClick = { editing = p; details = null; screen = Screen.ADD }) { Icon(Icons.Filled.Edit, stringResource(R.string.edit)) }
+                            IconButton(onClick = { confirmRemove = p }) { Icon(Icons.Filled.Delete, stringResource(R.string.remove)) }
                         }
                     }
                 }
@@ -211,6 +302,18 @@ private fun App(store: PrinterStore, sharedUri: Uri?, onSharedConsumed: () -> Un
             text = { Text(stringResource(R.string.remove_confirm_body, p.endpoint.name)) },
             confirmButton = { TextButton(onClick = { confirmRemove = null; scope.launch { store.remove(p.endpoint.id) } }) { Text(stringResource(R.string.remove)) } },
             dismissButton = { TextButton(onClick = { confirmRemove = null }) { Text(stringResource(R.string.cancel)) } })
+    }
+}
+
+/** A square home-screen shortcut: icon above a short label. */
+@Composable
+private fun HomeTile(icon: Int, label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    ElevatedCard(modifier.heightIn(min = 104.dp).clickable(onClick = onClick)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 14.dp), horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Icon(painterResource(icon), null, Modifier.size(32.dp), tint = MaterialTheme.colorScheme.primary)
+            Text(label, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
     }
 }
 
