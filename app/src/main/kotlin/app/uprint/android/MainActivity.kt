@@ -95,6 +95,10 @@ private fun App(store: PrinterStore, sharedUri: Uri?, onSharedConsumed: () -> Un
     var quickBusy by remember { mutableStateOf<String?>(null) }
     var editing by remember { mutableStateOf<SavedPrinter?>(null) }
     var confirmRemove by remember { mutableStateOf<SavedPrinter?>(null) }
+    // An ID card template opened from My scans for editing (its file path; null for a new ID card copy). Saveable so
+    // the edit survives an activity recreation (e.g. rotation).
+    var editTemplatePath by rememberSaveable { mutableStateOf<String?>(null) }
+    val editTemplate = editTemplatePath?.let { SavedScan(java.io.File(it), 0) }
     val found = remember { mutableStateListOf<Found>() }
     val scope = rememberCoroutineScope()
 
@@ -108,11 +112,16 @@ private fun App(store: PrinterStore, sharedUri: Uri?, onSharedConsumed: () -> Un
     LaunchedEffect(settings?.consent) {
         if (settings?.consent == Consent.GRANTED) { analytics.log("app_open", mapOf("printers" to store.all().size)); runCatching { analytics.uploadIfPossible() } }
     }
-    BackHandler(enabled = screen != Screen.HOME) { screen = Screen.HOME }
+    // Back goes home, except from a template edit, which returns to My scans.
+    fun goBack() {
+        if (screen == Screen.IDCARD && editTemplatePath != null) { editTemplatePath = null; screen = Screen.SCANS }
+        else screen = Screen.HOME
+    }
+    BackHandler(enabled = screen != Screen.HOME) { goBack() }
     // Scanning from the home screen saves the scan, then opens "My scans" (print / share / save from there).
     val scanNow = rememberDocumentScanner(onScanned = { screen = Screen.SCANS }, onUnavailable = { screen = Screen.SCANS })
     // ID card copy (front + back on one page) opens the print screen right away.
-    val scanIdCard = rememberDocumentScanner(onScanned = { screen = Screen.IDCARD },
+    val scanIdCard = rememberDocumentScanner(onScanned = { editTemplatePath = null; screen = Screen.IDCARD },
         onUnavailable = { screen = Screen.SCANS }, idCard = true)
 
     // Is our print service switched on in Android settings? Checked again each time the app comes back (e.g. from Settings).
@@ -146,8 +155,13 @@ private fun App(store: PrinterStore, sharedUri: Uri?, onSharedConsumed: () -> Un
         Screen.PRINT -> PrintScreen(selected, file, onPick = { file = it }, onBack = { screen = Screen.HOME })
         Screen.HISTORY -> HistoryScreen { screen = Screen.HOME }
         Screen.SETTINGS -> SettingsScreen(s) { screen = Screen.HOME }
-        Screen.SCANS -> ScansScreen(onPrint = { file = it; screen = Screen.PRINT }, onIdCard = { screen = Screen.IDCARD }, onBack = { screen = Screen.HOME })
-        Screen.IDCARD -> IdCardScreen(onPrint = { file = it; screen = Screen.PRINT }, onBack = { screen = Screen.HOME })
+        Screen.SCANS -> ScansScreen(onPrint = { file = it; screen = Screen.PRINT }, onIdCard = { editTemplatePath = null; screen = Screen.IDCARD },
+            onEditTemplate = { editTemplatePath = it.file.path; screen = Screen.IDCARD }, onBack = { screen = Screen.HOME })
+        Screen.IDCARD -> IdCardScreen(
+            onPrint = { editTemplatePath = null; file = it; screen = Screen.PRINT },
+            onBack = { goBack() },
+            editOf = editTemplate,
+            onEdited = { editTemplatePath = null; screen = Screen.SCANS })
         Screen.ESCL_SCAN -> selected?.let { p ->
             EsclScanScreen(p, onScanned = { uri -> file = uri; screen = Screen.PRINT }, onBack = { screen = Screen.HOME })
         } ?: run { screen = Screen.HOME }

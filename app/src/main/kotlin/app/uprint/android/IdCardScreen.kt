@@ -1,6 +1,7 @@
 package app.uprint.android
 
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.net.Uri
 import android.widget.Toast
 import androidx.compose.foundation.Image
@@ -30,26 +31,40 @@ import kotlinx.coroutines.withContext
  * After an ID card scan: pick a template (one copy / many copies on one side / real-card style on both sides of the
  * paper), the size and the number of copies, with a preview. The result is saved in My scans (print it again any time)
  * and opens in the print screen, which sets actual size and two-sided printing by itself.
+ *
+ * When [editOf] is a saved template from My scans, its settings and card sides are loaded instead, and saving replaces
+ * the old template ([onEdited] is called afterwards).
  */
 @Composable
-fun IdCardScreen(onPrint: (Uri) -> Unit, onBack: () -> Unit) {
+fun IdCardScreen(onPrint: (Uri) -> Unit, onBack: () -> Unit, editOf: SavedScan? = null, onEdited: (() -> Unit)? = null) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val store = remember { ScanStore(ctx) }
+    val edit = remember(editOf) { editOf?.let { runCatching { store.templateOf(it) }.getOrNull() } }
     var sides by remember { mutableStateOf<List<Bitmap>?>(null) }
-    var layout by rememberSaveable { mutableStateOf(Layout.MULTI) }
-    var copies by rememberSaveable { mutableIntStateOf(4) }
-    var large by rememberSaveable { mutableStateOf(false) }
+    var layout by rememberSaveable(editOf) { mutableStateOf(edit?.layout ?: Layout.MULTI) }
+    var copies by rememberSaveable(editOf) { mutableIntStateOf(edit?.copies ?: 4) }
+    var large by rememberSaveable(editOf) { mutableStateOf(edit?.large ?: false) }
     var front by remember { mutableStateOf<Bitmap?>(null) }
     var back by remember { mutableStateOf<Bitmap?>(null) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val labels = stringResource(R.string.id_front) to stringResource(R.string.id_back)
 
-    LaunchedEffect(Unit) { sides = withContext(Dispatchers.IO) { IdCardSheet.loadSides(ctx) } }
+    LaunchedEffect(editOf) {
+        sides = withContext(Dispatchers.IO) {
+            if (editOf != null) edit?.sideFiles?.mapNotNull { BitmapFactory.decodeFile(it.path) }.orEmpty()
+            else IdCardSheet.loadSides(ctx)
+        }
+    }
     LaunchedEffect(sides) { if (sides?.size == 1 && layout == Layout.DUPLEX) layout = Layout.MULTI }
-    // Start each template with a full sheet of paper (4 copies on one side, 8 on both sides).
-    LaunchedEffect(layout) { if (layout == Layout.DUPLEX && copies == 4) copies = 8 else if (layout == Layout.MULTI && copies == 8) copies = 4 }
+    // Start each template with a full sheet of paper (4 copies on one side, 8 on both sides). Editing keeps the saved
+    // values until the user changes the layout.
+    var skipFirstAdjust by remember(editOf) { mutableStateOf(edit != null) }
+    LaunchedEffect(layout) {
+        if (skipFirstAdjust) { skipFirstAdjust = false; return@LaunchedEffect }
+        if (layout == Layout.DUPLEX && copies == 4) copies = 8 else if (layout == Layout.MULTI && copies == 8) copies = 4
+    }
     DisposableEffect(Unit) { onDispose { sides?.forEach { it.recycle() } } }
     LaunchedEffect(sides, layout, copies, large) {
         val s = sides?.takeIf { it.isNotEmpty() } ?: return@LaunchedEffect
@@ -111,15 +126,19 @@ fun IdCardScreen(onPrint: (Uri) -> Unit, onBack: () -> Unit) {
                         Layout.DUPLEX -> "$n copies two-sided"
                     } + if (large) " large" else ""
                     scope.launch {
-                        val r = withContext(Dispatchers.IO) { runCatching { store.saveIdCardTemplate(s, n, large, layout, name) } }
+                        val r = withContext(Dispatchers.IO) { runCatching {
+                            val scan = store.saveIdCardTemplate(s, n, large, layout, name)
+                            editOf?.let { store.delete(it) } // the edited template replaces the old one
+                            scan
+                        } }
                         busy = false
                         r.onSuccess { scan ->
-                            Toast.makeText(ctx, R.string.id_saved, Toast.LENGTH_SHORT).show()
-                            Analytics(ctx).log("id_card_template", mapOf("layout" to layout.name, "copies" to n, "large" to large, "sides" to s.size, "sheets" to sheets))
-                            onPrint(store.uri(scan))
+                            Toast.makeText(ctx, if (editOf != null) R.string.id_updated else R.string.id_saved, Toast.LENGTH_SHORT).show()
+                            Analytics(ctx).log("id_card_template", mapOf("layout" to layout.name, "copies" to n, "large" to large, "sides" to s.size, "sheets" to sheets, "edited" to (editOf != null)))
+                            if (editOf != null) onEdited?.invoke() else onPrint(store.uri(scan))
                         }.onFailure { error = it.message ?: it.javaClass.simpleName }
                     }
-                }) { Text(stringResource(if (busy) R.string.setting_up else R.string.id_save_print)) }
+                }) { Text(stringResource(if (busy) R.string.setting_up else if (editOf != null) R.string.id_save_changes else R.string.id_save_print)) }
             }
         }
     }

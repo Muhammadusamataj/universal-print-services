@@ -26,7 +26,7 @@ android {
     defaultConfig {
         applicationId = "app.uprint.android"
         minSdk = 26; targetSdk = 36
-        versionCode = 13; versionName = "1.6.1"
+        versionCode = 14; versionName = "1.6.2"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Ship only the languages the app is actually translated into (libraries bring 80+).
         resourceConfigurations += listOf("en", "ur")

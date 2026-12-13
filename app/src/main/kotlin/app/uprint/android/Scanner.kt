@@ -40,6 +40,7 @@ import com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.json.JSONObject
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -128,18 +129,40 @@ class ScanStore(private val ctx: Context) {
 
     /**
      * Saves an ID card template in My scans, so it can be printed again later without scanning. [name] is the
-     * readable part of the file name; it always starts with "ID card".
+     * readable part of the file name; it always starts with "ID card". The card sides and the chosen settings are
+     * kept beside the PDF too, so the template can be edited later from My scans.
      */
     fun saveIdCardTemplate(sides: List<Bitmap>, copies: Int, large: Boolean, layout: IdCardSheet.Layout, name: String): SavedScan {
         val out = File(dir, uniqueName(ID_CARD_PREFIX + name + " " + stamp(System.currentTimeMillis())) + ".pdf")
         runCatching { IdCardSheet.write(sides, copies, large, layout, out) }.onFailure { out.delete(); throw it }
         markIdCard(out, layout)
+        runCatching {
+            File(idMarks, out.name + TEMPLATE_JSON).writeText(JSONObject().put("layout", layout.name)
+                .put("copies", copies).put("large", large).put("sides", sides.size).toString())
+            sides.forEachIndexed { i, b ->
+                File(idMarks, out.name + "." + sideName(i)).outputStream().use { b.compress(Bitmap.CompressFormat.JPEG, 90, it) }
+            }
+        }.onFailure { Log.w(TAG, "template details not saved", it) }
         val scan = SavedScan(out, pageCount(out))
         runCatching { writeThumbFromPdf(out, scan.thumb) }
         Log.i(TAG, "saved ID card template ${out.name}")
         DriveBackup.schedule(ctx)
         return scan
     }
+
+    /** An editable ID card template: the settings and card sides kept beside its PDF. */
+    data class IdCardTemplate(val layout: IdCardSheet.Layout, val copies: Int, val large: Boolean, val sideFiles: List<File>)
+
+    /** The template details of [scan], or null for a plain ID card copy saved without them. */
+    fun templateOf(scan: SavedScan): IdCardTemplate? = runCatching {
+        val json = File(idMarks, scan.file.name + TEMPLATE_JSON).takeIf { it.isFile } ?: return null
+        val o = JSONObject(json.readText())
+        val sides = (0 until o.optInt("sides", 1)).mapNotNull { i -> File(idMarks, scan.file.name + "." + sideName(i)).takeIf { it.isFile } }
+        if (sides.isEmpty()) return null
+        IdCardTemplate(IdCardSheet.Layout.valueOf(o.getString("layout")), o.optInt("copies", 4), o.optBoolean("large", false), sides)
+    }.getOrNull()
+
+    private fun sideName(i: Int) = if (i == 0) "front.jpg" else "back.jpg"
 
     /** ID card PDFs carry a small marker beside them (kept on rename), so the print screen knows how to print them. */
     private val idMarks: File get() = File(dir, ".idcard").apply { mkdirs() }
@@ -209,6 +232,8 @@ class ScanStore(private val ctx: Context) {
     companion object {
         /** File names of ID card copies start with this (kept in English so it does not depend on the app language). */
         const val ID_CARD_PREFIX = IdCardSheet.NAME_PREFIX
+        /** Settings + card sides saved beside an ID card template PDF (in the .idcard marker folder). */
+        const val TEMPLATE_JSON = ".template.json"
         /** True for an ID card copy made by [saveIdCard], which should print at actual size to keep the card's real size. */
         fun isIdCard(uri: Uri?): Boolean = uri?.lastPathSegment?.substringAfterLast('/')?.startsWith(ID_CARD_PREFIX) == true
 
@@ -218,7 +243,9 @@ class ScanStore(private val ctx: Context) {
          */
         fun idCardLayout(ctx: Context, uri: Uri?): IdCardSheet.Layout? {
             val name = uri?.lastPathSegment?.substringAfterLast('/') ?: return null
-            File(ctx.filesDir, "scans/.idcard").listFiles { f -> f.name.startsWith("$name.") }?.firstOrNull()?.let { m ->
+            File(ctx.filesDir, "scans/.idcard").listFiles { f ->
+                f.name.startsWith("$name.") && f.name.substringAfterLast('.').lowercase() in setOf("single", "multi", "duplex")
+            }?.firstOrNull()?.let { m ->
                 return runCatching { IdCardSheet.Layout.valueOf(m.name.substringAfterLast('.').uppercase()) }.getOrNull()
             }
             if (!name.startsWith(ID_CARD_PREFIX)) return null
@@ -293,7 +320,7 @@ fun rememberDocumentScanner(onScanned: (SavedScan) -> Unit, onUnavailable: (Stri
 
 /** "My scans": scan new documents, then print, share, save to phone, rename or delete them. */
 @Composable
-fun ScansScreen(onPrint: (Uri) -> Unit, onIdCard: () -> Unit, onBack: () -> Unit) {
+fun ScansScreen(onPrint: (Uri) -> Unit, onIdCard: () -> Unit, onEditTemplate: (SavedScan) -> Unit, onBack: () -> Unit) {
     val ctx = LocalContext.current
     val store = remember { ScanStore(ctx) }
     val scope = rememberCoroutineScope()
@@ -345,6 +372,8 @@ fun ScansScreen(onPrint: (Uri) -> Unit, onIdCard: () -> Unit, onBack: () -> Unit
                                     TextButton(onClick = { exporting = s; exportLauncher.launch(s.name + ".pdf") }, contentPadding = PaddingValues(horizontal = 6.dp)) { Text(stringResource(R.string.save)) }
                                 }
                                 Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    if (remember(s.file.path) { store.templateOf(s) != null })
+                                        TextButton(onClick = { onEditTemplate(s) }, contentPadding = PaddingValues(horizontal = 6.dp)) { Text(stringResource(R.string.edit_action)) }
                                     TextButton(onClick = { renaming = s }, contentPadding = PaddingValues(horizontal = 6.dp)) { Text(stringResource(R.string.rename)) }
                                     TextButton(onClick = { deleting = s }, contentPadding = PaddingValues(horizontal = 6.dp)) { Text(stringResource(R.string.remove)) }
                                 }
