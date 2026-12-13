@@ -44,7 +44,12 @@ Your documents go only from your phone to your printer. Scans are kept on your p
 PrintScan Pro is free with no ads. If it helps you, you can support it with an optional tip in Settings.
 ```
 
-**Release notes (What's new)** for 1.6.1 (use this):
+**Release notes (What's new)** for 1.6.2 (use this):
+```
+• ID card templates in My scans can now be edited: change the layout, the size or the number of copies and save again
+```
+
+**Release notes (What's new)** for 1.6.1:
 ```
 • Cancel a sent print job on the printer itself, from the print screen or Android's print dialog
 • Android's print dialog now offers the printer's own paper sizes (A4, Letter, Legal, A3 and more)
