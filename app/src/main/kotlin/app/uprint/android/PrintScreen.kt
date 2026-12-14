@@ -6,6 +6,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -14,9 +15,13 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
@@ -55,6 +60,7 @@ fun PrintScreen(printer: SavedPrinter?, file: Uri?, onPick: (Uri) -> Unit, onBac
     var nUp by remember { mutableIntStateOf(1) }
     var moreSettings by remember { mutableStateOf(false) }
     var docMode by remember { mutableStateOf(false) }
+    var quality by remember { mutableStateOf(PrintQuality.AUTO) }
     var officeFile by remember { mutableStateOf(false) }
     var followToken by remember { mutableStateOf<CancellationToken?>(null) }
     // IPP job-id returned by the printer: lets the user cancel the job on the printer, not just locally.
@@ -79,6 +85,12 @@ fun PrintScreen(printer: SavedPrinter?, file: Uri?, onPick: (Uri) -> Unit, onBac
     var previewImg by remember { mutableStateOf<ImageBitmap?>(null) }
     var previewErr by remember { mutableStateOf<String?>(null) }
     var previewLoading by remember { mutableStateOf(false) }
+    // Before / after: the page as scanned (colour) against how it will print, with pinch zoom.
+    var compare by remember { mutableStateOf(false) }
+    var compareBefore by remember { mutableStateOf<ImageBitmap?>(null) }
+    var comparePrint by remember { mutableStateOf(true) }
+    var zoom by remember { mutableFloatStateOf(1f) }
+    var pan by remember { mutableStateOf(Offset.Zero) }
     fun closePreview() { val old = preview; preview = null; if (old != null) CoroutineScope(previewDispatcher).launch { runCatching { old.second.close() } } }
     // An ID card copy prints at actual size, so the card on paper has its real dimensions.
     // A two-sided template prints two-sided (flip on the long edge) when the printer can; otherwise in two runs, below.
@@ -98,7 +110,7 @@ fun PrintScreen(printer: SavedPrinter?, file: Uri?, onPick: (Uri) -> Unit, onBac
     }
     val documentPages = preview?.first?.documentPages
     val selection: List<Int>? = documentPages?.let { n -> runCatching { parsePageRanges(pagesText, n)?.flatMap { it.toList() } }.getOrNull() }
-    val renderOptions = RenderOptions(scale, nUp, selection, docMode && isImage)
+    val renderOptions = RenderOptions(scale, nUp, selection, docMode && isImage, quality)
     val showColor = color && canColor
     LaunchedEffect(preview, previewPage, renderOptions, showColor) {
         val p = preview ?: return@LaunchedEffect
@@ -111,6 +123,18 @@ fun PrintScreen(printer: SavedPrinter?, file: Uri?, onPick: (Uri) -> Unit, onBac
             }.onFailure { previewErr = it.message }.getOrNull()
         }
         previewLoading = false
+    }
+    // The "before" side of the compare dialog: the page in colour, as it is in the document.
+    LaunchedEffect(compare, preview, previewPage, renderOptions) {
+        if (!compare) return@LaunchedEffect
+        val p = preview ?: return@LaunchedEffect
+        compareBefore = null
+        compareBefore = withContext(previewDispatcher) {
+            runCatching {
+                p.first.configure(renderOptions)
+                PrintRunner.toBitmap(p.first.rgbPage(previewPage.coerceIn(0, p.first.pageCount - 1), PrintRunner.PREVIEW_DPI, CancellationToken())).asImageBitmap()
+            }.getOrNull()
+        }
     }
     DisposableEffect(Unit) { onDispose { token?.cancel(); followToken?.cancel(); closePreview() } }
     val pageCount = documentPages?.let { n -> ((selection?.size ?: n) + nUp - 1) / nUp }
@@ -149,8 +173,51 @@ fun PrintScreen(printer: SavedPrinter?, file: Uri?, onPick: (Uri) -> Unit, onBac
                     TextButton(enabled = previewPage < pageCount - 1, onClick = { previewPage++ }) { Text(stringResource(R.string.next)) }
                 }
                 Text(stringResource(R.string.preview_note), style = MaterialTheme.typography.bodySmall)
+                TextButton(enabled = previewImg != null, onClick = { compare = true; comparePrint = true; zoom = 1f; pan = Offset.Zero }) {
+                    Text(stringResource(R.string.compare_button))
+                }
             }
         }
+
+        // Print quality for the black-and-white path (applies to every document, not just ID cards).
+        if ((testMode || file != null) && !showColor) {
+            Text(stringResource(R.string.quality_label), style = MaterialTheme.typography.labelLarge)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(PrintQuality.AUTO to R.string.quality_auto, PrintQuality.TEXT to R.string.quality_text,
+                    PrintQuality.PHOTO to R.string.quality_photo, PrintQuality.INK_SAVER to R.string.quality_ink).forEach { (q, label) ->
+                    FilterChip(quality == q, { quality = q }, { Text(stringResource(label)) }, enabled = token == null)
+                }
+            }
+            Text(stringResource(R.string.quality_note), style = MaterialTheme.typography.bodySmall)
+        }
+
+        if (compare) AlertDialog(
+            onDismissRequest = { compare = false },
+            title = { Text(stringResource(R.string.compare_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(!comparePrint, { comparePrint = false; zoom = 1f; pan = Offset.Zero }, { Text(stringResource(R.string.compare_original)) })
+                        FilterChip(comparePrint, { comparePrint = true; zoom = 1f; pan = Offset.Zero }, { Text(stringResource(R.string.compare_print)) })
+                    }
+                    Box(Modifier.fillMaxWidth().aspectRatio((paper.widthMm / paper.heightMm).toFloat())
+                        .background(Color.White).clipToBounds(), contentAlignment = Alignment.Center) {
+                        val img = if (comparePrint) previewImg else compareBefore
+                        if (img != null) Image(img, null, Modifier.fillMaxSize()
+                            .graphicsLayer(scaleX = zoom, scaleY = zoom, translationX = pan.x, translationY = pan.y)
+                            .pointerInput(Unit) {
+                                detectTransformGestures { _, panChange, z, _ ->
+                                    zoom = (zoom * z).coerceIn(1f, 8f)
+                                    pan = if (zoom <= 1f) Offset.Zero else pan + panChange
+                                }
+                            })
+                        else CircularProgressIndicator()
+                    }
+                    Text(stringResource(R.string.compare_hint), style = MaterialTheme.typography.bodySmall)
+                }
+            },
+            confirmButton = { TextButton({ compare = false }) { Text(stringResource(R.string.close)) } })
+
 
         // Two-sided ID card template on a printer without duplex: print the fronts, flip the paper, print the backs.
         val docPages = documentPages
@@ -290,7 +357,7 @@ fun PrintScreen(printer: SavedPrinter?, file: Uri?, onPick: (Uri) -> Unit, onBac
                         history.add(HistoryEntry(System.currentTimeMillis(), p.endpoint.name, docName, pages, cp, ok, msg.lineSequence().first(), "app"))
                         analytics.log("print_result", mapOf("source" to "app", "ok" to ok, "profile" to p.profileId, "transport" to result?.transportUsed?.substringBefore(' '),
                             "error" to errorKind?.name, "pages" to pages, "copies" to cp, "paper" to pp.name, "ranges" to ranges.isNotBlank(),
-                            "color" to (col == ColorMode.COLOR), "duplex" to dx.name, "scale" to ro.scale.name, "nup" to ro.nUp, "doc_mode" to ro.docMode,
+                            "color" to (col == ColorMode.COLOR), "duplex" to dx.name, "scale" to ro.scale.name, "nup" to ro.nUp, "doc_mode" to ro.docMode, "quality" to ro.quality.name,
                             "input" to if (test) "test" else ctx.contentResolver.getType(uri!!)?.substringBefore('/')))
                     }
                 }

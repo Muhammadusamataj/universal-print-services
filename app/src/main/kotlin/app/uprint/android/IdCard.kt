@@ -30,11 +30,13 @@ object IdCardSheet {
     const val PAGE_W = 595; const val PAGE_H = 842
     /** ID-1 card (CNIC, bank cards, most licences): 85.6 x 54 mm, in points. */
     private const val CARD_W = 85.6f / 25.4f * 72f; private const val CARD_H = 53.98f / 25.4f * 72f
+    /** Width / height of a real card, used to notice a scan whose side or corner was cut off. */
+    val CARD_RATIO = CARD_W / CARD_H
     const val LARGE_SCALE = 1.5f
     /** Gaps between cards, wide enough to cut with scissors (points; 28 pt is about 10 mm). */
     private const val GAP_X = 28f; private const val GAP_Y = 30f
-    /** About 300 dpi across a real-size card: sharp when printed, small in the PDF. */
-    private const val MAX_PX = 1100
+    /** About 600 dpi across a real-size card: keeps the scan's detail, still small enough for a phone. */
+    private const val MAX_PX = 2000
     /** File names of ID card copies start with this (kept in English so it does not depend on the app language). */
     const val NAME_PREFIX = "ID card "
 
@@ -49,7 +51,7 @@ object IdCardSheet {
         val dir = sidesDir(ctx); dir.listFiles()?.forEach { it.delete() }
         return pages.take(2).mapIndexed { i, uri ->
             val bmp = trimBackground(loadLandscape(ctx, uri) ?: error("Cannot read the card image"))
-            File(dir, if (i == 0) "front.jpg" else "back.jpg").outputStream().use { bmp.compress(Bitmap.CompressFormat.JPEG, 90, it) }
+            File(dir, if (i == 0) "front.jpg" else "back.jpg").outputStream().use { bmp.compress(Bitmap.CompressFormat.JPEG, 95, it) }
             bmp
         }
     }
@@ -62,6 +64,12 @@ object IdCardSheet {
      * the real card (pages alternate fronts / backs; print two-sided, flip on the long edge).
      */
     enum class Layout { SINGLE, MULTI, DUPLEX }
+
+    /**
+     * Clean-up presets for the card photo, applied on the phone after the scan so the copy prints clear. AI is the
+     * Real-ESRGAN upscale done by [AiUpscaler] (see IdCardScreen); [enhance] leaves it untouched.
+     */
+    enum class Enhance { ORIGINAL, CLEAN, GRAY, B_W, AI }
 
     fun copiesPerSheet(sides: Int, large: Boolean, layout: Layout): Int = when (layout) {
         Layout.SINGLE -> 1
@@ -200,8 +208,13 @@ object IdCardSheet {
         // Nothing to cut, or a box too small to be the card: keep the photo.
         if (bw > sw * 0.94f && bh > sh * 0.94f) return null
         if (bw * bh < sw * sh * 0.2f) return null
+        // A card is about 1.58 wider than tall. A very different box means a side or corner was mistaken for
+        // background, so keep the whole photo instead of risking a cut card.
+        val ratio = bw.toFloat() / bh
+        if (ratio < 1.2f || ratio > 2.2f) return null
         val k = src.width / sw.toFloat()
-        val pad = 1
+        // Keep a little breathing room around the card: shaving exactly to the content can clip its edge.
+        val pad = max(2, sw / 50)
         return Rect(((left - pad).coerceAtLeast(0) * k).toInt(), ((top - pad).coerceAtLeast(0) * k).toInt(),
             min(src.width, ((right + 1 + pad) * k).toInt()), min(src.height, ((bottom + 1 + pad) * k).toInt()))
             .takeIf { it.width() > 10 && it.height() > 10 }
@@ -223,4 +236,90 @@ object IdCardSheet {
         val m = Matrix().apply { setScale(scale, scale); if (portrait) postRotate(-90f) }
         return Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, m, true).also { if (it !== raw) raw.recycle() }
     }
+
+    /**
+     * A cleaned-up copy of a card photo for the printed copy ([Enhance.ORIGINAL] returns [src] itself). CLEAN stretches
+     * the brightness and sharpens but keeps the colours, GRAY does the same in grey, B_W makes a sharp black-and-white
+     * copy like a photocopy. Done on the decoded bitmap, on the phone.
+     */
+    fun enhance(src: Bitmap, mode: Enhance): Bitmap {
+        if (mode == Enhance.ORIGINAL || mode == Enhance.AI) return src
+        val w = src.width; val h = src.height
+        val px = IntArray(w * h)
+        src.getPixels(px, 0, w, 0, 0, w, h)
+        // Brightness levels from the 2%..98% range, so a dim or grey photo comes out bright and even.
+        val hist = IntArray(256)
+        for (p in px) hist[grey(p)]++
+        var lo = percentile(hist, px.size, 0.02f)
+        var hi = percentile(hist, px.size, 0.98f)
+        if (hi - lo < 32) { val c = (hi + lo) / 2; lo = max(0, c - 64); hi = min(255, c + 64) }
+        val span = (hi - lo).coerceAtLeast(1)
+        fun level(v: Int) = ((v - lo) * 255 / span).coerceIn(0, 255)
+        val out = IntArray(px.size)
+        when (mode) {
+            Enhance.CLEAN -> for (i in px.indices) {
+                val p = px[i]
+                out[i] = Color.rgb(level(Color.red(p)), level(Color.green(p)), level(Color.blue(p)))
+            }
+            Enhance.GRAY -> for (i in px.indices) { val g = level(grey(px[i])); out[i] = Color.rgb(g, g, g) }
+            else -> { // B_W: everything lighter than the most even split becomes white, the rest black.
+                val g = IntArray(px.size) { level(grey(px[it])) }
+                val threshold = otsu(g)
+                for (i in g.indices) { val v = if (g[i] > threshold) 255 else 0; out[i] = Color.rgb(v, v, v) }
+            }
+        }
+        // Sharpen from the cleaned pixels back into the (no longer needed) input array: no extra full-size copy,
+        // which matters for a 2000 px card on a small phone.
+        val result = if (mode == Enhance.B_W) out else { sharpen(out, px, w, h); px }
+        return Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).apply { setPixels(result, 0, w, 0, 0, w, h) }
+    }
+
+    private fun grey(p: Int) = (299 * Color.red(p) + 587 * Color.green(p) + 114 * Color.blue(p)) / 1000
+
+    private fun percentile(hist: IntArray, total: Int, part: Float): Int {
+        val target = (total * part).toInt()
+        var seen = 0
+        for (v in hist.indices) { seen += hist[v]; if (seen >= target) return v }
+        return 255
+    }
+
+    /** The grey level that splits the image into the most distinct dark and light groups (Otsu's method). */
+    private fun otsu(g: IntArray): Int {
+        val hist = IntArray(256)
+        for (v in g) hist[v]++
+        val total = g.size.toLong()
+        var sum = 0.0
+        for (v in 0..255) sum += v.toDouble() * hist[v]
+        var sumDark = 0.0; var countDark = 0L; var best = 127; var bestVar = -1.0
+        for (v in 0..255) {
+            countDark += hist[v]
+            if (countDark == 0L) continue
+            val countLight = total - countDark
+            if (countLight == 0L) break
+            sumDark += v.toDouble() * hist[v]
+            val meanDark = sumDark / countDark
+            val meanLight = (sum - sumDark) / countLight
+            val between = countDark.toDouble() * countLight * (meanDark - meanLight) * (meanDark - meanLight)
+            if (between > bestVar) { bestVar = between; best = v }
+        }
+        return best
+    }
+
+    /** Mild sharpen (unsharp mask with the 4 neighbours) from [src] into [dst], so small text stays readable when printed. */
+    private fun sharpen(src: IntArray, dst: IntArray, w: Int, h: Int) {
+        for (y in 0 until h) for (x in 0 until w) {
+            val i = y * w + x
+            val p = src[i]
+            val l = if (x > 0) src[i - 1] else p
+            val r = if (x < w - 1) src[i + 1] else p
+            val u = if (y > 0) src[i - w] else p
+            val d = if (y < h - 1) src[i + w] else p
+            dst[i] = Color.rgb(
+                sharp(Color.red(p), Color.red(l), Color.red(r), Color.red(u), Color.red(d)),
+                sharp(Color.green(p), Color.green(l), Color.green(r), Color.green(u), Color.green(d)),
+                sharp(Color.blue(p), Color.blue(l), Color.blue(r), Color.blue(u), Color.blue(d)))
+        }
+    }
+
+    private fun sharp(c: Int, l: Int, r: Int, u: Int, d: Int) = (c + (4 * c - l - r - u - d) / 2).coerceIn(0, 255)
 }

@@ -14,12 +14,17 @@ import kotlin.math.min
 /** How content is placed on the paper. */
 enum class ScaleMode { FIT, ACTUAL, FILL }
 
+/** How the black-and-white rendering treats the page: AUTO keeps the source's own choice. */
+enum class PrintQuality { AUTO, TEXT, PHOTO, INK_SAVER }
+
 /**
  * User layout choices applied while rasterising.
  * [pages]: 0-based original pages to print (null = all); [nUp]: 1, 2 or 4 pages per sheet;
- * [docMode]: high-contrast black-and-white for scanned documents and camera photos of paper.
+ * [docMode]: high-contrast black-and-white for scanned documents and camera photos of paper;
+ * [quality]: mono rendering style for anything that is not plain text.
  */
-data class RenderOptions(val scale: ScaleMode = ScaleMode.FIT, val nUp: Int = 1, val pages: List<Int>? = null, val docMode: Boolean = false) {
+data class RenderOptions(val scale: ScaleMode = ScaleMode.FIT, val nUp: Int = 1, val pages: List<Int>? = null,
+                         val docMode: Boolean = false, val quality: PrintQuality = PrintQuality.AUTO) {
     init { require(nUp in setOf(1, 2, 4)) { "nUp must be 1, 2 or 4" } }
 }
 
@@ -34,8 +39,18 @@ interface ConfigurableSource : PageSource {
  * Renders a page in horizontal bands (256 rows) so that peak memory is ~ width*256*4 bytes,
  * not a full 35 MB A4@300dpi ARGB bitmap. Output is a packed 1-bit page, or an RGB page for colour printing.
  */
-abstract class BandPageSource(protected val paper: PaperSize, protected val dpi: Int, private val mode: Dither.Mode, private val insetPx300: Int = 48) : ConfigurableSource {
+abstract class BandPageSource(protected val paper: PaperSize, protected val dpi: Int, protected val mode: Dither.Mode, private val insetPx300: Int = 48) : ConfigurableSource {
     protected var options = RenderOptions()
+
+    /** Ink saver curve: gamma 0.8. Black and white stay, the dark middle is lifted, so designs use less toner. */
+    protected val inkCurve = IntArray(256) { g -> (255.0 * Math.pow(g / 255.0, 0.8)).toInt().coerceIn(0, 255) }
+
+    /** The dither mode for the chosen [PrintQuality], or [fallback] on AUTO. */
+    protected fun qualityMode(fallback: Dither.Mode): Dither.Mode = when (options.quality) {
+        PrintQuality.AUTO -> fallback
+        PrintQuality.TEXT -> Dither.Mode.THRESHOLD
+        PrintQuality.PHOTO, PrintQuality.INK_SAVER -> Dither.Mode.ERROR_DIFFUSION
+    }
     override fun configure(options: RenderOptions) { this.options = options }
 
     /** Prepare page [pageIndex] for drawing at [targetDpi] (sheet size [w]x[h] px). */
@@ -54,13 +69,14 @@ abstract class BandPageSource(protected val paper: PaperSize, protected val dpi:
         val gray = ByteArray(w * BAND)
         val px = IntArray(w * BAND)
         val m = ditherMode
+        val diffusion = Dither.ErrorDiffusion() // one per page, so the error never leaks into the next page
         render(index, w, h, dpi, cancel) { bmp, y0, rows ->
             bmp.getPixels(px, 0, w, 0, 0, w, rows)
             for (i in 0 until w * rows) {
                 val p = px[i]
                 gray[i] = tone(((p shr 16 and 0xFF) * 299 + (p shr 8 and 0xFF) * 587 + (p and 0xFF) * 114) / 1000).toByte()
             }
-            Dither.band(gray, w, rows, y0, out, m)
+            if (m == Dither.Mode.ERROR_DIFFUSION) diffusion.band(gray, w, rows, y0, out) else Dither.band(gray, w, rows, y0, out, m)
         }
         return out
     }
@@ -135,7 +151,10 @@ abstract class BandPageSource(protected val paper: PaperSize, protected val dpi:
     companion object { const val BAND = 256 }
 }
 
-class PdfRasterSource(file: File, paper: PaperSize, dpi: Int, mode: Dither.Mode = Dither.Mode.ORDERED, insetPx300: Int = 48) : BandPageSource(paper, dpi, mode, insetPx300), Closeable {
+class PdfRasterSource(file: File, paper: PaperSize, dpi: Int, mode: Dither.Mode = Dither.Mode.ORDERED, insetPx300: Int = 48,
+                      private val inkSaver: Boolean = false) : BandPageSource(paper, dpi, mode, insetPx300), Closeable {
+    override val ditherMode get() = qualityMode(mode)
+    override fun tone(gray: Int) = if (inkSaver || options.quality == PrintQuality.INK_SAVER) inkCurve[gray] else gray
     private val pfd = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
     private val renderer = try { PdfRenderer(pfd) } catch (e: Exception) { pfd.close(); throw e }
     override val documentPages get() = renderer.pageCount
@@ -173,9 +192,15 @@ class ImageRasterSource(private val file: File, paper: PaperSize, dpi: Int) : Ba
     private var matrix = Matrix()
     override val pageCount = 1
     override val documentPages = 1
-    override val ditherMode get() = if (options.docMode) Dither.Mode.THRESHOLD else Dither.Mode.ORDERED
+    // Photos (and ID cards) get error diffusion: ordered dots hide fine patterns and turn dark areas into a grid.
+    override val ditherMode get() = if (options.quality != PrintQuality.AUTO) qualityMode(Dither.Mode.ERROR_DIFFUSION)
+        else if (options.docMode) Dither.Mode.THRESHOLD else Dither.Mode.ERROR_DIFFUSION
     /** Document mode: stretch grey 70..190 to full range so paper turns white and ink black (camera shadows vanish). */
-    override fun tone(gray: Int) = if (!options.docMode) gray else ((gray - 70) * 255 / 120).coerceIn(0, 255)
+    override fun tone(gray: Int) = when {
+        options.quality == PrintQuality.INK_SAVER -> inkCurve[gray]
+        !options.docMode -> gray
+        else -> ((gray - 70) * 255 / 120).coerceIn(0, 255)
+    }
 
     override fun begin(pageIndex: Int, w: Int, h: Int, targetDpi: Int) {
         val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }

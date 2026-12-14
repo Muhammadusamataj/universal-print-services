@@ -8,6 +8,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -22,10 +23,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import app.uprint.android.IdCardSheet.Enhance
 import app.uprint.android.IdCardSheet.Layout
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.math.abs
 
 /**
  * After an ID card scan: pick a template (one copy / many copies on one side / real-card style on both sides of the
@@ -45,10 +48,17 @@ fun IdCardScreen(onPrint: (Uri) -> Unit, onBack: () -> Unit, editOf: SavedScan? 
     var layout by rememberSaveable(editOf) { mutableStateOf(edit?.layout ?: Layout.MULTI) }
     var copies by rememberSaveable(editOf) { mutableIntStateOf(edit?.copies ?: 4) }
     var large by rememberSaveable(editOf) { mutableStateOf(edit?.large ?: false) }
+    var enhance by rememberSaveable(editOf) { mutableStateOf(edit?.enhance ?: Enhance.CLEAN) }
     var front by remember { mutableStateOf<Bitmap?>(null) }
     var back by remember { mutableStateOf<Bitmap?>(null) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    // The cleaned-up sides for the selected preset, so switching layout / copies does not redo an AI run.
+    var shown by remember { mutableStateOf<Pair<Enhance, List<Bitmap>>?>(null) }
+    var aiBusy by remember { mutableStateOf(false) }
+    var aiProgress by remember { mutableStateOf(0f) }
+    var aiError by remember { mutableStateOf(false) }
+    val ai = remember { AiUpscaler(ctx) }
     val labels = stringResource(R.string.id_front) to stringResource(R.string.id_back)
 
     LaunchedEffect(editOf) {
@@ -65,11 +75,29 @@ fun IdCardScreen(onPrint: (Uri) -> Unit, onBack: () -> Unit, editOf: SavedScan? 
         if (skipFirstAdjust) { skipFirstAdjust = false; return@LaunchedEffect }
         if (layout == Layout.DUPLEX && copies == 4) copies = 8 else if (layout == Layout.MULTI && copies == 8) copies = 4
     }
-    DisposableEffect(Unit) { onDispose { sides?.forEach { it.recycle() } } }
-    LaunchedEffect(sides, layout, copies, large) {
+    DisposableEffect(Unit) { onDispose { sides?.forEach { it.recycle() }; ai.close() } }
+    // Clean up the card sides once per preset. AI is slow, so its result is kept and reused for the previews.
+    LaunchedEffect(sides, enhance) {
         val s = sides?.takeIf { it.isNotEmpty() } ?: return@LaunchedEffect
-        front = withContext(Dispatchers.Default) { IdCardSheet.preview(s, copies, large, layout, labels, 700) }
-        back = if (layout == Layout.DUPLEX) withContext(Dispatchers.Default) { IdCardSheet.preview(s, copies, large, layout, labels, 700, backSide = true) } else null
+        if (enhance == Enhance.AI) { aiBusy = true; aiProgress = 0f }
+        try {
+            val e = if (enhance == Enhance.AI) withContext(Dispatchers.Default) {
+                s.mapIndexed { i, bmp -> ai.upscale(bmp) { p -> aiProgress = (i + p) / s.size } }
+            } else s.map { IdCardSheet.enhance(it, enhance) }
+            shown = enhance to e
+        } catch (c: kotlinx.coroutines.CancellationException) {
+            throw c
+        } catch (t: Throwable) {
+            aiError = true
+            enhance = Enhance.CLEAN // the normal clean-up takes over
+        } finally {
+            aiBusy = false
+        }
+    }
+    LaunchedEffect(shown, layout, copies, large) {
+        val e = shown?.second?.takeIf { it.isNotEmpty() } ?: return@LaunchedEffect
+        front = withContext(Dispatchers.Default) { IdCardSheet.preview(e, copies, large, layout, labels, 700) }
+        back = if (layout == Layout.DUPLEX) withContext(Dispatchers.Default) { IdCardSheet.preview(e, copies, large, layout, labels, 700, backSide = true) } else null
     }
 
     Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -95,6 +123,21 @@ fun IdCardScreen(onPrint: (Uri) -> Unit, onBack: () -> Unit, editOf: SavedScan? 
                     SheetPreview(front, stringResource(R.string.id_paper_front), Modifier.weight(1f))
                     SheetPreview(back, stringResource(R.string.id_paper_back), Modifier.weight(1f))
                 } else SheetPreview(front, null, Modifier.fillMaxWidth())
+                // A card is about 1.58 wide; a very different shape means the scanner cut a side or a corner.
+                if (s.any { abs(it.width.toFloat() / it.height - IdCardSheet.CARD_RATIO) > IdCardSheet.CARD_RATIO * 0.25f })
+                    Text(stringResource(R.string.id_cut_hint), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+
+                Text(stringResource(R.string.id_clean_label), style = MaterialTheme.typography.labelLarge)
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Enhance.values().forEach { mode ->
+                        FilterChip(enhance == mode, { aiError = false; enhance = mode }, { Text(stringResource(mode.label())) }, enabled = !busy)
+                    }
+                }
+                if (aiBusy) {
+                    LinearProgressIndicator(progress = { aiProgress }, modifier = Modifier.fillMaxWidth())
+                    Text(stringResource(R.string.id_ai_progress, (aiProgress * 100).toInt()), style = MaterialTheme.typography.bodySmall)
+                }
+                if (aiError) Text(stringResource(R.string.id_ai_failed), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
 
                 Text(stringResource(R.string.id_size), style = MaterialTheme.typography.labelLarge)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -116,7 +159,7 @@ fun IdCardScreen(onPrint: (Uri) -> Unit, onBack: () -> Unit, editOf: SavedScan? 
                 if (layout == Layout.DUPLEX) Text(stringResource(R.string.id_duplex_note), style = MaterialTheme.typography.bodySmall)
 
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                Button(enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), onClick = {
+                Button(enabled = !busy && !aiBusy, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), onClick = {
                     busy = true; error = null
                     val n = if (layout == Layout.SINGLE) 1 else copies
                     // File names stay in English (the print screen and Drive copies rely on them), e.g. "ID card 8 copies two-sided".
@@ -127,14 +170,21 @@ fun IdCardScreen(onPrint: (Uri) -> Unit, onBack: () -> Unit, editOf: SavedScan? 
                     } + if (large) " large" else ""
                     scope.launch {
                         val r = withContext(Dispatchers.IO) { runCatching {
-                            val scan = store.saveIdCardTemplate(s, n, large, layout, name)
-                            editOf?.let { store.delete(it) } // the edited template replaces the old one
-                            scan
+                            // Reuse the previewed AI result when it matches, so saving does not run the model again.
+                            val ready = shown?.takeIf { it.first == enhance }?.second
+                            val e = ready ?: withContext(Dispatchers.Default) {
+                                s.map { if (enhance == Enhance.AI) ai.upscale(it) {} else IdCardSheet.enhance(it, enhance) }
+                            }
+                            try {
+                                val scan = store.saveIdCardTemplate(s, e, n, large, layout, enhance, name)
+                                editOf?.let { store.delete(it) } // the edited template replaces the old one
+                                scan
+                            } finally { if (ready == null) e.forEachIndexed { i, b -> if (b !== s[i]) b.recycle() } }
                         } }
                         busy = false
                         r.onSuccess { scan ->
                             Toast.makeText(ctx, if (editOf != null) R.string.id_updated else R.string.id_saved, Toast.LENGTH_SHORT).show()
-                            Analytics(ctx).log("id_card_template", mapOf("layout" to layout.name, "copies" to n, "large" to large, "sides" to s.size, "sheets" to sheets, "edited" to (editOf != null)))
+                            Analytics(ctx).log("id_card_template", mapOf("layout" to layout.name, "copies" to n, "large" to large, "sides" to s.size, "sheets" to sheets, "enhance" to enhance.name, "edited" to (editOf != null)))
                             if (editOf != null) onEdited?.invoke() else onPrint(store.uri(scan))
                         }.onFailure { error = it.message ?: it.javaClass.simpleName }
                     }
@@ -156,6 +206,14 @@ private fun TemplateRow(title: String, desc: String, selected: Boolean, enabled:
             }
         }
     }
+}
+
+internal fun Enhance.label(): Int = when (this) {
+    Enhance.ORIGINAL -> R.string.id_clean_original
+    Enhance.CLEAN -> R.string.id_clean_clean
+    Enhance.GRAY -> R.string.id_clean_gray
+    Enhance.B_W -> R.string.id_clean_bw
+    Enhance.AI -> R.string.id_clean_ai
 }
 
 @Composable

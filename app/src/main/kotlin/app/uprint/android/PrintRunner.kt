@@ -45,7 +45,11 @@ class PrintRunner(private val ctx: Context) {
             val unhook = cancel.onCancel { runCatching { input.close() } }
             try { input.use { i -> file.outputStream().use { o -> copyBounded(i, o, cancel) } } } finally { unhook() }
             return when {
-                type == "application/pdf" -> pdf(file, paper, dpi)
+                // ID card copies are photos of a card: error diffusion keeps their design and tones on a mono printer,
+                // and the ink saver curve stops the coloured background from printing as a solid black block.
+                type == "application/pdf" -> if (ScanStore.idCardLayout(ctx, uri) != null)
+                    pdf(file, paper, dpi, mode = Dither.Mode.ERROR_DIFFUSION, inkSaver = true)
+                else pdf(file, paper, dpi)
                 type?.startsWith("image/") == true -> ImageRasterSource(file, paper, dpi) to AutoCloseable { file.delete() }
                 type == "text/plain" -> {
                     if (file.length() > 1024 * 1024) throw PrintException(ErrorKind.BAD_INPUT, "Plain text limit is 1 MB")
@@ -63,8 +67,9 @@ class PrintRunner(private val ctx: Context) {
         catch (e: Exception) { file.delete(); throw e }
     }
     fun openPdf(file: File, paper: PaperSize, dpi: Int, nativeLayout: Boolean = false) = pdf(file, paper, dpi, if (nativeLayout) 0 else 48)
-    private fun pdf(file: File, paper: PaperSize, dpi: Int, insetPx300: Int = 48): Pair<ConfigurableSource, AutoCloseable> {
-        val source = PdfRasterSource(file, paper, dpi, insetPx300 = insetPx300)
+    private fun pdf(file: File, paper: PaperSize, dpi: Int, insetPx300: Int = 48, mode: Dither.Mode = Dither.Mode.ORDERED,
+                    inkSaver: Boolean = false): Pair<ConfigurableSource, AutoCloseable> {
+        val source = PdfRasterSource(file, paper, dpi, mode = mode, insetPx300 = insetPx300, inkSaver = inkSaver)
         return source to AutoCloseable { try { source.close() } finally { file.delete() } }
     }
     fun print(printer: SavedPrinter, source: PageSource, opts: PrintOptions, cancel: CancellationToken, listener: JobListener = object : JobListener {}): JobResult =

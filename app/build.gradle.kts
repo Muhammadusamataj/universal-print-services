@@ -26,7 +26,7 @@ android {
     defaultConfig {
         applicationId = "app.uprint.android"
         minSdk = 26; targetSdk = 36
-        versionCode = 14; versionName = "1.6.2"
+        versionCode = 15; versionName = "1.7.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Ship only the languages the app is actually translated into (libraries bring 80+).
         resourceConfigurations += listOf("en", "ur")
@@ -69,11 +69,19 @@ android {
     }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     buildFeatures { compose = true; buildConfig = true }
+    lint {
+        // This lifecycle detector crashes on LiteRT's newer Kotlin metadata during release lint (lint bug, not the app).
+        disable += "NullSafeMutableLiveData"
+    }
 }
 dependencies {
     androidTestImplementation("androidx.test:runner:1.6.2")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
     androidTestImplementation("androidx.test.uiautomator:uiautomator:2.3.0")
+    // Compose UI tests (the editor screen) + the empty activity they run in.
+    androidTestImplementation(platform("androidx.compose:compose-bom:2024.10.01"))
+    androidTestImplementation("androidx.compose.ui:ui-test-junit4")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
     implementation(project(":core"))
     implementation(platform("androidx.compose:compose-bom:2024.10.01"))
     implementation("androidx.compose.material3:material3")
@@ -83,6 +91,8 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     // CamScanner-style document scanning (edge detection, crop, filters) via Google Play services, on-device.
     implementation("com.google.android.gms:play-services-mlkit-document-scanner:16.0.0")
+    // On-device AI image clean-up (Real-ESRGAN x4 super-resolution) through Google's LiteRT, CPU (XNNPACK).
+    implementation("com.google.ai.edge.litert:litert:2.4.2")
     // Google Drive backup of scans: Google sign-in/consent (drive.file scope) + background uploads.
     implementation("com.google.android.gms:play-services-auth:21.3.0")
     implementation("androidx.work:work-runtime-ktx:2.10.0")
@@ -93,4 +103,11 @@ dependencies {
     // Play build only: optional "Support" tips (consumable in-app products).
     "playImplementation"("com.android.billingclient:billing:8.3.0")
 }
-kotlin { compilerOptions { jvmTarget.set(JvmTarget.JVM_17) } }
+kotlin {
+    compilerOptions {
+        jvmTarget.set(JvmTarget.JVM_17)
+        // LiteRT 2.4 is built with a newer Kotlin; its metadata version is ahead of this project's compiler.
+        // The API is plain JVM bytecode, so skipping the metadata version check is safe here.
+        freeCompilerArgs.add("-Xskip-metadata-version-check")
+    }
+}

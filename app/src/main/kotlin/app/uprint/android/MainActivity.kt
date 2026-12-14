@@ -75,7 +75,7 @@ class MainActivity : ComponentActivity() {
     } else null
 }
 
-private enum class Screen { HOME, ADD, PRINT, HISTORY, SETTINGS, SCANS, IDCARD, ESCL_SCAN }
+private enum class Screen { HOME, ADD, PRINT, HISTORY, SETTINGS, SCANS, IDCARD, EDIT_SCAN, ESCL_SCAN }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -99,6 +99,8 @@ private fun App(store: PrinterStore, sharedUri: Uri?, onSharedConsumed: () -> Un
     // the edit survives an activity recreation (e.g. rotation).
     var editTemplatePath by rememberSaveable { mutableStateOf<String?>(null) }
     val editTemplate = editTemplatePath?.let { SavedScan(java.io.File(it), 0) }
+    // A normal saved scan opened in the page editor (crop / rotate / filter), also saveable across recreation.
+    var editScanPath by rememberSaveable { mutableStateOf<String?>(null) }
     val found = remember { mutableStateListOf<Found>() }
     val scope = rememberCoroutineScope()
 
@@ -112,9 +114,10 @@ private fun App(store: PrinterStore, sharedUri: Uri?, onSharedConsumed: () -> Un
     LaunchedEffect(settings?.consent) {
         if (settings?.consent == Consent.GRANTED) { analytics.log("app_open", mapOf("printers" to store.all().size)); runCatching { analytics.uploadIfPossible() } }
     }
-    // Back goes home, except from a template edit, which returns to My scans.
+    // Back goes home, except from an edit, which returns to My scans.
     fun goBack() {
         if (screen == Screen.IDCARD && editTemplatePath != null) { editTemplatePath = null; screen = Screen.SCANS }
+        else if (screen == Screen.EDIT_SCAN) { editScanPath = null; screen = Screen.SCANS }
         else screen = Screen.HOME
     }
     BackHandler(enabled = screen != Screen.HOME) { goBack() }
@@ -156,12 +159,17 @@ private fun App(store: PrinterStore, sharedUri: Uri?, onSharedConsumed: () -> Un
         Screen.HISTORY -> HistoryScreen { screen = Screen.HOME }
         Screen.SETTINGS -> SettingsScreen(s) { screen = Screen.HOME }
         Screen.SCANS -> ScansScreen(onPrint = { file = it; screen = Screen.PRINT }, onIdCard = { editTemplatePath = null; screen = Screen.IDCARD },
-            onEditTemplate = { editTemplatePath = it.file.path; screen = Screen.IDCARD }, onBack = { screen = Screen.HOME })
+            onEditTemplate = { editTemplatePath = it.file.path; screen = Screen.IDCARD },
+            onEditScan = { editScanPath = it.file.path; screen = Screen.EDIT_SCAN }, onBack = { screen = Screen.HOME })
         Screen.IDCARD -> IdCardScreen(
             onPrint = { editTemplatePath = null; file = it; screen = Screen.PRINT },
             onBack = { goBack() },
             editOf = editTemplate,
             onEdited = { editTemplatePath = null; screen = Screen.SCANS })
+        Screen.EDIT_SCAN -> editScanPath?.let { path ->
+            EditScanScreen(SavedScan(java.io.File(path), 0),
+                onSaved = { editScanPath = null; screen = Screen.SCANS }, onBack = { editScanPath = null; screen = Screen.SCANS })
+        } ?: run { screen = Screen.SCANS }
         Screen.ESCL_SCAN -> selected?.let { p ->
             EsclScanScreen(p, onScanned = { uri -> file = uri; screen = Screen.PRINT }, onBack = { screen = Screen.HOME })
         } ?: run { screen = Screen.HOME }

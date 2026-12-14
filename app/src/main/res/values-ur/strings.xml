@@ -36,6 +36,25 @@
     <string name="preview">پیش نظارہ</string>
     <string name="preview_page">صفحہ %1$d از %2$d</string>
     <string name="preview_note">پیش نظارہ بالکل وہی دکھاتا ہے جو پرنٹر کو جائے گا: بلیک اینڈ وائٹ۔</string>
+    <string name="quality_label">پرنٹ کوالٹی (سیاہ و سفید)</string>
+    <string name="quality_auto">خودکار</string>
+    <string name="quality_text">ٹیکسٹ</string>
+    <string name="quality_photo">فوٹو</string>
+    <string name="quality_ink">انک سیور</string>
+    <string name="quality_note">فوٹو ڈیزائن اور گرے شیڈز بچاتی ہے؛ ٹیکسٹ سادہ متن کے لیے سب سے تیز ہے؛ انک سیور کم ٹونر استعمال کرتا ہے۔</string>
+    <string name="compare_button">موازنہ / زوم</string>
+    <string name="compare_title">پہلے / بعد</string>
+    <string name="compare_original">اصل</string>
+    <string name="compare_print">کیسا پرنٹ ہوگا</string>
+    <string name="compare_hint">زوم کے لیے دو انگلیاں، حرکت کے لیے گھسیٹیں۔</string>
+    <string name="close">بند کریں</string>
+    <string name="edit_title">اسکین ایڈٹ کریں</string>
+    <string name="edit_hint">کراپ کے لیے کونوں کو گھسیٹیں۔ واپس ایک ایک تبدیلی پیچھے جاتا ہے۔</string>
+    <string name="edit_undo">واپس</string>
+    <string name="edit_redo">دوبارہ</string>
+    <string name="edit_save">تبدیلیاں محفوظ کریں</string>
+    <string name="edit_saved">اسکین اپڈیٹ ہو گیا</string>
+    <string name="edit_ai_note">AI 4× محفوظ کرتے وقت چلتا ہے: سست (ہر صفحے پر چند منٹ)۔ بعد میں متن اور نمبر ضرور جانچیں۔</string>
     <string name="prev">‹ پچھلا</string>
     <string name="next">اگلا ›</string>
     <string name="print_button">پرنٹ کریں</string>
@@ -235,7 +254,8 @@
     </plurals>
     <!-- 1.5.1 ID card copies, simpler print screen -->
     <string name="id_card_help_title">شناختی کارڈ کاپی</string>
-    <string name="id_card_help_body">1. کارڈ کا اگلا حصہ اسکین کریں۔\n2. + دبائیں اور پچھلا حصہ اسکین کریں۔\n3. Save دبائیں۔\n\nاس کے بعد آپ چنیں گے کہ کتنی کاپیاں چاہییں۔ ایک A4 صفحے پر کارڈ کے اصل سائز میں 4 کاپیاں آ جاتی ہیں۔</string>
+    <string name="id_card_help_body">1. کارڈ کا اگلا حصہ اسکین کریں۔\n2. + دبائیں اور پچھلا حصہ اسکین کریں۔\n3. Save دبائیں۔\n\nاس کے بعد آپ چنیں گے کہ کتنی کاپیاں چاہییں۔ ایک A4 صفحے پر کارڈ کے اصل سائز میں 4 کاپیاں آ جاتی ہیں۔\n\nاگر کنارہ کٹا لگے تو محفوظ کرنے سے پہلے اسکینر کی کراپ اسکرین پر کونے درست کریں۔</string>
+    <string name="id_cut_hint">ایک رخ کٹا لگتا ہے۔ اسکینر کی کراپ اسکرین پر کارڈ کے کونوں تک کونے گھسیٹیں، یا دوبارہ اسکین کریں۔</string>
     <string name="id_card_help_start">اسکین شروع کریں</string>
     <string name="id_card_title">شناختی کارڈ کاپیاں</string>
     <string name="id_card_missing">کارڈ کا اسکین نہیں ملا۔ واپس جا کر کارڈ دوبارہ اسکین کریں۔</string>
@@ -245,6 +265,14 @@
     <string name="id_size_real">اصل سائز</string>
     <string name="id_size_large">بڑا (1.5 گنا)</string>
     <string name="id_copies_label">کتنی کاپیاں چاہییں؟</string>
+    <string name="id_clean_label">تصویر کی صفائی</string>
+    <string name="id_clean_original">اصل</string>
+    <string name="id_clean_clean">صاف</string>
+    <string name="id_clean_gray">گرے</string>
+    <string name="id_clean_bw">سیاہ و سفید</string>
+    <string name="id_clean_ai">AI 4×</string>
+    <string name="id_ai_progress">اے آئی صفائی: %1$d٪</string>
+    <string name="id_ai_failed">اس فون پر اے آئی صفائی نہیں چل سکی؛ اس کی جگہ عام صفائی دکھائی جا رہی ہے۔</string>
     <string name="id_layout_one_side">صرف ایک رخ اسکین ہوا، اس لیے ایک صفحے پر 8 کاپیاں آئیں گی۔</string>
     <plurals name="id_sheets">
         <item quantity="one">%1$d صفحہ کاغذ (ایک صفحے پر %2$d کاپیاں تک)</item>

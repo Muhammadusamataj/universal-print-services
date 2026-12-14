@@ -1,6 +1,10 @@
-# PrintScan Pro 1.6.2 (project: UniversalPrint)
+# PrintScan Pro 1.7.0 (project: UniversalPrint)
 
 Ad-free document scanner + printer: ML Kit document scanner (Google Play services), offline-first in-app printing (Wi-Fi/LAN, Wi-Fi Direct, USB OTG, Bluetooth SPP) aur real Android PrintService. App ka naam 1.3.0 se "PrintScan Pro" hai; package id `app.uprint.android` wahi hai taake purani installs update ho sakein, aur GitHub release asset ka naam `UniversalPrint-<ver>-github.apk` hi rehta hai (updater isi naam ko dhoondta hai). **Debug APK build ho chuka hai. Kisi physical printer ki compatibility abhi verified nahin hai.**
+
+## 1.7.0 mein naya
+
+- ID card screen par **image clean-up** options: Original, Clean (default), Gray, B&W aur **AI 4×**. AI on-device Real-ESRGAN (LiteRT, free, offline) se dhundhli photo saaf karta hai; kuch upload nahin hota. Card sides ab ~600 dpi (2000 px) tak mehfooz hoti hain.
 
 ## 1.6.2 mein naya
 

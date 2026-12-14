@@ -44,7 +44,13 @@ Your documents go only from your phone to your printer. Scans are kept on your p
 PrintScan Pro is free with no ads. If it helps you, you can support it with an optional tip in Settings.
 ```
 
-**Release notes (What's new)** for 1.6.2 (use this):
+**Release notes (What's new)** for 1.7.0 (use this):
+```
+• ID card copies: new image clean-up options (Clean, Gray, B&W) with sharper, higher-resolution output
+• Optional AI 4× clean-up for blurry card photos — runs on your phone, free and offline, nothing is uploaded
+```
+
+**Release notes (What's new)** for 1.6.2:
 ```
 • ID card templates in My scans can now be edited: change the layout, the size or the number of copies and save again
 ```
@@ -87,6 +93,12 @@ Release notes for 1.3.0 (GitHub history):
 ```
 
 ## Urdu (ur) — add as a translation
+
+**Release notes (ur) for 1.7.0:**
+```
+• شناختی کارڈ کاپیاں: صفائی کے نئے آپشن (صاف، گرے، سیاہ و سفید) اور زیادہ واضح آؤٹ پٹ
+• دھندلی تصویروں کے لیے اختیاری اے آئی 4× صفائی — آپ کے فون پر، مفت اور آف لائن
+```
 
 **App name:** `پرنٹ اسکین پرو: اسکین اور پرنٹ`
 

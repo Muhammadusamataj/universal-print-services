@@ -114,11 +114,14 @@ class ScanStore(private val ctx: Context) {
      */
     fun saveIdCard(pages: List<Uri>): SavedScan {
         val out = File(dir, uniqueName(ID_CARD_PREFIX + stamp(System.currentTimeMillis())) + ".pdf")
-        runCatching {
-            val sides = IdCardSheet.saveSides(ctx, pages)
-            try { IdCardSheet.write(sides, 1, false, IdCardSheet.Layout.SINGLE, out) } finally { sides.forEach { it.recycle() } }
-        }.onFailure { out.delete(); throw it }
+        val sides = IdCardSheet.saveSides(ctx, pages)
+        try { IdCardSheet.write(sides, 1, false, IdCardSheet.Layout.SINGLE, out) }
+        catch (t: Throwable) { out.delete(); sides.forEach { it.recycle() }; throw t }
         markIdCard(out, IdCardSheet.Layout.SINGLE)
+        // Keep the sides and settings beside this PDF too, so it can be edited from My scans instead of rescanning.
+        runCatching { writeTemplateDetails(out, sides, 1, false, IdCardSheet.Layout.SINGLE, IdCardSheet.Enhance.ORIGINAL) }
+            .onFailure { Log.w(TAG, "template details not saved", it) }
+        sides.forEach { it.recycle() }
         val scan = SavedScan(out, pageCount(out))
         runCatching { writeThumbFromPdf(out, scan.thumb) }
         pages.forEach { u -> if (u.scheme == "file") u.path?.let { File(it) }?.takeIf { it.parentFile == scannerCache }?.delete() }
@@ -129,20 +132,16 @@ class ScanStore(private val ctx: Context) {
 
     /**
      * Saves an ID card template in My scans, so it can be printed again later without scanning. [name] is the
-     * readable part of the file name; it always starts with "ID card". The card sides and the chosen settings are
-     * kept beside the PDF too, so the template can be edited later from My scans.
+     * readable part of the file name; it always starts with "ID card". The PDF is written from [sides] (the cleaned-up
+     * copy), while the card sides and the chosen settings are kept beside it from [originals], so the template can be
+     * edited later from My scans (and cleaned up differently).
      */
-    fun saveIdCardTemplate(sides: List<Bitmap>, copies: Int, large: Boolean, layout: IdCardSheet.Layout, name: String): SavedScan {
+    fun saveIdCardTemplate(originals: List<Bitmap>, sides: List<Bitmap>, copies: Int, large: Boolean, layout: IdCardSheet.Layout, enhance: IdCardSheet.Enhance, name: String): SavedScan {
         val out = File(dir, uniqueName(ID_CARD_PREFIX + name + " " + stamp(System.currentTimeMillis())) + ".pdf")
         runCatching { IdCardSheet.write(sides, copies, large, layout, out) }.onFailure { out.delete(); throw it }
         markIdCard(out, layout)
-        runCatching {
-            File(idMarks, out.name + TEMPLATE_JSON).writeText(JSONObject().put("layout", layout.name)
-                .put("copies", copies).put("large", large).put("sides", sides.size).toString())
-            sides.forEachIndexed { i, b ->
-                File(idMarks, out.name + "." + sideName(i)).outputStream().use { b.compress(Bitmap.CompressFormat.JPEG, 90, it) }
-            }
-        }.onFailure { Log.w(TAG, "template details not saved", it) }
+        runCatching { writeTemplateDetails(out, originals, copies, large, layout, enhance) }
+            .onFailure { Log.w(TAG, "template details not saved", it) }
         val scan = SavedScan(out, pageCount(out))
         runCatching { writeThumbFromPdf(out, scan.thumb) }
         Log.i(TAG, "saved ID card template ${out.name}")
@@ -151,7 +150,7 @@ class ScanStore(private val ctx: Context) {
     }
 
     /** An editable ID card template: the settings and card sides kept beside its PDF. */
-    data class IdCardTemplate(val layout: IdCardSheet.Layout, val copies: Int, val large: Boolean, val sideFiles: List<File>)
+    data class IdCardTemplate(val layout: IdCardSheet.Layout, val copies: Int, val large: Boolean, val enhance: IdCardSheet.Enhance, val sideFiles: List<File>)
 
     /** The template details of [scan], or null for a plain ID card copy saved without them. */
     fun templateOf(scan: SavedScan): IdCardTemplate? = runCatching {
@@ -159,10 +158,20 @@ class ScanStore(private val ctx: Context) {
         val o = JSONObject(json.readText())
         val sides = (0 until o.optInt("sides", 1)).mapNotNull { i -> File(idMarks, scan.file.name + "." + sideName(i)).takeIf { it.isFile } }
         if (sides.isEmpty()) return null
-        IdCardTemplate(IdCardSheet.Layout.valueOf(o.getString("layout")), o.optInt("copies", 4), o.optBoolean("large", false), sides)
+        IdCardTemplate(IdCardSheet.Layout.valueOf(o.getString("layout")), o.optInt("copies", 4), o.optBoolean("large", false),
+            runCatching { IdCardSheet.Enhance.valueOf(o.optString("enhance")) }.getOrDefault(IdCardSheet.Enhance.ORIGINAL), sides)
     }.getOrNull()
 
     private fun sideName(i: Int) = if (i == 0) "front.jpg" else "back.jpg"
+
+    /** Saves the card sides + the chosen settings beside [pdf], so the template can be edited later. */
+    private fun writeTemplateDetails(pdf: File, sides: List<Bitmap>, copies: Int, large: Boolean, layout: IdCardSheet.Layout, enhance: IdCardSheet.Enhance) {
+        File(idMarks, pdf.name + TEMPLATE_JSON).writeText(JSONObject().put("layout", layout.name)
+            .put("copies", copies).put("large", large).put("sides", sides.size).put("enhance", enhance.name).toString())
+        sides.forEachIndexed { i, b ->
+            File(idMarks, pdf.name + "." + sideName(i)).outputStream().use { b.compress(Bitmap.CompressFormat.JPEG, 95, it) }
+        }
+    }
 
     /** ID card PDFs carry a small marker beside them (kept on rename), so the print screen knows how to print them. */
     private val idMarks: File get() = File(dir, ".idcard").apply { mkdirs() }
@@ -216,6 +225,12 @@ class ScanStore(private val ctx: Context) {
     fun delete(scan: SavedScan) {
         scan.file.delete(); scan.thumb.delete()
         idMarks.listFiles { f -> f.name.startsWith(scan.file.name + ".") }?.forEach { it.delete() }
+    }
+
+    /** After the PDF was edited in place: new thumbnail, and the backup picks the new file up. */
+    fun refresh(scan: SavedScan) {
+        runCatching { writeThumbFromPdf(scan.file, scan.thumb) }
+        DriveBackup.schedule(ctx)
     }
 
     fun uri(scan: SavedScan): Uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.exports", scan.file)
@@ -320,7 +335,7 @@ fun rememberDocumentScanner(onScanned: (SavedScan) -> Unit, onUnavailable: (Stri
 
 /** "My scans": scan new documents, then print, share, save to phone, rename or delete them. */
 @Composable
-fun ScansScreen(onPrint: (Uri) -> Unit, onIdCard: () -> Unit, onEditTemplate: (SavedScan) -> Unit, onBack: () -> Unit) {
+fun ScansScreen(onPrint: (Uri) -> Unit, onIdCard: () -> Unit, onEditTemplate: (SavedScan) -> Unit, onEditScan: (SavedScan) -> Unit, onBack: () -> Unit) {
     val ctx = LocalContext.current
     val store = remember { ScanStore(ctx) }
     val scope = rememberCoroutineScope()
@@ -372,8 +387,9 @@ fun ScansScreen(onPrint: (Uri) -> Unit, onIdCard: () -> Unit, onEditTemplate: (S
                                     TextButton(onClick = { exporting = s; exportLauncher.launch(s.name + ".pdf") }, contentPadding = PaddingValues(horizontal = 6.dp)) { Text(stringResource(R.string.save)) }
                                 }
                                 Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    if (remember(s.file.path) { store.templateOf(s) != null })
-                                        TextButton(onClick = { onEditTemplate(s) }, contentPadding = PaddingValues(horizontal = 6.dp)) { Text(stringResource(R.string.edit_action)) }
+                                    // ID card templates reopen their copy screen; any other scan opens the page editor.
+                                    TextButton(onClick = { if (store.templateOf(s) != null) onEditTemplate(s) else onEditScan(s) },
+                                        contentPadding = PaddingValues(horizontal = 6.dp)) { Text(stringResource(R.string.edit_action)) }
                                     TextButton(onClick = { renaming = s }, contentPadding = PaddingValues(horizontal = 6.dp)) { Text(stringResource(R.string.rename)) }
                                     TextButton(onClick = { deleting = s }, contentPadding = PaddingValues(horizontal = 6.dp)) { Text(stringResource(R.string.remove)) }
                                 }

@@ -8,3 +8,6 @@ local.properties
 # Release signing secrets
 keystore.properties
 .kotlin/
+
+# Generated build log
+/build-out.txt
