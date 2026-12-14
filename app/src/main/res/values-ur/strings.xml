@@ -345,4 +345,26 @@
     <string name="remote_cancelling">پرنٹر پر منسوخ ہو رہا ہے…</string>
     <string name="remote_cancel_sent">پرنٹر کو منسوخی کی درخواست بھیج دی گئی</string>
     <string name="remote_cancel_failed">پرنٹر پر جاب منسوخ نہیں ہو سکی</string>
+
+    <!-- Phase 1: navigation and scan-first home -->
+    <string name="tab_scan">اسکین</string>
+    <string name="tab_files">فائلیں</string>
+    <string name="tab_print">پرنٹ</string>
+    <string name="tab_settings">سیٹنگز</string>
+    <string name="quick_scan_title">دستاویز اسکین کریں</string>
+    <string name="quick_scan_subtitle">کیمرا · خودکار کراپ · کئی صفحات</string>
+    <string name="quick_id_title">شناختی کارڈ</string>
+    <string name="quick_id_subtitle">آگے اور پیچھے ایک صفحے پر</string>
+    <string name="quick_import_title">فائل درآمد کریں</string>
+    <string name="quick_import_subtitle">PDF، تصویر یا ٹیکسٹ</string>
+    <string name="recent_scans">حالیہ اسکینز</string>
+    <string name="view_all">سب دیکھیں</string>
+    <string name="no_scans_short">ابھی کوئی اسکین نہیں</string>
+    <string name="no_scans_hint">اسکین شدہ دستاویزات اسی فون پر رہتی ہیں۔</string>
+    <string name="scan_from_printer_sub">اپنے پرنٹر کا اسکینر استعمال کریں</string>
+    <string name="print_a_document">دستاویز پرنٹ کریں</string>
+    <string name="print_a_document_sub">PDF، تصویر یا ٹیکسٹ</string>
+    <string name="ready_to_print">پرنٹ کے لیے تیار</string>
+    <string name="continue_printing">جاری رکھیں</string>
+    <string name="discard_file">ہٹائیں</string>
 </resources>

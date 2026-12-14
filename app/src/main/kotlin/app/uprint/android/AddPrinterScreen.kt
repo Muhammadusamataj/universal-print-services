@@ -110,8 +110,7 @@ fun AddPrinterScreen(store: PrinterStore, editing: SavedPrinter? = null, details
         return
     }
 
-    Column(Modifier.fillMaxSize().safeDrawingPadding().padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(stringResource(if (editing != null) R.string.edit_printer else R.string.add_printer), style = MaterialTheme.typography.headlineSmall)
+    Column(Modifier.fillMaxSize().padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (editing == null) TextButton(onClick = { advanced = false; notice = null }, enabled = !busy, contentPadding = PaddingValues(0.dp)) { Text("← " + stringResource(R.string.simple_setup)) }
         notice?.let { Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) { Text(it, Modifier.padding(12.dp)) } }
         Text(stringResource(R.string.connection_type), style = MaterialTheme.typography.labelLarge)
@@ -262,7 +261,6 @@ fun AddPrinterScreen(store: PrinterStore, editing: SavedPrinter? = null, details
                     finally { busy = false }
                 }
             }) { Text(stringResource(R.string.save_printer)) }
-            TextButton(onClick = onDone, enabled = !busy) { Text(stringResource(R.string.back)) }
         }
     }
 }
@@ -299,7 +297,7 @@ private fun QuickAddPane(store: PrinterStore, found: List<Found>?, onDone: () ->
         }
     }
 
-    Column(Modifier.fillMaxSize().safeDrawingPadding().padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.fillMaxSize().padding(16.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(stringResource(R.string.add_printer), style = MaterialTheme.typography.headlineSmall)
         Text(stringResource(R.string.quick_add_hint), style = MaterialTheme.typography.bodyMedium)
 

@@ -36,7 +36,7 @@ class EditScanUiTest {
     @Test fun showsTheToolsAndUndoRedoFollowTheEdits() {
         val file = samplePdf()
         try {
-            rule.setContent { EditScanScreen(SavedScan(file, 1), onSaved = {}, onBack = {}) }
+            rule.setContent { EditScanScreen(SavedScan(file, 1), onSaved = {}) }
             rule.onNodeWithTag("enhance_AI").assertExists()
             rule.onNodeWithTag("save").assertIsNotEnabled()
             rule.onNodeWithTag("rotate_right").performClick()

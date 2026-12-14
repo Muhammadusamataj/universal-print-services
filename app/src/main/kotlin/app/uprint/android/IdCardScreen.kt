@@ -39,7 +39,7 @@ import kotlin.math.abs
  * the old template ([onEdited] is called afterwards).
  */
 @Composable
-fun IdCardScreen(onPrint: (Uri) -> Unit, onBack: () -> Unit, editOf: SavedScan? = null, onEdited: (() -> Unit)? = null) {
+fun IdCardScreen(onPrint: (Uri) -> Unit, editOf: SavedScan? = null, onEdited: (() -> Unit)? = null) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val store = remember { ScanStore(ctx) }
@@ -100,11 +100,7 @@ fun IdCardScreen(onPrint: (Uri) -> Unit, onBack: () -> Unit, editOf: SavedScan? 
         back = if (layout == Layout.DUPLEX) withContext(Dispatchers.Default) { IdCardSheet.preview(e, copies, large, layout, labels, 700, backSide = true) } else null
     }
 
-    Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.id_card_title), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
-            TextButton(onClick = onBack, enabled = !busy) { Text(stringResource(R.string.back)) }
-        }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         val s = sides
         when {
             s == null -> CircularProgressIndicator()

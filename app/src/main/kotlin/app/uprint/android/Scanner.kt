@@ -34,6 +34,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions
 import com.google.mlkit.vision.documentscanner.GmsDocumentScanning
 import com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult
@@ -335,21 +336,21 @@ fun rememberDocumentScanner(onScanned: (SavedScan) -> Unit, onUnavailable: (Stri
 
 /** "My scans": scan new documents, then print, share, save to phone, rename or delete them. */
 @Composable
-fun ScansScreen(onPrint: (Uri) -> Unit, onIdCard: () -> Unit, onEditTemplate: (SavedScan) -> Unit, onEditScan: (SavedScan) -> Unit, onBack: () -> Unit) {
+fun ScansScreen(onPrint: (Uri) -> Unit, onIdCard: () -> Unit, onEditTemplate: (SavedScan) -> Unit, onEditScan: (SavedScan) -> Unit,
+                vm: FilesViewModel = viewModel()) {
     val ctx = LocalContext.current
     val store = remember { ScanStore(ctx) }
     val scope = rememberCoroutineScope()
-    var scans by remember { mutableStateOf<List<SavedScan>?>(null) }
+    val scans by vm.scans.collectAsState()
     var message by remember { mutableStateOf<String?>(null) }
     var renaming by remember { mutableStateOf<SavedScan?>(null) }
     var deleting by remember { mutableStateOf<SavedScan?>(null) }
     var exporting by remember { mutableStateOf<SavedScan?>(null) }
-    fun reload() { scope.launch { scans = withContext(Dispatchers.IO) { store.list() } } }
-    LaunchedEffect(Unit) { reload() }
+    LaunchedEffect(Unit) { vm.refresh() }
     val unavailable = stringResource(R.string.scanner_unavailable)
-    val scan = rememberDocumentScanner(onScanned = { reload(); message = null }, onUnavailable = { message = unavailable + "\n(" + it + ")" })
+    val scan = rememberDocumentScanner(onScanned = { vm.refresh(); message = null }, onUnavailable = { message = unavailable + "\n(" + it + ")" })
     // ID card copy opens the copies / size screen; a one-copy PDF is also kept in the list.
-    val scanIdCard = rememberDocumentScanner(onScanned = { reload(); message = null; onIdCard() },
+    val scanIdCard = rememberDocumentScanner(onScanned = { vm.refresh(); message = null; onIdCard() },
         onUnavailable = { message = unavailable + "\n(" + it + ")" }, idCard = true)
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { target ->
         val s = exporting; exporting = null
@@ -359,11 +360,7 @@ fun ScansScreen(onPrint: (Uri) -> Unit, onIdCard: () -> Unit, onEditTemplate: (S
         }
     }
 
-    Column(Modifier.fillMaxSize().safeDrawingPadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.my_scans), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
-            TextButton(onClick = onBack) { Text(stringResource(R.string.back)) }
-        }
+    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Button(onClick = scan, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.scan_new)) }
         OutlinedButton(onClick = scanIdCard, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.id_card_copy)) }
         Text(stringResource(R.string.scan_privacy), style = MaterialTheme.typography.bodySmall)
@@ -371,7 +368,7 @@ fun ScansScreen(onPrint: (Uri) -> Unit, onIdCard: () -> Unit, onEditTemplate: (S
         val list = scans
         when {
             list == null -> CircularProgressIndicator()
-            list.isEmpty() -> Text(stringResource(R.string.no_scans), style = MaterialTheme.typography.bodyMedium)
+            list.isEmpty() -> EmptyState(R.drawable.ic_folder, stringResource(R.string.no_scans_short), stringResource(R.string.no_scans))
             else -> LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
                 items(list, key = { it.file.path }) { s ->
                     Card(Modifier.fillMaxWidth()) {
@@ -409,7 +406,7 @@ fun ScansScreen(onPrint: (Uri) -> Unit, onIdCard: () -> Unit, onEditTemplate: (S
             text = { OutlinedTextField(text, { text = it; err = false }, singleLine = true, isError = err,
                 supportingText = if (err) ({ Text(stringResource(R.string.rename_failed)) }) else null) },
             confirmButton = { TextButton(onClick = {
-                scope.launch { val ok = withContext(Dispatchers.IO) { store.rename(s, text) }; if (ok) { renaming = null; reload() } else err = true }
+                scope.launch { val ok = withContext(Dispatchers.IO) { store.rename(s, text) }; if (ok) { renaming = null; vm.refresh() } else err = true }
             }) { Text(stringResource(R.string.save)) } },
             dismissButton = { TextButton(onClick = { renaming = null }) { Text(stringResource(R.string.cancel)) } })
     }
@@ -417,13 +414,13 @@ fun ScansScreen(onPrint: (Uri) -> Unit, onIdCard: () -> Unit, onEditTemplate: (S
         AlertDialog(onDismissRequest = { deleting = null },
             title = { Text(stringResource(R.string.delete_scan_title)) },
             text = { Text(stringResource(R.string.remove_confirm_body, s.name)) },
-            confirmButton = { TextButton(onClick = { deleting = null; scope.launch { withContext(Dispatchers.IO) { store.delete(s) }; reload() } }) { Text(stringResource(R.string.remove)) } },
+            confirmButton = { TextButton(onClick = { deleting = null; scope.launch { withContext(Dispatchers.IO) { store.delete(s) }; vm.refresh() } }) { Text(stringResource(R.string.remove)) } },
             dismissButton = { TextButton(onClick = { deleting = null }) { Text(stringResource(R.string.cancel)) } })
     }
 }
 
 @Composable
-private fun Thumb(s: SavedScan, modifier: Modifier) {
+internal fun Thumb(s: SavedScan, modifier: Modifier) {
     val stamp = s.file.lastModified()
     var img by remember(s.thumb.path, stamp) { mutableStateOf<ImageBitmap?>(null) }
     LaunchedEffect(s.thumb.path, stamp) {

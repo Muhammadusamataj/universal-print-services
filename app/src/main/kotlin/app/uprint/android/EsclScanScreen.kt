@@ -21,7 +21,7 @@ import java.io.File
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun EsclScanScreen(printer: SavedPrinter, onScanned: (Uri) -> Unit, onBack: () -> Unit) {
+fun EsclScanScreen(printer: SavedPrinter, onScanned: (Uri) -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val esclUrl = printer.endpoint.esclUrl ?: return
@@ -43,10 +43,9 @@ fun EsclScanScreen(printer: SavedPrinter, onScanned: (Uri) -> Unit, onBack: () -
     }
 
     Column(
-        Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(16.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text(stringResource(R.string.escl_title), style = MaterialTheme.typography.headlineSmall)
         Text(stringResource(R.string.escl_printer, printer.endpoint.name), style = MaterialTheme.typography.titleSmall)
 
         val c = caps
@@ -111,7 +110,5 @@ fun EsclScanScreen(printer: SavedPrinter, onScanned: (Uri) -> Unit, onBack: () -
 
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         if (status.isNotEmpty()) Text(status, style = MaterialTheme.typography.bodySmall)
-
-        TextButton(enabled = !busy, onClick = onBack) { Text(stringResource(R.string.back)) }
     }
 }

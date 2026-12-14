@@ -141,7 +141,7 @@ internal suspend fun writeEditedPdf(file: File, edits: List<PageEdit>, onProgres
  * saves the result back into the same PDF (same paper size, new pages from the edited images).
  */
 @Composable
-fun EditScanScreen(scan: SavedScan, onSaved: () -> Unit, onBack: () -> Unit) {
+fun EditScanScreen(scan: SavedScan, onSaved: () -> Unit) {
     val ctx = LocalContext.current
     val store = remember { ScanStore(ctx) }
     val scope = rememberCoroutineScope()
@@ -190,11 +190,7 @@ fun EditScanScreen(scan: SavedScan, onSaved: () -> Unit, onBack: () -> Unit) {
         page = p
     }
 
-    Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.edit_title), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
-            TextButton(onClick = onBack, enabled = !saving) { Text(stringResource(R.string.back)) }
-        }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (pageCount > 1) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             TextButton(enabled = page > 0 && !saving, onClick = { page-- }) { Text(stringResource(R.string.prev)) }
             Text(stringResource(R.string.preview_page, page + 1, pageCount))

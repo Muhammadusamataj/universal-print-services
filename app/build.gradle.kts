@@ -72,6 +72,11 @@ android {
     lint {
         // This lifecycle detector crashes on LiteRT's newer Kotlin metadata during release lint (lint bug, not the app).
         disable += "NullSafeMutableLiveData"
+        // The Compose detectors crash with the Kotlin 2.2 analysis API used by this AGP/lint version
+        // (IncompatibleClassChangeError inside the detector, not the app code). Re-enable after an AGP upgrade.
+        disable += "RememberInComposition"
+        disable += "FrequentlyChangingValue"
+        disable += "AutoboxingStateCreation"
     }
 }
 dependencies {
@@ -87,6 +92,8 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.ui:ui")
     implementation("androidx.activity:activity-compose:1.9.3")
+    implementation("androidx.navigation:navigation-compose:2.8.4")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
     implementation("androidx.datastore:datastore-preferences:1.1.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     // CamScanner-style document scanning (edge detection, crop, filters) via Google Play services, on-device.

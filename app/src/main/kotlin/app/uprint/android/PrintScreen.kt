@@ -35,7 +35,7 @@ private val previewDispatcher = Dispatchers.IO.limitedParallelism(1)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun PrintScreen(printer: SavedPrinter?, file: Uri?, onPick: (Uri) -> Unit, onBack: () -> Unit) {
+fun PrintScreen(printer: SavedPrinter?, file: Uri?, onPick: (Uri) -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val runner = remember { PrintRunner(ctx) }
@@ -140,8 +140,7 @@ fun PrintScreen(printer: SavedPrinter?, file: Uri?, onPick: (Uri) -> Unit, onBac
     val pageCount = documentPages?.let { n -> ((selection?.size ?: n) + nUp - 1) / nUp }
     val rangeError = documentPages?.let { n -> runCatching { parsePageRanges(pagesText, n) }.exceptionOrNull()?.message }
 
-    Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(stringResource(R.string.print_title), style = MaterialTheme.typography.headlineSmall)
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(stringResource(R.string.printer_label, printer?.endpoint?.name ?: stringResource(R.string.none_selected)), style = MaterialTheme.typography.titleSmall)
         if (printer == null) Text(stringResource(R.string.pick_printer_first), color = MaterialTheme.colorScheme.error)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -374,7 +373,6 @@ fun PrintScreen(printer: SavedPrinter?, file: Uri?, onPick: (Uri) -> Unit, onBac
                     remoteJob = null; remoteCancelling = false
                 }
             }) { Text(stringResource(if (remoteCancelling) R.string.remote_cancelling else R.string.cancel_on_printer)) }
-            TextButton(enabled = token == null && !remoteCancelling, onClick = onBack) { Text(stringResource(R.string.back)) }
         }
         if (token != null) LinearProgressIndicator(Modifier.fillMaxWidth())
         if (status.isNotEmpty()) Card(Modifier.fillMaxWidth(), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) { Text(status, Modifier.padding(12.dp)) }
