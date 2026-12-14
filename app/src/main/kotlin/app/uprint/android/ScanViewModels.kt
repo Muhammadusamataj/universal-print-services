@@ -28,16 +28,96 @@ class ScanHomeViewModel(app: Application) : AndroidViewModel(app) {
     private companion object { const val RECENT_LIMIT = 5 }
 }
 
-/** Loads the full scan library for the Files tab. */
-class FilesViewModel(app: Application) : AndroidViewModel(app) {
-    private val store = ScanStore(app)
-    private val _scans = MutableStateFlow<List<SavedScan>?>(null)
-    val scans: StateFlow<List<SavedScan>?> = _scans.asStateFlow()
+/** Loads the full scan library and its folder/tag metadata for the Files tab. */
+enum class ScanSort { DATE, NAME, SIZE }
 
-    fun refresh() = viewModelScope.launch {
-        _scans.value = withContext(Dispatchers.IO) {
-            runCatching { store.list() }.getOrDefault(emptyList())
+data class DocumentManagerState(
+    val scans: List<SavedScan>? = null,
+    val meta: Map<String, ScanMeta> = emptyMap(),
+    val query: String = "",
+    val sort: ScanSort = ScanSort.DATE,
+    val grid: Boolean = false,
+    val folder: String? = null,
+    val tag: String? = null,
+    val selection: Set<String> = emptySet(),
+    val selecting: Boolean = false,
+) {
+    val folders: List<String> get() = meta.values.mapNotNull { it.folder }.distinct().sorted()
+    val tags: List<String> get() = meta.values.flatMap { it.tags }.distinct().sorted()
+
+    val visible: List<SavedScan> get() {
+        val q = query.trim()
+        val filtered = scans.orEmpty().filter { s ->
+            (q.isEmpty() || s.name.contains(q, true) || meta[s.file.name]?.tags?.any { it.contains(q, true) } == true) &&
+                (folder == null || meta[s.file.name]?.folder == folder) &&
+                (tag == null || meta[s.file.name]?.tags?.contains(tag) == true)
         }
+        return when (sort) {
+            ScanSort.DATE -> filtered.sortedByDescending { it.file.lastModified() }
+            ScanSort.NAME -> filtered.sortedBy { it.name.lowercase() }
+            ScanSort.SIZE -> filtered.sortedByDescending { it.sizeBytes }
+        }
+    }
+
+    fun isSelected(s: SavedScan) = s.file.path in selection
+    fun metaOf(s: SavedScan) = meta[s.file.name] ?: ScanMeta()
+}
+
+class DocumentManagerViewModel(app: Application) : AndroidViewModel(app) {
+    private val store = ScanStore(app)
+    private val _state = MutableStateFlow(DocumentManagerState())
+    val state: StateFlow<DocumentManagerState> = _state.asStateFlow()
+
+    fun refresh() = viewModelScope.launch { reload() }
+
+    private suspend fun reload() {
+        val (scans, meta) = withContext(Dispatchers.IO) { store.list() to store.allMeta() }
+        _state.update { it.copy(scans = scans, meta = meta) }
+    }
+
+    fun setQuery(q: String) = _state.update { it.copy(query = q) }
+    fun setSort(s: ScanSort) = _state.update { it.copy(sort = s) }
+    fun toggleGrid() = _state.update { it.copy(grid = !it.grid) }
+    fun setFolder(f: String?) = _state.update { it.copy(folder = f) }
+    fun setTag(t: String?) = _state.update { it.copy(tag = t) }
+
+    fun startSelection(s: SavedScan) = _state.update { it.copy(selecting = true, selection = it.selection + s.file.path) }
+    fun toggleSelection(s: SavedScan) = _state.update { st ->
+        val next = if (s.file.path in st.selection) st.selection - s.file.path else st.selection + s.file.path
+        st.copy(selection = next, selecting = next.isNotEmpty())
+    }
+    fun clearSelection() = _state.update { it.copy(selection = emptySet(), selecting = false) }
+    fun selectAll() = _state.update { it.copy(selection = it.visible.map { s -> s.file.path }.toSet(), selecting = true) }
+
+    fun selectedScans(): List<SavedScan> {
+        val st = _state.value
+        return st.scans.orEmpty().filter { it.file.path in st.selection }
+    }
+
+    fun rename(s: SavedScan, name: String, onResult: (Boolean) -> Unit) = viewModelScope.launch {
+        val ok = withContext(Dispatchers.IO) { store.rename(s, name) }
+        reload()
+        onResult(ok)
+    }
+
+    fun deleteSelected(onDone: () -> Unit = {}) = viewModelScope.launch {
+        val list = selectedScans()
+        withContext(Dispatchers.IO) { list.forEach { store.delete(it) } }
+        _state.update { it.copy(selection = emptySet(), selecting = false) }
+        reload(); onDone()
+    }
+
+    fun moveSelected(folder: String?, onDone: () -> Unit = {}) = viewModelScope.launch {
+        val list = selectedScans()
+        withContext(Dispatchers.IO) { store.moveToFolder(list, folder) }
+        _state.update { it.copy(selection = emptySet(), selecting = false) }
+        reload(); onDone()
+    }
+
+    fun tagSelected(tag: String, onDone: () -> Unit = {}) = viewModelScope.launch {
+        val list = selectedScans()
+        withContext(Dispatchers.IO) { store.addTag(list, tag) }
+        reload(); onDone()
     }
 }
 

@@ -1,6 +1,7 @@
 package app.uprint.android
 
 import android.app.Activity
+import android.content.ClipData
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
@@ -34,7 +35,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions
 import com.google.mlkit.vision.documentscanner.GmsDocumentScanning
 import com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult
@@ -53,7 +53,11 @@ private const val TAG = "PrintScanScanner"
 data class SavedScan(val file: File, val pages: Int) {
     val name: String get() = file.nameWithoutExtension
     val thumb: File get() = File(file.parentFile, ".thumbs/${file.nameWithoutExtension}.jpg")
+    val sizeBytes: Long get() = file.length()
 }
+
+/** User organisation kept beside a scan: a virtual folder and free-form tags. */
+data class ScanMeta(val folder: String? = null, val tags: List<String> = emptyList())
 
 /** Scans live only on this phone (filesDir/scans); nothing is uploaded. */
 class ScanStore(private val ctx: Context) {
@@ -176,6 +180,48 @@ class ScanStore(private val ctx: Context) {
 
     /** ID card PDFs carry a small marker beside them (kept on rename), so the print screen knows how to print them. */
     private val idMarks: File get() = File(dir, ".idcard").apply { mkdirs() }
+
+    /** Folder/tag metadata, one small JSON per scan (keyed by file name, like the ID card markers). */
+    private val metaDir: File get() = File(dir, ".meta").apply { mkdirs() }
+    private fun metaFile(scan: SavedScan) = File(metaDir, scan.file.name + ".json")
+    private fun readMeta(f: File): ScanMeta = runCatching {
+        if (!f.isFile) return ScanMeta()
+        val o = JSONObject(f.readText())
+        val arr = o.optJSONArray("tags")
+        val tags = if (arr == null) emptyList() else (0 until arr.length()).mapNotNull { arr.optString(it).takeIf { s -> s.isNotBlank() } }
+        ScanMeta(o.optString("folder").takeIf { it.isNotBlank() }, tags)
+    }.getOrDefault(ScanMeta())
+
+    fun metaOf(scan: SavedScan): ScanMeta = readMeta(metaFile(scan))
+
+    /** Metadata of every scan that has some, keyed by file name. */
+    fun allMeta(): Map<String, ScanMeta> = metaDir.listFiles { f -> f.isFile && f.extension == "json" }.orEmpty()
+        .mapNotNull { f ->
+            val m = readMeta(f)
+            if (m.folder == null && m.tags.isEmpty()) null else f.name.removeSuffix(".json") to m
+        }.toMap()
+
+    fun setMeta(scan: SavedScan, meta: ScanMeta) {
+        if (meta.folder == null && meta.tags.isEmpty()) { metaFile(scan).delete(); return }
+        metaFile(scan).writeText(JSONObject().put("folder", meta.folder ?: "").put("tags", org.json.JSONArray(meta.tags)).toString())
+    }
+
+    fun moveToFolder(scans: List<SavedScan>, folder: String?) = scans.forEach { setMeta(it, metaOf(it).copy(folder = folder)) }
+
+    fun addTag(scans: List<SavedScan>, tag: String) = scans.forEach { s ->
+        val t = tag.trim()
+        if (t.isNotEmpty()) { val m = metaOf(s); if (t !in m.tags) setMeta(s, m.copy(tags = m.tags + t)) }
+    }
+
+    /** Copies an already-merged PDF into the scan library with a thumbnail. */
+    fun importPdf(source: File, name: String): SavedScan {
+        val out = File(dir, uniqueName(name) + ".pdf")
+        source.copyTo(out, overwrite = true)
+        val scan = SavedScan(out, pageCount(out))
+        runCatching { writeThumbFromPdf(out, scan.thumb) }
+        DriveBackup.schedule(ctx)
+        return scan
+    }
     private fun markIdCard(pdf: File, layout: IdCardSheet.Layout) {
         idMarks.listFiles { f -> f.name.startsWith(pdf.name + ".") }?.forEach { it.delete() }
         File(idMarks, pdf.name + "." + layout.name.lowercase()).createNewFile()
@@ -220,12 +266,14 @@ class ScanStore(private val ctx: Context) {
         if (!scan.file.renameTo(target)) return false
         oldThumb.renameTo(File(dir, ".thumbs/$clean.jpg"))
         idMarks.listFiles { f -> f.name.startsWith("$oldName.") }?.forEach { it.renameTo(File(idMarks, target.name + it.name.removePrefix(oldName))) }
+        File(metaDir, "$oldName.json").takeIf { it.isFile }?.renameTo(File(metaDir, target.name + ".json"))
         return true
     }
 
     fun delete(scan: SavedScan) {
         scan.file.delete(); scan.thumb.delete()
         idMarks.listFiles { f -> f.name.startsWith(scan.file.name + ".") }?.forEach { it.delete() }
+        metaFile(scan).delete()
     }
 
     /** After the PDF was edited in place: new thumbnail, and the backup picks the new file up. */
@@ -240,6 +288,18 @@ class ScanStore(private val ctx: Context) {
         type = "application/pdf"; putExtra(Intent.EXTRA_STREAM, uri(scan)); putExtra(Intent.EXTRA_SUBJECT, scan.name)
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }, null)
+
+    /** Shares one or several PDFs at once (multi-select in the document manager). */
+    fun shareIntent(scans: List<SavedScan>): Intent {
+        if (scans.size == 1) return shareIntent(scans.first())
+        val uris = scans.map { uri(it) }
+        return Intent.createChooser(Intent(Intent.ACTION_SEND_MULTIPLE).apply {
+            type = "application/pdf"
+            putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(uris))
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            clipData = ClipData.newRawUri("scans", uris.first()).apply { uris.drop(1).forEach { addItem(ClipData.Item(it)) } }
+        }, null)
+    }
 
     fun exportTo(scan: SavedScan, target: Uri) {
         ctx.contentResolver.openOutputStream(target)!!.use { o -> scan.file.inputStream().use { it.copyTo(o) } }
@@ -332,91 +392,6 @@ fun rememberDocumentScanner(onScanned: (SavedScan) -> Unit, onUnavailable: (Stri
         confirmButton = { Button(onClick = { showIdHelp = false; start() }) { Text(stringResource(R.string.id_card_help_start)) } },
         dismissButton = { TextButton(onClick = { showIdHelp = false }) { Text(stringResource(R.string.cancel)) } })
     return remember(start, idCard) { { if (idCard) showIdHelp = true else start() } }
-}
-
-/** "My scans": scan new documents, then print, share, save to phone, rename or delete them. */
-@Composable
-fun ScansScreen(onPrint: (Uri) -> Unit, onIdCard: () -> Unit, onEditTemplate: (SavedScan) -> Unit, onEditScan: (SavedScan) -> Unit,
-                vm: FilesViewModel = viewModel()) {
-    val ctx = LocalContext.current
-    val store = remember { ScanStore(ctx) }
-    val scope = rememberCoroutineScope()
-    val scans by vm.scans.collectAsState()
-    var message by remember { mutableStateOf<String?>(null) }
-    var renaming by remember { mutableStateOf<SavedScan?>(null) }
-    var deleting by remember { mutableStateOf<SavedScan?>(null) }
-    var exporting by remember { mutableStateOf<SavedScan?>(null) }
-    LaunchedEffect(Unit) { vm.refresh() }
-    val unavailable = stringResource(R.string.scanner_unavailable)
-    val scan = rememberDocumentScanner(onScanned = { vm.refresh(); message = null }, onUnavailable = { message = unavailable + "\n(" + it + ")" })
-    // ID card copy opens the copies / size screen; a one-copy PDF is also kept in the list.
-    val scanIdCard = rememberDocumentScanner(onScanned = { vm.refresh(); message = null; onIdCard() },
-        onUnavailable = { message = unavailable + "\n(" + it + ")" }, idCard = true)
-    val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { target ->
-        val s = exporting; exporting = null
-        if (target != null && s != null) scope.launch {
-            val ok = withContext(Dispatchers.IO) { runCatching { store.exportTo(s, target) }.isSuccess }
-            message = ctx.getString(if (ok) R.string.scan_exported else R.string.scan_export_failed)
-        }
-    }
-
-    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Button(onClick = scan, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.scan_new)) }
-        OutlinedButton(onClick = scanIdCard, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.id_card_copy)) }
-        Text(stringResource(R.string.scan_privacy), style = MaterialTheme.typography.bodySmall)
-        message?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
-        val list = scans
-        when {
-            list == null -> CircularProgressIndicator()
-            list.isEmpty() -> EmptyState(R.drawable.ic_folder, stringResource(R.string.no_scans_short), stringResource(R.string.no_scans))
-            else -> LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 24.dp)) {
-                items(list, key = { it.file.path }) { s ->
-                    Card(Modifier.fillMaxWidth()) {
-                        Row(Modifier.padding(10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Thumb(s, Modifier.size(64.dp, 88.dp).clickable { onPrint(store.uri(s)) })
-                            Column(Modifier.weight(1f)) {
-                                Text(s.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(ctx.resources.getQuantityString(R.plurals.scan_pages, s.pages, s.pages) + " • " +
-                                    DateUtils.getRelativeTimeSpanString(s.file.lastModified()), style = MaterialTheme.typography.bodySmall)
-                                Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    TextButton(onClick = { onPrint(store.uri(s)) }, contentPadding = PaddingValues(horizontal = 6.dp)) { Text(stringResource(R.string.print_action)) }
-                                    TextButton(onClick = { runCatching { ctx.startActivity(store.shareIntent(s)) } }, contentPadding = PaddingValues(horizontal = 6.dp)) { Text(stringResource(R.string.share)) }
-                                    TextButton(onClick = { exporting = s; exportLauncher.launch(s.name + ".pdf") }, contentPadding = PaddingValues(horizontal = 6.dp)) { Text(stringResource(R.string.save)) }
-                                }
-                                Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    // ID card templates reopen their copy screen; any other scan opens the page editor.
-                                    TextButton(onClick = { if (store.templateOf(s) != null) onEditTemplate(s) else onEditScan(s) },
-                                        contentPadding = PaddingValues(horizontal = 6.dp)) { Text(stringResource(R.string.edit_action)) }
-                                    TextButton(onClick = { renaming = s }, contentPadding = PaddingValues(horizontal = 6.dp)) { Text(stringResource(R.string.rename)) }
-                                    TextButton(onClick = { deleting = s }, contentPadding = PaddingValues(horizontal = 6.dp)) { Text(stringResource(R.string.remove)) }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    renaming?.let { s ->
-        var text by remember(s) { mutableStateOf(s.name) }
-        var err by remember(s) { mutableStateOf(false) }
-        AlertDialog(onDismissRequest = { renaming = null },
-            title = { Text(stringResource(R.string.rename)) },
-            text = { OutlinedTextField(text, { text = it; err = false }, singleLine = true, isError = err,
-                supportingText = if (err) ({ Text(stringResource(R.string.rename_failed)) }) else null) },
-            confirmButton = { TextButton(onClick = {
-                scope.launch { val ok = withContext(Dispatchers.IO) { store.rename(s, text) }; if (ok) { renaming = null; vm.refresh() } else err = true }
-            }) { Text(stringResource(R.string.save)) } },
-            dismissButton = { TextButton(onClick = { renaming = null }) { Text(stringResource(R.string.cancel)) } })
-    }
-    deleting?.let { s ->
-        AlertDialog(onDismissRequest = { deleting = null },
-            title = { Text(stringResource(R.string.delete_scan_title)) },
-            text = { Text(stringResource(R.string.remove_confirm_body, s.name)) },
-            confirmButton = { TextButton(onClick = { deleting = null; scope.launch { withContext(Dispatchers.IO) { store.delete(s) }; vm.refresh() } }) { Text(stringResource(R.string.remove)) } },
-            dismissButton = { TextButton(onClick = { deleting = null }) { Text(stringResource(R.string.cancel)) } })
-    }
 }
 
 @Composable

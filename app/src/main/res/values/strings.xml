@@ -368,4 +368,47 @@
     <string name="ready_to_print">Ready to print</string>
     <string name="continue_printing">Continue</string>
     <string name="discard_file">Discard</string>
+
+    <!-- Phase 2: document manager and PDF page tools -->
+    <string name="search_scans">Search scans</string>
+    <string name="all_filter">All</string>
+    <string name="sort_date">Date</string>
+    <string name="sort_name">Name</string>
+    <string name="sort_size">Size</string>
+    <string name="view_list">Switch to list</string>
+    <string name="view_grid">Switch to grid</string>
+    <string name="selected_count">%1$d selected</string>
+    <string name="select_all">Select all</string>
+    <string name="no_results">Nothing matches</string>
+    <string name="no_results_hint">Try another search, folder or tag.</string>
+    <string name="processing">Working…</string>
+    <string name="merge_done">Merged into %1$s</string>
+    <string name="export_failed">Failed: %1$s</string>
+    <string name="batch_merge">Merge</string>
+    <string name="batch_move">Move</string>
+    <string name="batch_delete">Delete</string>
+    <string name="delete_selected_body">%1$d documents will be removed from this phone.</string>
+    <string name="move_to_folder">Move to folder</string>
+    <string name="new_folder">Folder name (empty = no folder)</string>
+    <string name="add_tag">Add tag</string>
+    <string name="tag_label">Tag</string>
+    <string name="more_options">More options</string>
+    <string name="open_document">Open</string>
+    <string name="document_detail">Document</string>
+    <string name="page_n">Page %1$d</string>
+    <string name="page_of">Page %1$d of %2$d</string>
+    <string name="move_page_left">Move page earlier</string>
+    <string name="move_page_right">Move page later</string>
+    <string name="delete_page">Delete page</string>
+    <string name="delete_page_confirm">Delete page %1$d? The rest of the document stays.</string>
+    <string name="edit_template">Edit ID card template</string>
+    <string name="crop_enhance">Crop &amp; enhance</string>
+    <string name="export">Export</string>
+    <string name="export_pdf">Export PDF</string>
+    <string name="export_jpg">Export this page as JPG</string>
+    <string name="export_zip">Export ZIP (PDF + JPG pages)</string>
+    <string name="export_done">Saved.</string>
+    <string name="append_scan">Add scanned pages</string>
+    <string name="merge_pdf">Merge a PDF</string>
+    <string name="page_added">Pages added.</string>
 </resources>

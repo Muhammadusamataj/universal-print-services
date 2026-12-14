@@ -367,4 +367,47 @@
     <string name="ready_to_print">پرنٹ کے لیے تیار</string>
     <string name="continue_printing">جاری رکھیں</string>
     <string name="discard_file">ہٹائیں</string>
+
+    <!-- Phase 2: document manager and PDF page tools -->
+    <string name="search_scans">اسکینز میں تلاش کریں</string>
+    <string name="all_filter">سب</string>
+    <string name="sort_date">تاریخ</string>
+    <string name="sort_name">نام</string>
+    <string name="sort_size">سائز</string>
+    <string name="view_list">فہرست دیکھیں</string>
+    <string name="view_grid">گرڈ دیکھیں</string>
+    <string name="selected_count">%1$d منتخب</string>
+    <string name="select_all">سب منتخب کریں</string>
+    <string name="no_results">کچھ نہیں ملا</string>
+    <string name="no_results_hint">دوسرا نام، فولڈر یا ٹیگ آزمائیں۔</string>
+    <string name="processing">کام جاری ہے…</string>
+    <string name="merge_done">%1$s میں ضم ہو گیا</string>
+    <string name="export_failed">ناکام: %1$s</string>
+    <string name="batch_merge">ضم کریں</string>
+    <string name="batch_move">منتقل کریں</string>
+    <string name="batch_delete">ڈیلیٹ کریں</string>
+    <string name="delete_selected_body">%1$d دستاویزات اس فون سے ہٹ جائیں گی۔</string>
+    <string name="move_to_folder">فولڈر میں منتقل کریں</string>
+    <string name="new_folder">فولڈر کا نام (خالی = کوئی فولڈر نہیں)</string>
+    <string name="add_tag">ٹیگ شامل کریں</string>
+    <string name="tag_label">ٹیگ</string>
+    <string name="more_options">مزید اختیارات</string>
+    <string name="open_document">کھولیں</string>
+    <string name="document_detail">دستاویز</string>
+    <string name="page_n">صفحہ %1$d</string>
+    <string name="page_of">صفحہ %1$d از %2$d</string>
+    <string name="move_page_left">صفحہ پہلے کریں</string>
+    <string name="move_page_right">صفحہ بعد میں کریں</string>
+    <string name="delete_page">صفحہ ڈیلیٹ کریں</string>
+    <string name="delete_page_confirm">صفحہ %1$d ڈیلیٹ کریں؟ باقی دستاویز برقرار رہے گی۔</string>
+    <string name="edit_template">شناختی کارڈ ٹیمپلیٹ میں ترمیم</string>
+    <string name="crop_enhance">کراپ اور صفائی</string>
+    <string name="export">ایکسپورٹ</string>
+    <string name="export_pdf">PDF ایکسپورٹ کریں</string>
+    <string name="export_jpg">یہ صفحہ JPG میں ایکسپورٹ کریں</string>
+    <string name="export_zip">ZIP ایکسپورٹ کریں (PDF + JPG صفحات)</string>
+    <string name="export_done">محفوظ ہو گیا۔</string>
+    <string name="append_scan">اسکین شدہ صفحات شامل کریں</string>
+    <string name="merge_pdf">PDF ضم کریں</string>
+    <string name="page_added">صفحات شامل ہو گئے۔</string>
 </resources>

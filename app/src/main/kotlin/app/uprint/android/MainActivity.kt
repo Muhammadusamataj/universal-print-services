@@ -109,7 +109,11 @@ private object Routes {
     const val ID_CARD = "id_card"
     const val EDIT_SCAN = "edit_scan"
     const val ESCL_SCAN = "escl_scan"
+    const val DOCUMENT = "document"
+    const val DOCUMENT_PATTERN = "document/{path}"
 }
+
+private fun documentRoute(path: String) = Routes.DOCUMENT + "/" + Uri.encode(path)
 
 private data class AppTab(val route: String, val label: Int, val icon: Int)
 
@@ -146,6 +150,7 @@ private fun App(store: PrinterStore, sharedUri: Uri?, onSharedConsumed: () -> Un
     val scope = rememberCoroutineScope()
     val navEntry by nav.currentBackStackEntryAsState()
     val route = navEntry?.destination?.route
+    val documentTitle = navEntry?.arguments?.getString("path")?.let { File(it).nameWithoutExtension }
 
     fun navigateTop(target: String) {
         nav.navigate(target) {
@@ -241,6 +246,7 @@ private fun App(store: PrinterStore, sharedUri: Uri?, onSharedConsumed: () -> Un
             AppTopBar(
                 route = route,
                 editingPrinter = editing != null,
+                documentTitle = documentTitle,
                 onBack = { nav.navigateUp() },
                 onHistory = { nav.navigate(Routes.HISTORY) },
             )
@@ -271,11 +277,10 @@ private fun App(store: PrinterStore, sharedUri: Uri?, onSharedConsumed: () -> Un
                 )
             }
             composable(Routes.FILES) {
-                ScansScreen(
+                DocumentManagerScreen(
                     onPrint = { openPrint(it) },
                     onIdCard = { editTemplatePath = null; nav.navigate(Routes.ID_CARD) },
-                    onEditTemplate = { editTemplatePath = it.file.path; nav.navigate(Routes.ID_CARD) },
-                    onEditScan = { editScanPath = it.file.path; nav.navigate(Routes.EDIT_SCAN) },
+                    onOpenDocument = { scan -> nav.navigate(documentRoute(scan.file.path)) },
                 )
             }
             composable(Routes.PRINT_HOME) {
@@ -320,6 +325,15 @@ private fun App(store: PrinterStore, sharedUri: Uri?, onSharedConsumed: () -> Un
                 AddPrinterScreen(store, editing, details, found) { nav.popBackStack() }
             }
             composable(Routes.HISTORY) { HistoryScreen() }
+            composable(Routes.DOCUMENT_PATTERN) { entry ->
+                val path = entry.arguments?.getString("path")
+                if (path != null) DocumentDetailScreen(
+                    SavedScan(File(path), 0),
+                    onPrint = { openPrint(it) },
+                    onEditTemplate = { editTemplatePath = it.file.path; nav.navigate(Routes.ID_CARD) },
+                    onEditScan = { editScanPath = it.file.path; nav.navigate(Routes.EDIT_SCAN) },
+                ) else LaunchedEffect(Unit) { nav.popBackStack() }
+            }
             composable(Routes.ID_CARD) {
                 IdCardScreen(
                     onPrint = { uri ->
@@ -367,8 +381,8 @@ private fun App(store: PrinterStore, sharedUri: Uri?, onSharedConsumed: () -> Un
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun AppTopBar(route: String?, editingPrinter: Boolean, onBack: () -> Unit, onHistory: () -> Unit) {
-    val title = when (route) {
+private fun AppTopBar(route: String?, editingPrinter: Boolean, documentTitle: String?, onBack: () -> Unit, onHistory: () -> Unit) {
+    val titleRes = when (route) {
         Routes.SCAN -> R.string.app_name
         Routes.FILES -> R.string.my_scans
         Routes.PRINT_HOME, Routes.PRINT_DOC -> R.string.print_title
@@ -378,11 +392,14 @@ private fun AppTopBar(route: String?, editingPrinter: Boolean, onBack: () -> Uni
         Routes.ID_CARD -> R.string.id_card_title
         Routes.EDIT_SCAN -> R.string.edit_title
         Routes.ESCL_SCAN -> R.string.escl_title
+        Routes.DOCUMENT_PATTERN -> R.string.document_detail
         else -> R.string.app_name
     }
+    val baseTitle = stringResource(titleRes)
+    val title = if (route == Routes.DOCUMENT_PATTERN && documentTitle != null) documentTitle else baseTitle
     val isTop = route == null || route in topLevelRoutes
     TopAppBar(
-        title = { Text(stringResource(title), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         navigationIcon = {
             if (!isTop) IconButton(onClick = onBack) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
