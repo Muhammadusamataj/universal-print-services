@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -31,6 +32,9 @@ fun HistoryScreen() {
     val ctx = LocalContext.current
     val history = remember { PrintHistory(ctx) }
     val entries by history.flow.collectAsState(initial = emptyList())
+    val journal = remember { PrintJobJournal(ctx) }
+    val jobs by journal.flow.collectAsState(initial = emptyList())
+    val unconfirmed = jobs.filter { it.state == JournalEntry.State.UNKNOWN || it.state == JournalEntry.State.RUNNING }
     val scope = rememberCoroutineScope()
 
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -42,6 +46,23 @@ fun HistoryScreen() {
             )
             if (entries.isNotEmpty()) TextButton(onClick = { scope.launch { history.clear() } }) {
                 Text(stringResource(R.string.history_clear))
+            }
+        }
+        if (unconfirmed.isNotEmpty()) Card(
+            Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
+        ) {
+            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(stringResource(R.string.journal_warning_title), style = MaterialTheme.typography.titleSmall)
+                unconfirmed.take(3).forEach { e ->
+                    Text(
+                        stringResource(R.string.journal_warning_body, e.document, e.printerName),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+                TextButton(onClick = { scope.launch { journal.acknowledgeUnknown() } }) {
+                    Text(stringResource(R.string.journal_dismiss))
+                }
             }
         }
         if (entries.isEmpty()) EmptyState(

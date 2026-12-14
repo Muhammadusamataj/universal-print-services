@@ -421,4 +421,30 @@
     <string name="ocr_copied">Copied to the clipboard.</string>
     <string name="ocr_export">Export .txt</string>
     <string name="ocr_rerun">Run again</string>
+
+    <!-- Phase 4: print workflow and job journal -->
+    <string name="print_settings">Print settings</string>
+    <string name="view_job">View job</string>
+    <string name="print_job">Print job</string>
+    <string name="job_success">Sent to the printer</string>
+    <string name="job_failed">Print failed</string>
+    <string name="retry">Retry</string>
+    <string name="retry_note">Check the printer first: some pages may already have printed.</string>
+    <plurals name="copies_count">
+        <item quantity="one">%d copy</item>
+        <item quantity="other">%d copies</item>
+    </plurals>
+    <string name="journal_warning_title">A print may not have finished</string>
+    <string name="journal_warning_body">The app closed while sending \"%1$s\" to %2$s. Check the printer before printing again.</string>
+    <string name="journal_dismiss">Dismiss</string>
+
+    <!-- Phase 4: accessible crop -->
+    <string name="crop_box_desc">Crop area. Drag a corner, or use the sliders below.</string>
+    <string name="crop_adjust">Crop edges</string>
+    <string name="crop_left">Left</string>
+    <string name="crop_top">Top</string>
+    <string name="crop_right">Right</string>
+    <string name="crop_bottom">Bottom</string>
+    <string name="rotate_left">Rotate left</string>
+    <string name="rotate_right">Rotate right</string>
 </resources>

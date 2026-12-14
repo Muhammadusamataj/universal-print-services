@@ -177,6 +177,8 @@ private fun App(store: PrinterStore, sharedUri: Uri?, onSharedConsumed: () -> Un
     }
     LaunchedEffect(selected) { selected?.let { selectedId = it.endpoint.id } }
     LaunchedEffect(Unit) {
+        // A job left RUNNING by a previous process is unconfirmed, not a silent retry.
+        PrintJobJournal(ctx).markStaleUnknown()
         Discovery.scan(ctx).collect { f ->
             if (found.none { it.host == f.host && it.serviceType == f.serviceType }) found += f
         }

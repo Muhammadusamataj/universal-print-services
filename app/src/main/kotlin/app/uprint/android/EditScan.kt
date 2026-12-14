@@ -31,6 +31,8 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import app.uprint.android.IdCardSheet.Enhance
@@ -205,9 +207,15 @@ fun EditScanScreen(scan: SavedScan, onSaved: () -> Unit) {
                 modifier = Modifier.fillMaxSize())
         } else CircularProgressIndicator()
         Text(stringResource(R.string.edit_hint), style = MaterialTheme.typography.bodySmall)
+        // Accessible alternative to the drag-only crop handles.
+        CropSliders(edit.crop, enabled = !saving) { c -> edits[page] = PageEdit(c, edit.rotate, edit.enhance) }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            OutlinedButton(enabled = !saving, onClick = { change(edit.copyOf().copy(rotate = (edit.rotate + 3) % 4)) }, modifier = Modifier.testTag("rotate_left")) { Text("⟲") }
-            OutlinedButton(enabled = !saving, onClick = { change(edit.copyOf().copy(rotate = (edit.rotate + 1) % 4)) }, modifier = Modifier.testTag("rotate_right")) { Text("⟳") }
+            val rotateLeft = stringResource(R.string.rotate_left)
+            val rotateRight = stringResource(R.string.rotate_right)
+            OutlinedButton(enabled = !saving, onClick = { change(edit.copyOf().copy(rotate = (edit.rotate + 3) % 4)) },
+                modifier = Modifier.testTag("rotate_left").semantics { contentDescription = rotateLeft }) { Text("⟲") }
+            OutlinedButton(enabled = !saving, onClick = { change(edit.copyOf().copy(rotate = (edit.rotate + 1) % 4)) },
+                modifier = Modifier.testTag("rotate_right").semantics { contentDescription = rotateRight }) { Text("⟳") }
             TextButton(enabled = undo.isNotEmpty() && !saving, onClick = { undoOnce() }, modifier = Modifier.testTag("undo")) { Text(stringResource(R.string.edit_undo)) }
             TextButton(enabled = redo.isNotEmpty() && !saving, onClick = { redoOnce() }, modifier = Modifier.testTag("redo")) { Text(stringResource(R.string.edit_redo)) }
         }
@@ -261,7 +269,10 @@ private fun CropBox(crop: RectF, enabled: Boolean, onChange: (RectF) -> Unit, on
     var active by remember { mutableIntStateOf(-1) }
     var before by remember { mutableStateOf(RectF(0f, 0f, 1f, 1f)) }
     val current by rememberUpdatedState(crop)
-    Canvas(modifier.onSizeChanged { box = it }.pointerInput(enabled) {
+    val cropDesc = stringResource(R.string.crop_box_desc)
+    Canvas(modifier.onSizeChanged { box = it }
+        .semantics { contentDescription = cropDesc }
+        .pointerInput(enabled) {
         if (!enabled) return@pointerInput
         detectDragGestures(
             onDragStart = { pos ->
@@ -306,5 +317,40 @@ private fun CropBox(crop: RectF, enabled: Boolean, onChange: (RectF) -> Unit, on
             drawCircle(UiColor.White, 9f, o)
             drawCircle(UiColor.Black, 9f, o, style = Stroke(2f))
         }
+    }
+}
+
+/** Four sliders that move the crop edges precisely; the accessible alternative to dragging corners. */
+@Composable
+private fun CropSliders(crop: RectF, enabled: Boolean, onChange: (RectF) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(stringResource(R.string.crop_adjust), style = MaterialTheme.typography.labelLarge)
+        EdgeSlider(stringResource(R.string.crop_left), crop.left, 0f, (crop.right - 0.1f).coerceAtLeast(0f), enabled) { v ->
+            onChange(RectF(v, crop.top, crop.right, crop.bottom))
+        }
+        EdgeSlider(stringResource(R.string.crop_top), crop.top, 0f, (crop.bottom - 0.1f).coerceAtLeast(0f), enabled) { v ->
+            onChange(RectF(crop.left, v, crop.right, crop.bottom))
+        }
+        EdgeSlider(stringResource(R.string.crop_right), crop.right, (crop.left + 0.1f).coerceAtMost(1f), 1f, enabled) { v ->
+            onChange(RectF(crop.left, crop.top, v, crop.bottom))
+        }
+        EdgeSlider(stringResource(R.string.crop_bottom), crop.bottom, (crop.top + 0.1f).coerceAtMost(1f), 1f, enabled) { v ->
+            onChange(RectF(crop.left, crop.top, crop.right, v))
+        }
+    }
+}
+
+@Composable
+private fun EdgeSlider(label: String, value: Float, min: Float, max: Float, enabled: Boolean, onChange: (Float) -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(label, Modifier.width(56.dp), style = MaterialTheme.typography.bodySmall)
+        Slider(
+            value = value,
+            onValueChange = onChange,
+            valueRange = min..max.coerceAtLeast(min + 0.01f),
+            enabled = enabled,
+            modifier = Modifier.weight(1f),
+        )
+        Text("${(value * 100).roundToInt()}%", Modifier.width(44.dp), style = MaterialTheme.typography.labelSmall)
     }
 }

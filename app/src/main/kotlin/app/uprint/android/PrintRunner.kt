@@ -73,7 +73,9 @@ class PrintRunner(private val ctx: Context) {
         return source to AutoCloseable { try { source.close() } finally { file.delete() } }
     }
     fun print(printer: SavedPrinter, source: PageSource, opts: PrintOptions, cancel: CancellationToken, listener: JobListener = object : JobListener {}): JobResult =
-        NetworkUtil.onPrinterNetwork(ctx, printer.endpoint.host) { engine.print(printer.endpoint, printer.profile, source, opts, cancel, listener) }
+        PrinterQueues.withPrinter(printer.endpoint.id) {
+            NetworkUtil.onPrinterNetwork(ctx, printer.endpoint.host) { engine.print(printer.endpoint, printer.profile, source, opts, cancel, listener) }
+        }
 
     /** File name shown to the user (history is on-device only; it is never sent to analytics). */
     fun displayName(uri: Uri): String = runCatching {

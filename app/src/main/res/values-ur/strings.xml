@@ -420,4 +420,30 @@
     <string name="ocr_copied">کلپ بورڈ پر کاپی ہو گیا۔</string>
     <string name="ocr_export">.txt ایکسپورٹ کریں</string>
     <string name="ocr_rerun">دوبارہ چلائیں</string>
+
+    <!-- Phase 4: print workflow and job journal -->
+    <string name="print_settings">پرنٹ سیٹنگز</string>
+    <string name="view_job">جاب دیکھیں</string>
+    <string name="print_job">پرنٹ جاب</string>
+    <string name="job_success">پرنٹر کو بھیج دیا</string>
+    <string name="job_failed">پرنٹ ناکام</string>
+    <string name="retry">دوبارہ کوشش</string>
+    <string name="retry_note">پہلے پرنٹر دیکھیں: کچھ صفحات پہلے ہی پرنٹ ہو سکتے ہیں۔</string>
+    <plurals name="copies_count">
+        <item quantity="one">%d کاپی</item>
+        <item quantity="other">%d کاپیاں</item>
+    </plurals>
+    <string name="journal_warning_title">ایک پرنٹ مکمل نہیں ہو سکا ہوگا</string>
+    <string name="journal_warning_body">\"%1$s\" کو %2$s پر بھیجتے وقت ایپ بند ہو گئی۔ دوبارہ پرنٹ کرنے سے پہلے پرنٹر دیکھیں۔</string>
+    <string name="journal_dismiss">ہٹائیں</string>
+
+    <!-- Phase 4: accessible crop -->
+    <string name="crop_box_desc">کراپ کا حصہ۔ کونا گھسیٹیں، یا نیچے سلائیڈر استعمال کریں۔</string>
+    <string name="crop_adjust">کراپ کے کنارے</string>
+    <string name="crop_left">بائیں</string>
+    <string name="crop_top">اوپر</string>
+    <string name="crop_right">دائیں</string>
+    <string name="crop_bottom">نیچے</string>
+    <string name="rotate_left">بائیں گھمائیں</string>
+    <string name="rotate_right">دائیں گھمائیں</string>
 </resources>

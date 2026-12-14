@@ -43,8 +43,9 @@ Emulator x86_64 API 30, software acceleration (`/dev/kvm` available nahin tha). 
 
 ## Build aur environment
 
-- Gradle wrapper 8.9, AGP 8.7.3, Kotlin/Compose compiler 2.0.21.
-- Temurin JDK 17.0.21+9; compile/target SDK 35, min SDK 26.
+- Gradle wrapper 8.9, AGP 8.7.3, Kotlin 2.2.21 with the Compose compiler plugin 2.2.21 (Compose BOM 2024.10.01).
+- Temurin JDK 17; compile/target SDK 36, min SDK 26.
+- The results above were recorded at the takeover date (2026-11-11). The toolchain has since been upgraded; rerun the commands below for current results.
 - Ghostscript 10.05.1; host system libcups independent decoder ke liye. Yeh tools APK mein bundle nahin huay.
 - Initial real build failure: missing JDK 17 toolchain. Downloaded JDK ke saath pehli wrapper request managed proxy CA trust ki wajah se fail hui. Environment ki existing trusted CA use hui; TLS verification enabled rahi.
 - Implementation ke dauran transient compile failures bhi fix ki gayin, jin mein `PdfDocument.use` ki incompatible Closeable assumption shamil thi. Final build result success hai.
