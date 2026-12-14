@@ -100,6 +100,8 @@ dependencies {
     implementation("com.google.android.gms:play-services-mlkit-document-scanner:16.0.0")
     // On-device AI image clean-up (Real-ESRGAN x4 super-resolution) through Google's LiteRT, CPU (XNNPACK).
     implementation("com.google.ai.edge.litert:litert:2.4.2")
+    // Offline OCR of scanned pages (bundled Latin model, no Play services download at runtime).
+    implementation("com.google.mlkit:text-recognition:16.0.1")
     // Google Drive backup of scans: Google sign-in/consent (drive.file scope) + background uploads.
     implementation("com.google.android.gms:play-services-auth:21.3.0")
     implementation("androidx.work:work-runtime-ktx:2.10.0")

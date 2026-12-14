@@ -410,4 +410,14 @@
     <string name="append_scan">اسکین شدہ صفحات شامل کریں</string>
     <string name="merge_pdf">PDF ضم کریں</string>
     <string name="page_added">صفحات شامل ہو گئے۔</string>
+
+    <!-- Phase 3: offline OCR -->
+    <string name="ocr_title">متن نکالیں (OCR)</string>
+    <string name="ocr_running">متن پڑھا جا رہا ہے…</string>
+    <string name="ocr_empty">ان صفحات پر کوئی متن نہیں ملا۔</string>
+    <string name="ocr_run">متن پڑھیں</string>
+    <string name="ocr_copy">کاپی</string>
+    <string name="ocr_copied">کلپ بورڈ پر کاپی ہو گیا۔</string>
+    <string name="ocr_export">.txt ایکسپورٹ کریں</string>
+    <string name="ocr_rerun">دوبارہ چلائیں</string>
 </resources>

@@ -34,6 +34,7 @@ enum class ScanSort { DATE, NAME, SIZE }
 data class DocumentManagerState(
     val scans: List<SavedScan>? = null,
     val meta: Map<String, ScanMeta> = emptyMap(),
+    val ocr: Map<String, String> = emptyMap(),
     val query: String = "",
     val sort: ScanSort = ScanSort.DATE,
     val grid: Boolean = false,
@@ -48,7 +49,8 @@ data class DocumentManagerState(
     val visible: List<SavedScan> get() {
         val q = query.trim()
         val filtered = scans.orEmpty().filter { s ->
-            (q.isEmpty() || s.name.contains(q, true) || meta[s.file.name]?.tags?.any { it.contains(q, true) } == true) &&
+            val inside = ocr[s.file.name]?.let { it.contains(q, true) || it.replace('\n', ' ').contains(q, true) } == true
+            (q.isEmpty() || s.name.contains(q, true) || meta[s.file.name]?.tags?.any { it.contains(q, true) } == true || inside) &&
                 (folder == null || meta[s.file.name]?.folder == folder) &&
                 (tag == null || meta[s.file.name]?.tags?.contains(tag) == true)
         }
@@ -61,6 +63,7 @@ data class DocumentManagerState(
 
     fun isSelected(s: SavedScan) = s.file.path in selection
     fun metaOf(s: SavedScan) = meta[s.file.name] ?: ScanMeta()
+    fun hasOcr(s: SavedScan) = !ocr[s.file.name].isNullOrBlank()
 }
 
 class DocumentManagerViewModel(app: Application) : AndroidViewModel(app) {
@@ -71,8 +74,10 @@ class DocumentManagerViewModel(app: Application) : AndroidViewModel(app) {
     fun refresh() = viewModelScope.launch { reload() }
 
     private suspend fun reload() {
-        val (scans, meta) = withContext(Dispatchers.IO) { store.list() to store.allMeta() }
-        _state.update { it.copy(scans = scans, meta = meta) }
+        val (scans, meta, ocr) = withContext(Dispatchers.IO) {
+            Triple(store.list(), store.allMeta(), store.allOcr())
+        }
+        _state.update { it.copy(scans = scans, meta = meta, ocr = ocr) }
     }
 
     fun setQuery(q: String) = _state.update { it.copy(query = q) }

@@ -411,4 +411,14 @@
     <string name="append_scan">Add scanned pages</string>
     <string name="merge_pdf">Merge a PDF</string>
     <string name="page_added">Pages added.</string>
+
+    <!-- Phase 3: offline OCR -->
+    <string name="ocr_title">Extract text (OCR)</string>
+    <string name="ocr_running">Reading text…</string>
+    <string name="ocr_empty">No text found on these pages.</string>
+    <string name="ocr_run">Read text</string>
+    <string name="ocr_copy">Copy</string>
+    <string name="ocr_copied">Copied to the clipboard.</string>
+    <string name="ocr_export">Export .txt</string>
+    <string name="ocr_rerun">Run again</string>
 </resources>

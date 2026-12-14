@@ -234,7 +234,7 @@ fun DocumentManagerScreen(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     gridItems(visible, key = { it.file.path }) { s ->
-                        ScanGridCard(s, state.metaOf(s), state.isSelected(s), state.selecting,
+                        ScanGridCard(s, state.metaOf(s), state.hasOcr(s), state.isSelected(s), state.selecting,
                             onClick = { if (state.selecting) vm.toggleSelection(s) else onOpenDocument(s) },
                             onLong = { vm.startSelection(s) },
                             onMenu = { action -> runMenuAction(action, s, store, ctx, vm, onOpenDocument, onPrint, { renaming = s }, { moving = true }, { tagging = true }, { deleting = true }) })
@@ -245,7 +245,7 @@ fun DocumentManagerScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     items(visible, key = { it.file.path }) { s ->
-                        ScanListCard(s, state.metaOf(s), state.isSelected(s), state.selecting,
+                        ScanListCard(s, state.metaOf(s), state.hasOcr(s), state.isSelected(s), state.selecting,
                             onClick = { if (state.selecting) vm.toggleSelection(s) else onOpenDocument(s) },
                             onLong = { vm.startSelection(s) },
                             onMenu = { action -> runMenuAction(action, s, store, ctx, vm, onOpenDocument, onPrint, { renaming = s }, { moving = true }, { tagging = true }, { deleting = true }) })
@@ -382,6 +382,7 @@ private fun runMenuAction(
 private fun ScanListCard(
     s: SavedScan,
     meta: ScanMeta,
+    hasOcr: Boolean,
     selected: Boolean,
     selecting: Boolean,
     onClick: () -> Unit,
@@ -405,8 +406,13 @@ private fun ScanListCard(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                if (meta.folder != null || meta.tags.isNotEmpty()) Text(
-                    listOfNotNull(meta.folder, meta.tags.joinToString(" ") { "#$it" }).joinToString(" • "),
+                val extra = listOfNotNull(
+                    meta.folder,
+                    meta.tags.joinToString(" ") { "#$it" }.takeIf { it.isNotEmpty() },
+                    if (hasOcr) "OCR" else null,
+                ).joinToString(" • ")
+                if (extra.isNotEmpty()) Text(
+                    extra,
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.primary,
                     maxLines = 1,
@@ -423,6 +429,7 @@ private fun ScanListCard(
 private fun ScanGridCard(
     s: SavedScan,
     meta: ScanMeta,
+    hasOcr: Boolean,
     selected: Boolean,
     selecting: Boolean,
     onClick: () -> Unit,
@@ -447,8 +454,13 @@ private fun ScanGridCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                 )
-                if (meta.folder != null || meta.tags.isNotEmpty()) Text(
-                    listOfNotNull(meta.folder, meta.tags.joinToString(" ") { "#$it" }).joinToString(" • "),
+                val extra = listOfNotNull(
+                    meta.folder,
+                    meta.tags.joinToString(" ") { "#$it" }.takeIf { it.isNotEmpty() },
+                    if (hasOcr) "OCR" else null,
+                ).joinToString(" • ")
+                if (extra.isNotEmpty()) Text(
+                    extra,
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.primary,
                     maxLines = 1,

@@ -1,5 +1,7 @@
 package app.uprint.android
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -16,12 +18,15 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
@@ -37,9 +42,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -102,6 +109,12 @@ fun DocumentDetailScreen(
     var pan by remember { mutableStateOf(Offset.Zero) }
     var confirmDeletePage by remember { mutableStateOf(false) }
     var exportMenu by remember { mutableStateOf(false) }
+    var ocrSheet by remember { mutableStateOf(false) }
+    var ocrText by remember { mutableStateOf<String?>(null) }
+    var ocrRunning by remember { mutableStateOf(false) }
+    var ocrProgress by remember { mutableFloatStateOf(0f) }
+    var ocrError by remember { mutableStateOf<String?>(null) }
+    var ocrCopied by remember { mutableStateOf(false) }
 
     LaunchedEffect(scan.file.path, reload) {
         pageCount = withContext(Dispatchers.IO) { runCatching { PdfTools.pageCount(scan.file) }.getOrDefault(0) }
@@ -134,6 +147,32 @@ fun DocumentDetailScreen(
         }
     }
 
+    fun runOcr() {
+        if (ocrRunning) return
+        ocrRunning = true; ocrError = null; ocrProgress = 0f; ocrCopied = false
+        scope.launch {
+            try {
+                val text = OcrEngine.recognize(scan.file) { p -> ocrProgress = p }
+                withContext(Dispatchers.IO) { store.setOcrText(scan, text) }
+                ocrText = text.ifBlank { null }
+                reload++
+            } catch (c: CancellationException) {
+                throw c
+            } catch (t: Throwable) {
+                ocrError = t.message ?: t.javaClass.simpleName
+            } finally {
+                ocrRunning = false
+            }
+        }
+    }
+
+    fun openOcr() {
+        ocrSheet = true; ocrCopied = false
+        val cached = store.ocrTextOf(scan)
+        ocrText = cached
+        if (cached == null) runOcr()
+    }
+
     fun doExport(kind: ExportKind, target: Uri) {
         runOperation(ctx.getString(R.string.processing), success = ctx.getString(R.string.export_done)) {
             when (kind) {
@@ -157,6 +196,15 @@ fun DocumentDetailScreen(
     val pdfExport = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { u -> if (u != null) doExport(ExportKind.PDF, u) }
     val jpgExport = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/jpeg")) { u -> if (u != null) doExport(ExportKind.JPG, u) }
     val zipExport = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { u -> if (u != null) doExport(ExportKind.ZIP, u) }
+    val txtExport = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { u ->
+        val text = ocrText
+        if (u != null && text != null) scope.launch {
+            withContext(Dispatchers.IO) {
+                ctx.contentResolver.openOutputStream(u)?.use { it.write(text.toByteArray()) }
+            }
+            message = ctx.getString(R.string.export_done); messageError = false
+        }
+    }
     val mergePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { u ->
         if (u != null) runOperation(ctx.getString(R.string.processing), success = ctx.getString(R.string.page_added)) {
             val tmp = File(ctx.cacheDir, "exports").apply { mkdirs() }.resolve("merge-${System.currentTimeMillis()}.pdf")
@@ -298,6 +346,54 @@ fun DocumentDetailScreen(
             ) {
                 OutlinedButton(enabled = busy == null, onClick = { appendScan() }) { Text(stringResource(R.string.append_scan)) }
                 OutlinedButton(enabled = busy == null, onClick = { mergePicker.launch(arrayOf("application/pdf")) }) { Text(stringResource(R.string.merge_pdf)) }
+                OutlinedButton(enabled = busy == null, onClick = { openOcr() }) { Text(stringResource(R.string.ocr_title)) }
+            }
+        }
+    }
+
+    if (ocrSheet) ModalBottomSheet(
+        onDismissRequest = { ocrSheet = false },
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+    ) {
+        Column(
+            Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(stringResource(R.string.ocr_title), style = MaterialTheme.typography.titleLarge)
+            if (ocrRunning) {
+                LinearProgressIndicator(progress = { ocrProgress }, modifier = Modifier.fillMaxWidth())
+                Text(
+                    stringResource(R.string.ocr_running) + " " + (ocrProgress * 100).toInt() + "%",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+            ocrError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+            val text = ocrText
+            if (text != null) {
+                SelectionContainer {
+                    Text(
+                        text,
+                        Modifier.fillMaxWidth().heightIn(max = 360.dp).verticalScroll(rememberScrollState()),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Button(onClick = {
+                        ctx.getSystemService(ClipboardManager::class.java)
+                            ?.setPrimaryClip(ClipData.newPlainText("OCR text", text))
+                        ocrCopied = true
+                    }) { Text(stringResource(R.string.ocr_copy)) }
+                    OutlinedButton(onClick = { txtExport.launch(scan.name + ".txt") }) { Text(stringResource(R.string.ocr_export)) }
+                    TextButton(enabled = !ocrRunning, onClick = { runOcr() }) { Text(stringResource(R.string.ocr_rerun)) }
+                }
+                if (ocrCopied) Text(
+                    stringResource(R.string.ocr_copied),
+                    color = MaterialTheme.colorScheme.primary,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            } else if (!ocrRunning && ocrError == null) {
+                Text(stringResource(R.string.ocr_empty), style = MaterialTheme.typography.bodyMedium)
+                Button(onClick = { runOcr() }) { Text(stringResource(R.string.ocr_run)) }
             }
         }
     }

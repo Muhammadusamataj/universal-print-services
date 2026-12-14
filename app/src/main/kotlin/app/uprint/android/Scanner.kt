@@ -222,6 +222,21 @@ class ScanStore(private val ctx: Context) {
         DriveBackup.schedule(ctx)
         return scan
     }
+
+    /** Recognised text of a scan (empty when OCR has not run yet), kept beside it like the metadata. */
+    private val ocrDir: File get() = File(dir, ".ocr").apply { mkdirs() }
+    private fun ocrFile(scan: SavedScan) = File(ocrDir, scan.file.name + ".txt")
+
+    fun ocrTextOf(scan: SavedScan): String? = ocrFile(scan).takeIf { it.isFile }?.readText()?.takeIf { it.isNotBlank() }
+
+    fun setOcrText(scan: SavedScan, text: String) {
+        if (text.isBlank()) ocrFile(scan).delete() else ocrFile(scan).writeText(text)
+    }
+
+    /** All recognised texts, keyed by file name, so the Files search can look inside documents. */
+    fun allOcr(): Map<String, String> = ocrDir.listFiles { f -> f.isFile && f.extension == "txt" }.orEmpty()
+        .mapNotNull { f -> f.readText().takeIf { it.isNotBlank() }?.let { f.name.removeSuffix(".txt") to it } }
+        .toMap()
     private fun markIdCard(pdf: File, layout: IdCardSheet.Layout) {
         idMarks.listFiles { f -> f.name.startsWith(pdf.name + ".") }?.forEach { it.delete() }
         File(idMarks, pdf.name + "." + layout.name.lowercase()).createNewFile()
@@ -267,6 +282,7 @@ class ScanStore(private val ctx: Context) {
         oldThumb.renameTo(File(dir, ".thumbs/$clean.jpg"))
         idMarks.listFiles { f -> f.name.startsWith("$oldName.") }?.forEach { it.renameTo(File(idMarks, target.name + it.name.removePrefix(oldName))) }
         File(metaDir, "$oldName.json").takeIf { it.isFile }?.renameTo(File(metaDir, target.name + ".json"))
+        File(ocrDir, "$oldName.txt").takeIf { it.isFile }?.renameTo(File(ocrDir, target.name + ".txt"))
         return true
     }
 
@@ -274,6 +290,7 @@ class ScanStore(private val ctx: Context) {
         scan.file.delete(); scan.thumb.delete()
         idMarks.listFiles { f -> f.name.startsWith(scan.file.name + ".") }?.forEach { it.delete() }
         metaFile(scan).delete()
+        ocrFile(scan).delete()
     }
 
     /** After the PDF was edited in place: new thumbnail, and the backup picks the new file up. */
