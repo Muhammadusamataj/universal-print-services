@@ -93,6 +93,7 @@ fun DocumentDetailScreen(
     onPrint: (Uri) -> Unit,
     onEditTemplate: (SavedScan) -> Unit,
     onEditScan: (SavedScan) -> Unit,
+    onAnnotate: (SavedScan, Int) -> Unit,
 ) {
     val ctx = LocalContext.current
     val store = remember { ScanStore(ctx) }
@@ -347,6 +348,7 @@ fun DocumentDetailScreen(
                 OutlinedButton(enabled = busy == null, onClick = { appendScan() }) { Text(stringResource(R.string.append_scan)) }
                 OutlinedButton(enabled = busy == null, onClick = { mergePicker.launch(arrayOf("application/pdf")) }) { Text(stringResource(R.string.merge_pdf)) }
                 OutlinedButton(enabled = busy == null, onClick = { openOcr() }) { Text(stringResource(R.string.ocr_title)) }
+                OutlinedButton(enabled = busy == null, onClick = { onAnnotate(scan, page) }) { Text(stringResource(R.string.annotate_title)) }
             }
         }
     }

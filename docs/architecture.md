@@ -15,4 +15,5 @@
 - App shell (`app`): Compose Navigation with four tabs (Scan / Files / Print / Settings), screen-level ViewModels and a branded Material 3 theme (English/Urdu, RTL).
 - Document manager: saved scans in `filesDir/scans`, with virtual folders/tags in `.meta`, OCR text in `.ocr`, and page tools in `PdfTools` (reorder, delete, append, merge, export PDF/JPG/ZIP).
 - Print reliability: `PrintJobJournal` (DataStore) records a job as RUNNING before any bytes are sent and updates it afterwards; a RUNNING entry after a restart is shown as UNKNOWN instead of being retried silently. `PrinterQueues` serializes submissions per printer.
+- Annotations: reusable signature PNGs live in `filesDir/signatures`; signatures, pen/highlighter strokes and text boxes are flattened by `PdfTools.annotatePage` (render page at 200 dpi, draw, rewrite the PDF).
 - Known limits: PCL output is a 1-bit raster (no vector text → large files, 300 dpi); copies use `ESC&l#X` (uncollated); LPD cannot use privileged source ports; DOCX is not supported (print it through its own app's Print menu).

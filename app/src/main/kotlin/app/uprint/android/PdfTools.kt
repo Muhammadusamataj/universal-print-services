@@ -2,6 +2,7 @@ package app.uprint.android
 
 import android.content.ContentResolver
 import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
@@ -98,12 +99,26 @@ internal object PdfTools {
 
     private fun allPages(file: File) = (0 until pageCount(file)).toList()
 
-    private fun rebuild(target: File, groups: List<Pair<File, List<Int>>>, onProgress: (Float) -> Unit) {
+    /** Flattens annotations drawn by [draw] onto one page and rewrites the document in place. */
+    fun annotatePage(file: File, pageIndex: Int, onProgress: (Float) -> Unit = {}, draw: (Canvas, Int, Int) -> Unit) {
+        val pages = allPages(file)
+        require(pageIndex in pages) { "Page $pageIndex does not exist" }
+        rebuild(file, listOf(file to pages), onProgress) { index, bitmap ->
+            if (index == pageIndex) draw(Canvas(bitmap), bitmap.width, bitmap.height)
+        }
+    }
+
+    private fun rebuild(
+        target: File,
+        groups: List<Pair<File, List<Int>>>,
+        onProgress: (Float) -> Unit,
+        transform: ((Int, Bitmap) -> Unit)? = null,
+    ) {
         val total = groups.sumOf { it.second.size }
         require(total <= MAX_PAGES) { "Too many pages (max $MAX_PAGES)" }
         val tmp = File(target.parentFile, target.name + ".rebuild")
         try {
-            writePdf(tmp, groups, onProgress)
+            writePdf(tmp, groups, onProgress, transform)
             if (!tmp.renameTo(target)) { tmp.copyTo(target, overwrite = true); tmp.delete() }
         } catch (t: Throwable) {
             tmp.delete()
@@ -111,7 +126,12 @@ internal object PdfTools {
         }
     }
 
-    private fun writePdf(out: File, groups: List<Pair<File, List<Int>>>, onProgress: (Float) -> Unit) {
+    private fun writePdf(
+        out: File,
+        groups: List<Pair<File, List<Int>>>,
+        onProgress: (Float) -> Unit,
+        transform: ((Int, Bitmap) -> Unit)? = null,
+    ) {
         val total = groups.sumOf { it.second.size }
         var done = 0
         val doc = PdfDocument()
@@ -129,6 +149,7 @@ internal object PdfTools {
                             )
                             b.eraseColor(Color.WHITE)
                             p.render(b, null, null, PdfRenderer.Page.RENDER_MODE_FOR_PRINT)
+                            transform?.invoke(index, b)
                             val page = doc.startPage(PdfDocument.PageInfo.Builder(pageW, pageH, done + 1).create())
                             page.canvas.drawColor(Color.WHITE)
                             page.canvas.drawBitmap(

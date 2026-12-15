@@ -447,4 +447,29 @@
     <string name="crop_bottom">Bottom</string>
     <string name="rotate_left">Rotate left</string>
     <string name="rotate_right">Rotate right</string>
+
+    <!-- 1.8.0: signatures and annotations -->
+    <string name="annotate_title">Sign &amp; annotate</string>
+    <string name="tool_select">Select</string>
+    <string name="tool_pen">Pen</string>
+    <string name="tool_highlight">Highlighter</string>
+    <string name="tool_text">Text</string>
+    <string name="signature_new">New signature</string>
+    <string name="signature_place">Place signature</string>
+    <string name="signature_pad_desc">Signature pad. Draw your signature with your finger.</string>
+    <string name="signature_black">Black</string>
+    <string name="signature_blue">Blue</string>
+    <string name="signature_clear">Clear</string>
+    <string name="annotation_canvas_desc">Page %1$d annotation area. Drag to place items; use the sliders to adjust position and size.</string>
+    <string name="annotation_text_label">Text</string>
+    <string name="annotation_add_text">Add text</string>
+    <string name="annotation_delete">Delete item</string>
+    <string name="annotation_selected">Selected: %1$s</string>
+    <string name="annotation_save">Save annotations</string>
+    <string name="annotation_saving">Saving annotations…</string>
+    <string name="annotation_empty">Add a signature, pen marks or text.</string>
+    <string name="annotation_ink_selected">Pen or highlighter stroke selected. Use delete to remove it.</string>
+    <string name="position_x">X</string>
+    <string name="position_y">Y</string>
+    <string name="annotation_size">Size</string>
 </resources>

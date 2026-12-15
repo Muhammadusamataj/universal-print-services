@@ -446,4 +446,29 @@
     <string name="crop_bottom">نیچے</string>
     <string name="rotate_left">بائیں گھمائیں</string>
     <string name="rotate_right">دائیں گھمائیں</string>
+
+    <!-- 1.8.0: signatures and annotations -->
+    <string name="annotate_title">سائن اور نشان زد کریں</string>
+    <string name="tool_select">منتخب</string>
+    <string name="tool_pen">پین</string>
+    <string name="tool_highlight">ہائی لائٹر</string>
+    <string name="tool_text">متن</string>
+    <string name="signature_new">نیا سائن</string>
+    <string name="signature_place">سائن لگائیں</string>
+    <string name="signature_pad_desc">سائن پیڈ۔ انگلی سے اپنا سائن بنائیں۔</string>
+    <string name="signature_black">سیاہ</string>
+    <string name="signature_blue">نیلا</string>
+    <string name="signature_clear">صاف کریں</string>
+    <string name="annotation_canvas_desc">صفحہ %1$d کا نشان زدہ حصہ۔ آئٹم گھسیٹیں؛ جگہ اور سائز کے لیے سلائیڈر استعمال کریں۔</string>
+    <string name="annotation_text_label">متن</string>
+    <string name="annotation_add_text">متن شامل کریں</string>
+    <string name="annotation_delete">آئٹم ہٹائیں</string>
+    <string name="annotation_selected">منتخب: %1$s</string>
+    <string name="annotation_save">نشانات محفوظ کریں</string>
+    <string name="annotation_saving">نشانات محفوظ ہو رہے ہیں…</string>
+    <string name="annotation_empty">سائن، پین نشان یا متن شامل کریں۔</string>
+    <string name="annotation_ink_selected">پین یا ہائی لائٹر کا نشان منتخب ہے۔ ہٹانے کے لیے ڈیلیٹ دبائیں۔</string>
+    <string name="position_x">X</string>
+    <string name="position_y">Y</string>
+    <string name="annotation_size">سائز</string>
 </resources>

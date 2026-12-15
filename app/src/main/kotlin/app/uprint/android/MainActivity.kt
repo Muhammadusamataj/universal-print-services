@@ -48,6 +48,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -111,6 +112,7 @@ private object Routes {
     const val ESCL_SCAN = "escl_scan"
     const val DOCUMENT = "document"
     const val DOCUMENT_PATTERN = "document/{path}"
+    const val ANNOTATE = "annotate"
 }
 
 private fun documentRoute(path: String) = Routes.DOCUMENT + "/" + Uri.encode(path)
@@ -146,6 +148,9 @@ private fun App(store: PrinterStore, sharedUri: Uri?, onSharedConsumed: () -> Un
     var editTemplatePath by rememberSaveable { mutableStateOf<String?>(null) }
     val editTemplate = editTemplatePath?.let { SavedScan(File(it), 0) }
     var editScanPath by rememberSaveable { mutableStateOf<String?>(null) }
+    // Page being annotated (signature / pen / text) and its document.
+    var annotatePath by rememberSaveable { mutableStateOf<String?>(null) }
+    var annotatePage by rememberSaveable { mutableIntStateOf(0) }
     val found = remember { mutableStateListOf<Found>() }
     val scope = rememberCoroutineScope()
     val navEntry by nav.currentBackStackEntryAsState()
@@ -334,6 +339,19 @@ private fun App(store: PrinterStore, sharedUri: Uri?, onSharedConsumed: () -> Un
                     onPrint = { openPrint(it) },
                     onEditTemplate = { editTemplatePath = it.file.path; nav.navigate(Routes.ID_CARD) },
                     onEditScan = { editScanPath = it.file.path; nav.navigate(Routes.EDIT_SCAN) },
+                    onAnnotate = { s, page ->
+                        annotatePath = s.file.path
+                        annotatePage = page
+                        nav.navigate(Routes.ANNOTATE)
+                    },
+                ) else LaunchedEffect(Unit) { nav.popBackStack() }
+            }
+            composable(Routes.ANNOTATE) {
+                val path = annotatePath
+                if (path != null) AnnotateScreen(
+                    SavedScan(File(path), 0),
+                    annotatePage,
+                    onSaved = { annotatePath = null; nav.popBackStack() },
                 ) else LaunchedEffect(Unit) { nav.popBackStack() }
             }
             composable(Routes.ID_CARD) {
@@ -394,6 +412,7 @@ private fun AppTopBar(route: String?, editingPrinter: Boolean, documentTitle: St
         Routes.ID_CARD -> R.string.id_card_title
         Routes.EDIT_SCAN -> R.string.edit_title
         Routes.ESCL_SCAN -> R.string.escl_title
+        Routes.ANNOTATE -> R.string.annotate_title
         Routes.DOCUMENT_PATTERN -> R.string.document_detail
         else -> R.string.app_name
     }
