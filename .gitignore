@@ -11,3 +11,6 @@ keystore.properties
 
 # Generated build log
 /build-out.txt
+
+# Release artifacts (AAB/APK) are built, never committed
+/dist/

@@ -7,11 +7,24 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
-// Release signing: create keystore.properties (never commit it) with storeFile, storePassword, keyAlias, keyPassword.
-// See docs/play-store-release.md. Without it, release builds are produced unsigned.
+// Release signing: environment variables win, then an untracked keystore.properties
+// (storeFile, storePassword, keyAlias, keyPassword). Never commit either. See docs/play-store-release.md.
 val keystoreProps = Properties().apply {
     val f = rootProject.file("keystore.properties")
     if (f.exists()) f.inputStream().use { load(it) }
+}
+fun signingValue(env: String, prop: String): String? =
+    System.getenv(env)?.takeIf { it.isNotBlank() } ?: keystoreProps.getProperty(prop)?.takeIf { it.isNotBlank() }
+val releaseStoreFile = signingValue("RELEASE_STORE_FILE", "storeFile")
+val releaseStorePassword = signingValue("RELEASE_STORE_PASSWORD", "storePassword")
+val releaseKeyAlias = signingValue("RELEASE_KEY_ALIAS", "keyAlias")
+val releaseKeyPassword = signingValue("RELEASE_KEY_PASSWORD", "keyPassword")
+run {
+    val values = listOf(releaseStoreFile, releaseStorePassword, releaseKeyAlias, releaseKeyPassword)
+    require(values.all { it == null } || values.all { it != null }) {
+        "Release signing needs all four of RELEASE_STORE_FILE, RELEASE_STORE_PASSWORD, RELEASE_KEY_ALIAS and " +
+            "RELEASE_KEY_PASSWORD (or storeFile/storePassword/keyAlias/keyPassword in keystore.properties)."
+    }
 }
 // Optional server for consented usage data, e.g. ./gradlew bundleRelease -PanalyticsUrl=https://example.com/collect
 val analyticsUrl = (findProperty("analyticsUrl") as String?).orEmpty()
@@ -50,11 +63,11 @@ android {
         }
     }
     signingConfigs {
-        if (keystoreProps.containsKey("storeFile")) create("release") {
-            storeFile = rootProject.file(keystoreProps.getProperty("storeFile"))
-            storePassword = keystoreProps.getProperty("storePassword")
-            keyAlias = keystoreProps.getProperty("keyAlias")
-            keyPassword = keystoreProps.getProperty("keyPassword")
+        if (releaseStoreFile != null) create("release") {
+            storeFile = rootProject.file(releaseStoreFile)
+            storePassword = releaseStorePassword
+            keyAlias = releaseKeyAlias
+            keyPassword = releaseKeyPassword
         }
     }
     buildTypes {

@@ -17,12 +17,16 @@ SCAN
 • Automatic edge detection: corners are found and the page is straightened
 • Crop, rotate, and clean-up filters (black-and-white, grayscale, colour)
 • Many pages in one PDF; import photos from your gallery
+• Document manager: search (also inside scanned text), folders, tags, grid or list, and batch share, print, merge, move or delete
+• PDF page tools: reorder, delete, append, merge, and export as PDF, JPG or ZIP
+• Offline OCR: extract the text of a scan, copy it or export it as .txt
 • Your scans stay on your phone: print, share, save or rename them in "My scans"
 • Optional Google Drive backup: new scans are copied to a "PrintScan Pro" folder in your own Drive, and restored on a new phone
 
 PRINT
 • Print PDF files, photos, text and your scans
 • Preview exactly what will print before sending
+• Redesigned print screen: full preview, page filmstrip, and live job progress with retry
 • Pages (e.g. 1-3, 5), copies, paper size, fit / actual size / fill, 2 or 4 pages per sheet
 • Two-sided printing on printers with a duplex unit
 • Colour printing on PostScript and IPP colour printers
@@ -46,8 +50,13 @@ PrintScan Pro is free with no ads. If it helps you, you can support it with an o
 
 **Release notes (What's new)** for 1.7.0 (use this):
 ```
-• ID card copies: new image clean-up options (Clean, Gray, B&W) with sharper, higher-resolution output
-• Optional AI 4× clean-up for blurry card photos — runs on your phone, free and offline, nothing is uploaded
+• Scan-first home with bottom navigation: Scan, Files, Print, Settings
+• Document manager: search, sort, grid/list, folders, tags, multi-select
+• Page tools: reorder, delete, append, merge, export PDF/JPG/ZIP
+• Offline OCR: extract text, copy or export .txt; search inside documents
+• Redesigned print screen: preview, filmstrip, settings and live job sheet
+• Crash-safe print journal, per-printer queue, accessible crop sliders
+• ID card 4× AI clean-up (on-device)
 ```
 
 **Release notes (What's new)** for 1.6.2:
@@ -96,8 +105,13 @@ Release notes for 1.3.0 (GitHub history):
 
 **Release notes (ur) for 1.7.0:**
 ```
-• شناختی کارڈ کاپیاں: صفائی کے نئے آپشن (صاف، گرے، سیاہ و سفید) اور زیادہ واضح آؤٹ پٹ
-• دھندلی تصویروں کے لیے اختیاری اے آئی 4× صفائی — آپ کے فون پر، مفت اور آف لائن
+• اسکین فرسٹ ہوم اور نیچے نیویگیشن: اسکین، فائلیں، پرنٹ، سیٹنگز
+• ڈاکومنٹ مینیجر: تلاش، ترتیب، گرڈ/فہرست، فولڈر، ٹیگ، ملٹی سلیکٹ
+• صفحہ ٹولز: ترتیب بدلیں، ڈیلیٹ، شامل، ضم، PDF/JPG/ZIP ایکسپورٹ
+• آف لائن OCR: متن نکالیں، کاپی یا .txt ایکسپورٹ؛ دستاویز کے اندر تلاش
+• نیا پرنٹ اسکرین: پیش نظارہ، فلم اسٹرپ، سیٹنگز اور لائیو جاب شیٹ
+• محفوظ پرنٹ جرنل، فی پرنٹر قطار، قابلِ رسائی کراپ سلائیڈر
+• شناختی کارڈ 4× AI صفائی (فون پر)
 ```
 
 **App name:** `پرنٹ اسکین پرو: اسکین اور پرنٹ`
@@ -114,6 +128,9 @@ Release notes for 1.3.0 (GitHub history):
 • کراپ، گھمائیں، اور صفائی کے فلٹر (بلیک اینڈ وائٹ، گرے، رنگین)
 • کئی صفحات ایک PDF میں؛ گیلری سے تصاویر بھی
 • اسکین صرف آپ کے فون پر رہتے ہیں: "میرے اسکین" میں پرنٹ، شیئر، محفوظ یا نام تبدیل کریں
+• ڈاکومنٹ مینیجر: تلاش، فولڈر، ٹیگ، گرڈ/فہرست، اور ایک ساتھ شیئر/پرنٹ/ضم/منتقل/ڈیلیٹ
+• PDF صفحہ ٹولز: ترتیب، ڈیلیٹ، شامل، ضم، اور PDF/JPG/ZIP ایکسپورٹ
+• آف لائن OCR: اسکین کا متن نکالیں، کاپی کریں یا .txt ایکسپورٹ کریں
 
 پرنٹ
 • PDF، تصاویر، ٹیکسٹ اور اسکین پرنٹ کریں
@@ -143,7 +160,7 @@ Release notes for 1.3.0 (GitHub history):
 - **Website:** https://muhammadusamataj.github.io
 - **Contact e-mail:** bestfanpage0868@gmail.com
 - **Graphics:** `icon-512.png`, `feature-graphic-1024x500.png` (this folder)
-- **Phone screenshots:** at least 2 (recommended 4–8), 1080×1920 or similar; take them on a phone: Home, Scanner, My scans, Print with preview, Add printer, Settings (Urdu).
+- **Phone screenshots:** at least 2 (recommended 4–8), 1080×1920 or similar; take them on a phone: Home, Scanner, My scans, Print with preview, Add printer, Settings (Urdu). **The screenshots in this folder show the pre-1.7 UI** (old home screen); retake them after the 1.7 redesign: Scan home, Files manager, Document detail, Print preview, Print settings sheet, Settings (English + Urdu).
 
 ## Data safety — additions for 1.3.0
 - The app itself still collects only the optional, consent-based usage data described in docs/play-store-release.md.
@@ -157,4 +174,36 @@ Release notes for 1.3.0 (GitHub history):
   the developer never receives the files. The Google account e-mail is shown in the app but stays on the phone.
 - **Support tips:** payment is handled by Google Play; the app does not receive payment details and sends nothing
   to the developer (*Financial info / Purchase history*: not collected).
+
+## GitHub release (github flavor) — 1.7.0
+
+**Title:** PrintScan Pro 1.7.0
+
+**APK asset name (the in-app updater looks for exactly this pattern):** `UniversalPrint-1.7.0-github.apk`
+
+```markdown
+## PrintScan Pro 1.7.0
+
+### New
+- Scan-first home with 4-tab navigation (Scan, Files, Print, Settings) and a branded teal/slate Material 3 theme (light/dark, English/Urdu RTL).
+- Files is now a document manager: search (name, tags and OCR text), sort by date/name/size, grid/list, folders and tags, multi-select batch share/print/merge/move/delete.
+- Document detail: page thumbnails, pinch-to-zoom preview, filmstrip, reorder/delete pages, append a scan, merge another PDF, export PDF/JPG/ZIP.
+- Offline OCR (ML Kit): extract text, select/copy it, export as .txt; the text is indexed for search.
+- Redesigned print screen: full preview with zoom, page filmstrip, sticky printer/paper/copies bar, advanced settings in a bottom sheet, and a live print-job sheet with progress, cancel, remote cancel and retry.
+- Crash-safe print journal (unfinished jobs are shown as unconfirmed after a restart) and per-printer queue serialization.
+- Accessible crop controls: edge sliders plus descriptions on the crop area and rotate buttons.
+- ID card copies: Clean/Gray/B&W and optional on-device AI 4× clean-up; editable templates.
+
+### Notes
+- OCR covers Latin/English text; ML Kit has no Urdu/Arabic-script recognizer.
+- Physical printer output still needs testing with your own printer.
+
+**APK:** `UniversalPrint-1.7.0-github.apk`
+```
+
+Upload with:
+```sh
+gh release create v1.7.0 UniversalPrint-1.7.0-github.apk --title "PrintScan Pro 1.7.0" --notes-file release-notes-1.7.0.md
+```
+(or Draft a new release in the GitHub web UI and attach the renamed APK)
 
