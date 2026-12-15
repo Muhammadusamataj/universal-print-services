@@ -79,6 +79,7 @@ class MainActivity : ComponentActivity() {
         playUpdates = PlayUpdates(this)
         DriveBackup.schedule(applicationContext) // uploads scans still waiting from last time (if backup is on)
         initSupport(this) // Play build: connects Google Play Billing for optional tips; nothing in the GitHub build
+        initProBilling() // Dormant while PRO_ENABLED is false: no BillingClient, no product query
         shared = sharedUri(intent)
         val store = PrinterStore(applicationContext)
         setContent { AppTheme { App(store, shared, onSharedConsumed = { shared = null }) } }
@@ -184,6 +185,8 @@ private fun App(store: PrinterStore, sharedUri: Uri?, onSharedConsumed: () -> Un
     LaunchedEffect(Unit) {
         // A job left RUNNING by a previous process is unconfirmed, not a silent retry.
         PrintJobJournal(ctx).markStaleUnknown()
+        // Pro is dormant today, but the install time is recorded once now so grandfathering can work later.
+        runCatching { EntitlementStore(ctx).ensureFirstInstall() }
         Discovery.scan(ctx).collect { f ->
             if (found.none { it.host == f.host && it.serviceType == f.serviceType }) found += f
         }

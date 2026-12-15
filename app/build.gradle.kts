@@ -45,6 +45,10 @@ android {
         resourceConfigurations += listOf("en", "ur")
         buildConfigField("String", "ANALYTICS_URL", "\"$analyticsUrl\"")
         buildConfigField("String", "GITHUB_REPO", "\"$githubRepo\"")
+        // Dormant Pro entitlement switch: the app is completely free while this is false.
+        buildConfigField("boolean", "PRO_ENABLED", "false")
+        // Installs before this instant can keep a legacy Pro feature; 0 = no grandfathering.
+        buildConfigField("long", "LEGACY_CUTOFF_EPOCH_MS", "0L")
     }
     // github: sideloaded APK that updates itself from GitHub Releases.
     // play:   Google Play build; Play forbids self-updating, so the updater and install permission are absent.
@@ -93,6 +97,7 @@ android {
     }
 }
 dependencies {
+    testImplementation("junit:junit:4.13.2")
     androidTestImplementation("androidx.test:runner:1.6.2")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
     androidTestImplementation("androidx.test.uiautomator:uiautomator:2.3.0")
