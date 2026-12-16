@@ -81,7 +81,7 @@ fun PrintHomeScreen(
     LazyColumn(
         Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
             Card(
@@ -90,6 +90,7 @@ fun PrintHomeScreen(
                     containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = MaterialTheme.colorScheme.onPrimary,
                 ) else CardDefaults.cardColors(),
+                border = if (selected != null) null else hairlineBorder(),
             ) {
                 Row(
                     Modifier.padding(horizontal = 20.dp, vertical = 18.dp),
@@ -146,7 +147,7 @@ fun PrintHomeScreen(
 
         item { Text(stringResource(R.string.my_printers), style = MaterialTheme.typography.titleMedium) }
         if (printers.isEmpty()) item {
-            Card(Modifier.fillMaxWidth()) {
+            Card(Modifier.fillMaxWidth(), border = hairlineBorder()) {
                 Column(
                     Modifier.fillMaxWidth().padding(20.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -166,6 +167,7 @@ fun PrintHomeScreen(
                 Modifier.fillMaxWidth().clickable { onSelect(p) },
                 colors = if (isSel) CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
                 else CardDefaults.cardColors(),
+                border = hairlineBorder(),
             ) {
                 Row(
                     Modifier.padding(start = 16.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
@@ -187,16 +189,15 @@ fun PrintHomeScreen(
                             },
                         )
                         Text(
-                            listOfNotNull(
-                                how,
-                                if (isSel) stringResource(R.string.printer_selected) else null,
-                                if (isDefault) stringResource(R.string.default_label) else null,
-                                statuses[p.endpoint.id],
-                            ).joinToString(" · "),
+                            listOfNotNull(how, statuses[p.endpoint.id]).joinToString(" · "),
                             style = MaterialTheme.typography.bodySmall,
-                            maxLines = 2,
+                            maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
+                        if (isSel || isDefault) Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            if (isSel) StatusBadge(stringResource(R.string.printer_selected), BadgeTone.GREEN)
+                            if (isDefault) StatusBadge(stringResource(R.string.default_label), BadgeTone.BLUE)
+                        }
                     }
                     IconButton(onClick = { onToggleDefault(p) }) {
                         Icon(

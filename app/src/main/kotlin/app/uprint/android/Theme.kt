@@ -22,37 +22,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /**
- * Brand palette: deep teal for actions, slate neutrals for a calm document surface and amber for
- * warnings/highlights. Wallpaper-based dynamic colour stays available but is off by default so the
- * app keeps the same identity on every phone.
+ * Apple-inspired, high-contrast palette: pure-black AMOLED dark theme with elevated near-black
+ * cards and hairline borders, and an off-white light theme. The teal brand accent is kept.
  */
-private val Light = lightColorScheme(
-    primary = Color(0xFF0F766E),
-    onPrimary = Color.White,
-    primaryContainer = Color(0xFFCCFBF1),
-    onPrimaryContainer = Color(0xFF042F2E),
-    secondary = Color(0xFF475569),
-    onSecondary = Color.White,
-    secondaryContainer = Color(0xFFE2E8F0),
-    onSecondaryContainer = Color(0xFF1E293B),
-    tertiary = Color(0xFFB45309),
-    onTertiary = Color.White,
-    tertiaryContainer = Color(0xFFFEF3C7),
-    onTertiaryContainer = Color(0xFF78350F),
-    background = Color(0xFFF8FAFC),
-    onBackground = Color(0xFF0F172A),
-    surface = Color(0xFFFFFFFF),
-    onSurface = Color(0xFF0F172A),
-    surfaceVariant = Color(0xFFE2E8F0),
-    onSurfaceVariant = Color(0xFF475569),
-    outline = Color(0xFF94A3B8),
-    outlineVariant = Color(0xFFCBD5E1),
-    error = Color(0xFFB91C1C),
-    onError = Color.White,
-    errorContainer = Color(0xFFFEE2E2),
-    onErrorContainer = Color(0xFF7F1D1D),
-)
-
 private val Dark = darkColorScheme(
     primary = Color(0xFF5EEAD4),
     onPrimary = Color(0xFF042F2E),
@@ -60,27 +32,68 @@ private val Dark = darkColorScheme(
     onPrimaryContainer = Color(0xFFCCFBF1),
     secondary = Color(0xFF94A3B8),
     onSecondary = Color(0xFF0F172A),
-    secondaryContainer = Color(0xFF334155),
-    onSecondaryContainer = Color(0xFFE2E8F0),
+    secondaryContainer = Color(0xFF1C1C1E),
+    onSecondaryContainer = Color(0xFFE5E5EA),
     tertiary = Color(0xFFFCD34D),
-    onTertiary = Color(0xFF78350F),
-    tertiaryContainer = Color(0xFF92400E),
-    onTertiaryContainer = Color(0xFFFEF3C7),
-    background = Color(0xFF0B1220),
-    onBackground = Color(0xFFE2E8F0),
-    surface = Color(0xFF0F172A),
-    onSurface = Color(0xFFE2E8F0),
-    surfaceVariant = Color(0xFF1E293B),
-    onSurfaceVariant = Color(0xFF94A3B8),
-    outline = Color(0xFF64748B),
-    outlineVariant = Color(0xFF334155),
-    error = Color(0xFFFCA5A5),
-    onError = Color(0xFF7F1D1D),
-    errorContainer = Color(0xFF7F1D1D),
-    onErrorContainer = Color(0xFFFEE2E2),
+    onTertiary = Color(0xFF3B2F00),
+    tertiaryContainer = Color(0xFF3A2E00),
+    onTertiaryContainer = Color(0xFFFFF3C4),
+    background = Color(0xFF000000),
+    onBackground = Color(0xFFF5F5F7),
+    surface = Color(0xFF000000),
+    onSurface = Color(0xFFF5F5F7),
+    surfaceVariant = Color(0xFF1C1C1E),
+    onSurfaceVariant = Color(0xFFA1A1A6),
+    surfaceContainerLowest = Color(0xFF000000),
+    surfaceContainerLow = Color(0xFF0A0A0A),
+    surfaceContainer = Color(0xFF121212),
+    surfaceContainerHigh = Color(0xFF1C1C1E),
+    surfaceContainerHighest = Color(0xFF1C1C1E),
+    outline = Color(0xFF6E6E73),
+    outlineVariant = Color(0xFF2C2C2E),
+    error = Color(0xFFFF453A),
+    onError = Color(0xFF1A0000),
+    errorContainer = Color(0xFF3A0A08),
+    onErrorContainer = Color(0xFFFFDAD6),
+    inverseSurface = Color(0xFFF5F5F7),
+    inverseOnSurface = Color(0xFF1C1C1E),
+    inversePrimary = Color(0xFF0F766E),
+    scrim = Color(0xFF000000),
 )
 
-/** Tighter headings and slightly airier body text than the Material defaults. */
+private val Light = lightColorScheme(
+    primary = Color(0xFF0F766E),
+    onPrimary = Color.White,
+    primaryContainer = Color(0xFFCCFBF1),
+    onPrimaryContainer = Color(0xFF042F2E),
+    secondary = Color(0xFF52525B),
+    onSecondary = Color.White,
+    secondaryContainer = Color(0xFFF2F2F7),
+    onSecondaryContainer = Color(0xFF1C1C1E),
+    tertiary = Color(0xFFB45309),
+    onTertiary = Color.White,
+    tertiaryContainer = Color(0xFFFFF3C4),
+    onTertiaryContainer = Color(0xFF3B2F00),
+    background = Color(0xFFF7F7F5),
+    onBackground = Color(0xFF1C1C1E),
+    surface = Color(0xFFFFFFFF),
+    onSurface = Color(0xFF1C1C1E),
+    surfaceVariant = Color(0xFFF2F2F7),
+    onSurfaceVariant = Color(0xFF6E6E73),
+    surfaceContainerLowest = Color(0xFFFFFFFF),
+    surfaceContainerLow = Color(0xFFFCFCFA),
+    surfaceContainer = Color(0xFFF7F7F5),
+    surfaceContainerHigh = Color(0xFFF2F2F7),
+    surfaceContainerHighest = Color(0xFFFFFFFF),
+    outline = Color(0xFF8E8E93),
+    outlineVariant = Color(0xFFE5E5EA),
+    error = Color(0xFFD70015),
+    onError = Color.White,
+    errorContainer = Color(0xFFFFE5E5),
+    onErrorContainer = Color(0xFF410002),
+)
+
+/** Crisp, high-contrast type with tight headings. */
 private val AppTypography = Typography(
     headlineMedium = TextStyle(fontWeight = FontWeight.Bold, fontSize = 28.sp, lineHeight = 36.sp, letterSpacing = (-0.5).sp),
     headlineSmall = TextStyle(fontWeight = FontWeight.Bold, fontSize = 24.sp, lineHeight = 30.sp, letterSpacing = (-0.25).sp),
@@ -103,10 +116,13 @@ private val AppShapes = Shapes(
     extraLarge = RoundedCornerShape(28.dp),
 )
 
-/** Light/dark follows the phone; [dynamicColor] opts into the wallpaper palette on Android 12+. */
+/**
+ * [darkTheme] null follows the phone; [dynamicColor] opts into the wallpaper palette on Android 12+.
+ * Dynamic colour is off by default so the AMOLED/off-white identity is the same on every phone.
+ */
 @Composable
-fun AppTheme(dynamicColor: Boolean = false, content: @Composable () -> Unit) {
-    val dark = isSystemInDarkTheme()
+fun AppTheme(darkTheme: Boolean? = null, dynamicColor: Boolean = false, content: @Composable () -> Unit) {
+    val dark = darkTheme ?: isSystemInDarkTheme()
     val ctx = LocalContext.current
     val scheme = when {
         dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->

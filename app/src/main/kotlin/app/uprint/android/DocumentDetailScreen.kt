@@ -312,7 +312,7 @@ fun DocumentDetailScreen(
 
         if (busy != null) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
+                SmoothLinearProgress(progress, Modifier.fillMaxWidth())
                 Text("$busy ${(progress * 100).toInt()}%", style = MaterialTheme.typography.bodySmall)
             }
         }
@@ -363,7 +363,7 @@ fun DocumentDetailScreen(
         ) {
             Text(stringResource(R.string.ocr_title), style = MaterialTheme.typography.titleLarge)
             if (ocrRunning) {
-                LinearProgressIndicator(progress = { ocrProgress }, modifier = Modifier.fillMaxWidth())
+                SmoothLinearProgress(ocrProgress, Modifier.fillMaxWidth())
                 Text(
                     stringResource(R.string.ocr_running) + " " + (ocrProgress * 100).toInt() + "%",
                     style = MaterialTheme.typography.bodySmall,

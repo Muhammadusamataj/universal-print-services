@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -40,7 +41,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 @Composable
-fun SettingsScreen(s: Settings) {
+fun SettingsScreen(s: Settings, appearance: AppearanceStore, themeMode: ThemeMode) {
     val ctx = LocalContext.current
     val appSettings = remember { AppSettings(ctx) }
     val analytics = remember { Analytics(ctx) }
@@ -56,6 +57,45 @@ fun SettingsScreen(s: Settings) {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        Text(stringResource(R.string.updates_title), style = MaterialTheme.typography.titleMedium)
+        when {
+            !BuildConfig.UPDATES_ENABLED -> Text(stringResource(R.string.updates_play), style = MaterialTheme.typography.bodySmall)
+            !updater.enabled -> Text(stringResource(R.string.updates_not_configured), style = MaterialTheme.typography.bodySmall)
+            else -> OutlinedButton(onClick = {
+                scope.launch {
+                    info = null
+                    runCatching { updater.check(force = true) }
+                        .onSuccess { u -> if (u == null) info = ctx.getString(R.string.up_to_date) else manualUpdate = u }
+                        .onFailure { info = ctx.getString(R.string.update_failed, it.message) }
+                }
+            }) { Text(stringResource(R.string.check_updates)) }
+        }
+
+        HorizontalDivider()
+        DriveBackupSettings()
+
+        if (BuildConfig.SUPPORT_ENABLED) { HorizontalDivider(); SupportSection() }
+
+        HorizontalDivider()
+        Text(stringResource(R.string.appearance_title), style = MaterialTheme.typography.titleMedium)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ThemeMode.entries.forEach { mode ->
+                FilterChip(themeMode == mode, { scope.launch { appearance.set(mode) } }, { Text(stringResource(themeLabel(mode))) })
+            }
+        }
+
+        HorizontalDivider()
+        Text(stringResource(R.string.language_title), style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.language_body), style = MaterialTheme.typography.bodySmall)
+        if (Build.VERSION.SDK_INT >= 33) OutlinedButton(onClick = {
+            ctx.startActivity(Intent(android.provider.Settings.ACTION_APP_LOCALE_SETTINGS, Uri.parse("package:${ctx.packageName}")))
+        }) { Text(stringResource(R.string.open_language)) }
+
+        HorizontalDivider()
+        Text(stringResource(R.string.about_title), style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.about_body, BuildConfig.VERSION_NAME), style = MaterialTheme.typography.bodySmall)
+
+        HorizontalDivider()
         Text(stringResource(R.string.data_title), style = MaterialTheme.typography.titleMedium)
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.data_switch), Modifier.weight(1f))
@@ -79,37 +119,6 @@ fun SettingsScreen(s: Settings) {
                 Text(stringResource(R.string.data_delete))
             }
         }
-
-        HorizontalDivider()
-        Text(stringResource(R.string.updates_title), style = MaterialTheme.typography.titleMedium)
-        when {
-            !BuildConfig.UPDATES_ENABLED -> Text(stringResource(R.string.updates_play), style = MaterialTheme.typography.bodySmall)
-            !updater.enabled -> Text(stringResource(R.string.updates_not_configured), style = MaterialTheme.typography.bodySmall)
-            else -> OutlinedButton(onClick = {
-                scope.launch {
-                    info = null
-                    runCatching { updater.check(force = true) }
-                        .onSuccess { u -> if (u == null) info = ctx.getString(R.string.up_to_date) else manualUpdate = u }
-                        .onFailure { info = ctx.getString(R.string.update_failed, it.message) }
-                }
-            }) { Text(stringResource(R.string.check_updates)) }
-        }
-
-        HorizontalDivider()
-        DriveBackupSettings()
-
-        if (BuildConfig.SUPPORT_ENABLED) { HorizontalDivider(); SupportSection() }
-
-        HorizontalDivider()
-        Text(stringResource(R.string.language_title), style = MaterialTheme.typography.titleMedium)
-        Text(stringResource(R.string.language_body), style = MaterialTheme.typography.bodySmall)
-        if (Build.VERSION.SDK_INT >= 33) OutlinedButton(onClick = {
-            ctx.startActivity(Intent(android.provider.Settings.ACTION_APP_LOCALE_SETTINGS, Uri.parse("package:${ctx.packageName}")))
-        }) { Text(stringResource(R.string.open_language)) }
-
-        HorizontalDivider()
-        Text(stringResource(R.string.about_title), style = MaterialTheme.typography.titleMedium)
-        Text(stringResource(R.string.about_body, BuildConfig.VERSION_NAME), style = MaterialTheme.typography.bodySmall)
 
         info?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
     }
@@ -152,8 +161,7 @@ fun SettingsScreen(s: Settings) {
 
 /** GitHub build only: checks Releases at most twice a day and offers the newer APK. */
 @Composable
-fun GithubUpdatePrompt() {
-    val ctx = LocalContext.current
+fun GithubUpdatePrompt() {    val ctx = LocalContext.current
     val updater = remember { Updater(ctx) }
     var available by remember { mutableStateOf<UpdateInfo?>(null) }
     LaunchedEffect(Unit) {
@@ -206,4 +214,10 @@ fun UpdateDialog(u: UpdateInfo, onDismiss: () -> Unit) {
             TextButton(enabled = progress == null, onClick = onDismiss) { Text(stringResource(R.string.later)) }
         },
     )
+}
+
+private fun themeLabel(m: ThemeMode): Int = when (m) {
+    ThemeMode.SYSTEM -> R.string.theme_system
+    ThemeMode.LIGHT -> R.string.theme_light
+    ThemeMode.DARK -> R.string.theme_dark
 }

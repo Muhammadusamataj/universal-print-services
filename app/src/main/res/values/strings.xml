@@ -472,4 +472,10 @@
     <string name="position_x">X</string>
     <string name="position_y">Y</string>
     <string name="annotation_size">Size</string>
+
+    <!-- Appearance -->
+    <string name="appearance_title">Appearance</string>
+    <string name="theme_system">System</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
 </resources>

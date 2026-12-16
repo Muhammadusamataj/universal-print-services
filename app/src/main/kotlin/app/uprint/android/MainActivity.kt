@@ -15,6 +15,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -34,9 +35,11 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -82,7 +85,18 @@ class MainActivity : ComponentActivity() {
         initProBilling() // Dormant while PRO_ENABLED is false: no BillingClient, no product query
         shared = sharedUri(intent)
         val store = PrinterStore(applicationContext)
-        setContent { AppTheme { App(store, shared, onSharedConsumed = { shared = null }) } }
+        setContent {
+            val appearance = remember { AppearanceStore(this) }
+            val themeMode by appearance.mode.collectAsState(initial = ThemeMode.SYSTEM)
+            val dark = when (themeMode) {
+                ThemeMode.SYSTEM -> isSystemInDarkTheme()
+                ThemeMode.LIGHT -> false
+                ThemeMode.DARK -> true
+            }
+            AppTheme(darkTheme = dark) {
+                App(store, shared, appearance, themeMode, onSharedConsumed = { shared = null })
+            }
+        }
     }
 
     // launchMode=singleTop: sharing a file while the app is open arrives here instead of being lost.
@@ -129,7 +143,7 @@ private val appTabs = listOf(
 private val topLevelRoutes = appTabs.map { it.route }.toSet()
 
 @Composable
-private fun App(store: PrinterStore, sharedUri: Uri?, onSharedConsumed: () -> Unit) {
+private fun App(store: PrinterStore, sharedUri: Uri?, appearance: AppearanceStore, themeMode: ThemeMode, onSharedConsumed: () -> Unit) {
     val ctx = LocalContext.current
     val appSettings = remember { AppSettings(ctx) }
     val analytics = remember { Analytics(ctx) }
@@ -327,7 +341,7 @@ private fun App(store: PrinterStore, sharedUri: Uri?, onSharedConsumed: () -> Un
                     onDismissService = { PrintServiceState.dismiss(ctx); serviceOn = true },
                 )
             }
-            composable(Routes.SETTINGS) { SettingsScreen(s) }
+            composable(Routes.SETTINGS) { SettingsScreen(s, appearance, themeMode) }
             composable(Routes.PRINT_DOC) {
                 PrintScreen(selected, file, onPick = { file = it })
             }
@@ -422,37 +436,50 @@ private fun AppTopBar(route: String?, editingPrinter: Boolean, documentTitle: St
     val baseTitle = stringResource(titleRes)
     val title = if (route == Routes.DOCUMENT_PATTERN && documentTitle != null) documentTitle else baseTitle
     val isTop = route == null || route in topLevelRoutes
-    TopAppBar(
-        title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        navigationIcon = {
-            if (!isTop) IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
-            }
-        },
-        actions = {
-            if (route == Routes.SCAN) IconButton(onClick = onHistory) {
-                Icon(Icons.AutoMirrored.Filled.List, stringResource(R.string.history))
-            }
-        },
-        colors = TopAppBarDefaults.topAppBarColors(
-            containerColor = MaterialTheme.colorScheme.background,
-            scrolledContainerColor = MaterialTheme.colorScheme.surface,
-            titleContentColor = MaterialTheme.colorScheme.onBackground,
-        ),
-    )
+    Column {
+        TopAppBar(
+            title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            navigationIcon = {
+                if (!isTop) IconButton(onClick = onBack) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
+                }
+            },
+            actions = {
+                if (route == Routes.SCAN) IconButton(onClick = onHistory) {
+                    Icon(Icons.AutoMirrored.Filled.List, stringResource(R.string.history))
+                }
+            },
+            colors = TopAppBarDefaults.topAppBarColors(
+                containerColor = MaterialTheme.colorScheme.background,
+                scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                titleContentColor = MaterialTheme.colorScheme.onBackground,
+            ),
+        )
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+    }
 }
 
 @Composable
 private fun AppBottomBar(currentRoute: String?, onSelect: (String) -> Unit) {
-    NavigationBar(containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 3.dp) {
-        appTabs.forEach { tab ->
-            NavigationBarItem(
-                selected = currentRoute == tab.route,
-                onClick = { onSelect(tab.route) },
-                icon = { Icon(painterResource(tab.icon), null, Modifier.size(22.dp)) },
-                label = { Text(stringResource(tab.label), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                alwaysShowLabel = true,
-            )
+    Column {
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer, tonalElevation = 0.dp) {
+            appTabs.forEach { tab ->
+                NavigationBarItem(
+                    selected = currentRoute == tab.route,
+                    onClick = { onSelect(tab.route) },
+                    icon = { Icon(painterResource(tab.icon), null, Modifier.size(22.dp)) },
+                    label = { Text(stringResource(tab.label), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    alwaysShowLabel = true,
+                    colors = NavigationBarItemDefaults.colors(
+                        selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        selectedTextColor = MaterialTheme.colorScheme.primary,
+                        indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    ),
+                )
+            }
         }
     }
 }

@@ -471,4 +471,10 @@
     <string name="position_x">X</string>
     <string name="position_y">Y</string>
     <string name="annotation_size">سائز</string>
+
+    <!-- Appearance -->
+    <string name="appearance_title">ظاہری شکل</string>
+    <string name="theme_system">سسٹم</string>
+    <string name="theme_light">لائٹ</string>
+    <string name="theme_dark">ڈارک</string>
 </resources>

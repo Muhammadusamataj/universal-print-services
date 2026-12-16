@@ -121,7 +121,7 @@ fun ScanHomeScreen(
 
 @Composable
 private fun QuickActionCard(icon: Int, title: String, subtitle: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    ElevatedCard(modifier.heightIn(min = 118.dp).clickable(onClick = onClick)) {
+    Card(modifier.heightIn(min = 118.dp).clickable(onClick = onClick), border = hairlineBorder()) {
         Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Icon(painterResource(icon), null, Modifier.size(28.dp), tint = MaterialTheme.colorScheme.primary)
             Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -138,7 +138,7 @@ private fun QuickActionCard(icon: Int, title: String, subtitle: String, modifier
 
 @Composable
 private fun RecentScanRow(scan: SavedScan, onClick: () -> Unit) {
-    Card(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
+    Card(Modifier.fillMaxWidth().clickable(onClick = onClick), border = hairlineBorder()) {
         Row(
             Modifier.padding(10.dp),
             verticalAlignment = Alignment.CenterVertically,

@@ -229,9 +229,9 @@ fun DocumentManagerScreen(
                 visible.isEmpty() -> EmptyState(R.drawable.ic_folder, stringResource(R.string.no_results), stringResource(R.string.no_results_hint))
                 state.grid -> LazyVerticalGrid(
                     columns = GridCells.Fixed(2),
-                    contentPadding = PaddingValues(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    contentPadding = PaddingValues(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     gridItems(visible, key = { it.file.path }) { s ->
                         ScanGridCard(s, state.metaOf(s), state.hasOcr(s), state.isSelected(s), state.selecting,
@@ -241,8 +241,8 @@ fun DocumentManagerScreen(
                     }
                 }
                 else -> LazyColumn(
-                    contentPadding = PaddingValues(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    contentPadding = PaddingValues(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     items(visible, key = { it.file.path }) { s ->
                         ScanListCard(s, state.metaOf(s), state.hasOcr(s), state.isSelected(s), state.selecting,
@@ -392,6 +392,7 @@ private fun ScanListCard(
     Card(
         Modifier.fillMaxWidth().combinedClickable(onClick = onClick, onLongClick = onLong),
         colors = if (selected) CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer) else CardDefaults.cardColors(),
+        border = hairlineBorder(),
     ) {
         Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             if (selecting) Checkbox(selected, onCheckedChange = null)
@@ -409,15 +410,21 @@ private fun ScanListCard(
                 val extra = listOfNotNull(
                     meta.folder,
                     meta.tags.joinToString(" ") { "#$it" }.takeIf { it.isNotEmpty() },
-                    if (hasOcr) "OCR" else null,
                 ).joinToString(" • ")
-                if (extra.isNotEmpty()) Text(
-                    extra,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                if (extra.isNotEmpty() || hasOcr) Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (extra.isNotEmpty()) Text(
+                        extra,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    if (hasOcr) StatusBadge("OCR", BadgeTone.BLUE)
+                }
             }
             if (!selecting) ItemMenu(onMenu)
         }
@@ -439,6 +446,7 @@ private fun ScanGridCard(
     Card(
         Modifier.fillMaxWidth().combinedClickable(onClick = onClick, onLongClick = onLong),
         colors = if (selected) CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer) else CardDefaults.cardColors(),
+        border = hairlineBorder(),
     ) {
         Column {
             Box {
@@ -457,15 +465,21 @@ private fun ScanGridCard(
                 val extra = listOfNotNull(
                     meta.folder,
                     meta.tags.joinToString(" ") { "#$it" }.takeIf { it.isNotEmpty() },
-                    if (hasOcr) "OCR" else null,
                 ).joinToString(" • ")
-                if (extra.isNotEmpty()) Text(
-                    extra,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                if (extra.isNotEmpty() || hasOcr) Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (extra.isNotEmpty()) Text(
+                        extra,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    if (hasOcr) StatusBadge("OCR", BadgeTone.BLUE)
+                }
             }
         }
     }

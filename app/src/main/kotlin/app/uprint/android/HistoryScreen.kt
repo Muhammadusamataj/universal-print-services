@@ -70,9 +70,9 @@ fun HistoryScreen() {
             stringResource(R.string.history_empty),
             stringResource(R.string.history_note),
         )
-        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             items(entries) { e ->
-                Card(Modifier.fillMaxWidth()) {
+                Card(Modifier.fillMaxWidth(), border = hairlineBorder()) {
                     Column(Modifier.padding(12.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
@@ -82,10 +82,9 @@ fun HistoryScreen() {
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
-                            Text(
+                            StatusBadge(
                                 stringResource(if (e.success) R.string.history_ok else R.string.history_fail),
-                                color = if (e.success) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
-                                style = MaterialTheme.typography.labelMedium,
+                                if (e.success) BadgeTone.GREEN else BadgeTone.AMBER,
                             )
                         }
                         Text(
