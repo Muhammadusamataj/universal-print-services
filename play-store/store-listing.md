@@ -48,7 +48,17 @@ Your documents go only from your phone to your printer. Scans are kept on your p
 PrintScan Pro is free with no ads. If it helps you, you can support it with an optional tip in Settings.
 ```
 
-**Release notes (What's new)** for 1.7.0 (use this):
+**Release notes (What's new)** for 1.8.0 (use this):
+```
+• New AMOLED pure-black dark theme, off-white light mode and a System/Light/Dark switch
+• Apple-inspired polish: hairline cards, pill badges, smoother progress, 4-tab navigation
+• Scan-first home with quick scan, ID card and import actions
+• Document manager: search, sort, folders, tags, grid/list, multi-select batch actions
+• Page tools, offline OCR, e-signatures and pen/text markup
+• Redesigned print screen with preview sheet and live job progress + retry
+```
+
+**Release notes (What's new)** for 1.7.0:
 ```
 • Scan-first home with bottom navigation: Scan, Files, Print, Settings
 • Document manager: search, sort, grid/list, folders, tags, multi-select
@@ -102,6 +112,16 @@ Release notes for 1.3.0 (GitHub history):
 ```
 
 ## Urdu (ur) — add as a translation
+
+**Release notes (ur) for 1.8.0:**
+```
+• نیا AMOLED خالص سیاہ ڈارک تھیم، آف وائٹ لائٹ موڈ اور سسٹم/لائٹ/ڈارک سوئچ
+• ایپل جیسی صفائی: ہیئر لائن کارڈز، پِل بیجز، ہموار پروگریس، 4 ٹیب نیویگیشن
+• اسکین فرسٹ ہوم: فوری اسکین، شناختی کارڈ اور امپورٹ
+• ڈاکومنٹ مینیجر: تلاش، ترتیب، فولڈر، ٹیگ، گرڈ/فہرست، ملٹی سلیکٹ
+• صفحہ ٹولز، آف لائن OCR، سائن اور پین/متن نشان زدگی
+• نیا پرنٹ اسکرین: پیش نظارہ شیٹ اور لائیو جاب پروگریس + دوبارہ کوشش
+```
 
 **Release notes (ur) for 1.7.0:**
 ```
