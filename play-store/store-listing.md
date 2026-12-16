@@ -48,7 +48,15 @@ Your documents go only from your phone to your printer. Scans are kept on your p
 PrintScan Pro is free with no ads. If it helps you, you can support it with an optional tip in Settings.
 ```
 
-**Release notes (What's new)** for 1.8.0 (use this):
+**Release notes (What's new)** for 1.8.1 (use this):
+```
+• New AMOLED pure-black dark theme, off-white light mode and a System/Light/Dark switch in Settings
+• Apple-inspired polish: hairline card borders, pill status badges and smoother progress bars
+• Higher-contrast text, clearer selected states and improved readability in both themes
+• Usage data settings moved to the bottom of Settings
+```
+
+**Release notes (What's new)** for 1.8.0:
 ```
 • New AMOLED pure-black dark theme, off-white light mode and a System/Light/Dark switch
 • Apple-inspired polish: hairline cards, pill badges, smoother progress, 4-tab navigation
@@ -112,6 +120,14 @@ Release notes for 1.3.0 (GitHub history):
 ```
 
 ## Urdu (ur) — add as a translation
+
+**Release notes (ur) for 1.8.1:**
+```
+• نیا AMOLED خالص سیاہ ڈارک تھیم، آف وائٹ لائٹ موڈ اور سیٹنگز میں سسٹم/لائٹ/ڈارک سوئچ
+• ایپل جیسی صفائی: ہیئر لائن کارڈ بارڈر، پِل اسٹیٹس بیجز اور ہموار پروگریس بار
+• زیادہ واضح متن، بہتر منتخب حالت اور دونوں تھیمز میں بہتر پڑھائی
+• استعمال کے ڈیٹا کی سیٹنگز اب سیٹنگز کے آخر میں
+```
 
 **Release notes (ur) for 1.8.0:**
 ```
