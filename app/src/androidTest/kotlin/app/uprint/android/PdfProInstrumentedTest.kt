@@ -8,6 +8,8 @@ import android.graphics.pdf.PdfDocument
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
+import com.tom_roush.pdfbox.cos.COSName
+import com.tom_roush.pdfbox.cos.COSStream
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.encryption.InvalidPasswordException
 import com.tom_roush.pdfbox.text.PDFTextStripper
@@ -90,6 +92,30 @@ class PdfProInstrumentedTest {
             assertTrue("compressed ${out.length()} should be < ${src.length()}", out.length() < src.length())
             PDFBoxResourceLoader.init(ctx)
             PDDocument.load(out).use { assertEquals(1, it.numberOfPages) }
+        } finally {
+            src.delete()
+            out.delete()
+        }
+    }
+
+    @Test
+    fun pdfAExportHasArchivalStructure() {
+        val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+        val src = File(ctx.cacheDir, "pdfa-src.pdf").apply { makePdf(this) }
+        val out = File(ctx.cacheDir, "pdfa-out.pdf")
+        try {
+            PdfPro.exportPdfA(ctx, src, out)
+            PDFBoxResourceLoader.init(ctx)
+            PDDocument.load(out).use { d ->
+                assertEquals(1, d.numberOfPages)
+                assertTrue("missing output intent", d.documentCatalog.outputIntents.isNotEmpty())
+                val meta = d.documentCatalog.metadata
+                assertTrue("missing XMP metadata", meta != null)
+                val xmp = meta.createInputStream().use { it.readBytes().toString(Charsets.UTF_8) }
+                assertTrue("missing pdfaid part: $xmp", xmp.contains("<pdfaid:part>2</pdfaid:part>"))
+                assertTrue("missing conformance: $xmp", xmp.contains("<pdfaid:conformance>B</pdfaid:conformance>"))
+                assertTrue("pages must be image-only", d.getPage(0).resources?.fontNames?.toList().isNullOrEmpty())
+            }
         } finally {
             src.delete()
             out.delete()

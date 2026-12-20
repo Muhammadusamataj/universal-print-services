@@ -3,9 +3,14 @@ package app.uprint.android
 import android.content.Context
 import android.graphics.Bitmap
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
+import com.tom_roush.pdfbox.cos.COSName
 import com.tom_roush.pdfbox.pdmodel.PDDocument
+import com.tom_roush.pdfbox.pdmodel.PDPage
+import com.tom_roush.pdfbox.pdmodel.PDPageContentStream
+import com.tom_roush.pdfbox.pdmodel.common.PDRectangle
 import com.tom_roush.pdfbox.pdmodel.encryption.AccessPermission
 import com.tom_roush.pdfbox.pdmodel.encryption.StandardProtectionPolicy
+import com.tom_roush.pdfbox.pdmodel.graphics.color.PDOutputIntent
 import com.tom_roush.pdfbox.pdmodel.graphics.image.JPEGFactory
 import com.tom_roush.pdfbox.pdmodel.graphics.image.PDImageXObject
 import java.io.File
@@ -75,5 +80,61 @@ internal object PdfPro {
             doc.save(out)
         }
         if (out.length() >= source.length()) source.copyTo(out, overwrite = true)
+    }
+
+    /**
+     * Writes an archival PDF/A-2b copy: every page becomes an opaque JPEG image (no fonts, no
+     * transparency), with an sRGB output intent and the XMP identification PDF/A requires.
+     * The structure is verified by tests; full conformance must be checked with veraPDF.
+     */
+    fun exportPdfA(ctx: Context, source: File, out: File, onProgress: (Float) -> Unit = {}) {
+        PDFBoxResourceLoader.init(ctx.applicationContext)
+        val pages = PdfTools.pageCount(source)
+        require(pages > 0) { "Empty document" }
+        val title = source.nameWithoutExtension
+            .replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+        PDDocument().use { doc ->
+            for (i in 0 until pages) {
+                val bmp = PdfTools.renderPage(source, i, 200)
+                try {
+                    val w = 595f
+                    val h = (w * bmp.height / bmp.width).coerceIn(200f, 2000f)
+                    val page = PDPage(PDRectangle(w, h))
+                    doc.addPage(page)
+                    val img = JPEGFactory.createFromImage(doc, bmp, 0.85f)
+                    PDPageContentStream(doc, page).use { cs -> cs.drawImage(img, 0f, 0f, w, h) }
+                } finally {
+                    bmp.recycle()
+                }
+                onProgress((i + 1f) / pages)
+            }
+            doc.documentInformation.title = title
+            doc.documentInformation.creator = "PrintScan Pro"
+            doc.documentInformation.producer = "PrintScan Pro"
+
+            val xmp = """<?xpacket begin="&#xFEFF;" id="W5M0MpCehiHzreSzNTczkc9d"?>
+<x:xmpmeta xmlns:x="adobe:ns:meta/">
+ <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+  <rdf:Description rdf:about="" xmlns:pdfaid="http://www.aiim.org/pdfa/ns/id/" xmlns:dc="http://purl.org/dc/elements/1.1/">
+   <pdfaid:part>2</pdfaid:part>
+   <pdfaid:conformance>B</pdfaid:conformance>
+   <dc:format>application/pdf</dc:format>
+   <dc:title><rdf:Alt><rdf:li xml:lang="x-default">$title</rdf:li></rdf:Alt></dc:title>
+  </rdf:Description>
+ </rdf:RDF>
+</x:xmpmeta>
+<?xpacket end="w"?>"""
+            val stream = doc.document.createCOSStream()
+            stream.setItem(COSName.TYPE, COSName.METADATA)
+            stream.setItem(COSName.SUBTYPE, COSName.getPDFName("XML"))
+            stream.createOutputStream().use { it.write(xmp.toByteArray(Charsets.UTF_8)) }
+            doc.documentCatalog.cosObject.setItem(COSName.METADATA, stream)
+
+            val intent = PDOutputIntent(doc, ctx.assets.open("icc/sRGB.icc"))
+            intent.info = "sRGB IEC61966-2.1"
+            intent.outputConditionIdentifier = "sRGB"
+            doc.documentCatalog.addOutputIntent(intent)
+            doc.save(out)
+        }
     }
 }

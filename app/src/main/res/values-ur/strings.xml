@@ -529,4 +529,5 @@
     <string name="tool_redact">ریڈیکٹ</string>
     <string name="annotation_width">چوڑائی</string>
     <string name="annotation_height">اونچائی</string>
+    <string name="export_pdfa">PDF/A آرکائیو ایکسپورٹ کریں</string>
 </resources>

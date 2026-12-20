@@ -530,4 +530,5 @@
     <string name="tool_redact">Redact</string>
     <string name="annotation_width">Width</string>
     <string name="annotation_height">Height</string>
+    <string name="export_pdfa">Export PDF/A archive</string>
 </resources>
