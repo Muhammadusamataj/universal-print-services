@@ -356,6 +356,9 @@
 
     <!-- Phase 1: navigation and scan-first home -->
     <string name="tab_scan">اسکین</string>
+    <string name="tab_home">ہوم</string>
+    <string name="tab_tools">ٹولز</string>
+    <string name="tab_printers">پرنٹرز</string>
     <string name="tab_files">فائلیں</string>
     <string name="tab_print">پرنٹ</string>
     <string name="tab_settings">سیٹنگز</string>
@@ -573,4 +576,12 @@
     <string name="dewarp_label">کتاب کے صفحے کا خم</string>
     <string name="dewarp_spine">درمیان (اسپائن)</string>
     <string name="dewarp_curve">خم</string>
+
+    <!-- Tools -->
+    <string name="tool_merge_title">PDFs ضم کریں</string>
+    <string name="tool_merge_body">کئی PDFs کو ایک دستاویز میں ملائیں</string>
+    <string name="tool_compress_title">PDF کا سائز کم کریں</string>
+    <string name="tool_compress_body">فائل چھوٹی کرنے کے لیے تصاویر دوبارہ کمپریس کریں</string>
+    <string name="tool_history_title">پرنٹ ہسٹری</string>
+    <string name="tool_history_body">پرانے پرنٹ جابز دیکھیں</string>
 </resources>

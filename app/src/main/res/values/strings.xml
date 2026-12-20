@@ -357,6 +357,9 @@
 
     <!-- Phase 1: navigation and scan-first home -->
     <string name="tab_scan">Scan</string>
+    <string name="tab_home">Home</string>
+    <string name="tab_tools">Tools</string>
+    <string name="tab_printers">Printers</string>
     <string name="tab_files">Files</string>
     <string name="tab_print">Print</string>
     <string name="tab_settings">Settings</string>
@@ -574,4 +577,12 @@
     <string name="dewarp_label">Book page curve</string>
     <string name="dewarp_spine">Spine</string>
     <string name="dewarp_curve">Curve</string>
+
+    <!-- Tools -->
+    <string name="tool_merge_title">Merge PDFs</string>
+    <string name="tool_merge_body">Combine several PDFs into one document</string>
+    <string name="tool_compress_title">Compress PDF</string>
+    <string name="tool_compress_body">Re-encode images to make the file smaller</string>
+    <string name="tool_history_title">Print history</string>
+    <string name="tool_history_body">See past print jobs</string>
 </resources>

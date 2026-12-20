@@ -21,8 +21,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
@@ -33,11 +36,13 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.HorizontalDivider
@@ -132,6 +137,7 @@ class MainActivity : ComponentActivity() {
 private object Routes {
     const val SCAN = "scan"
     const val FILES = "files"
+    const val TOOLS = "tools"
     const val PRINT_HOME = "print_home"
     const val SETTINGS = "settings"
     const val PRINT_DOC = "print_doc"
@@ -150,10 +156,10 @@ private fun documentRoute(path: String) = Routes.DOCUMENT + "/" + Uri.encode(pat
 private data class AppTab(val route: String, val label: Int, val icon: Int)
 
 private val appTabs = listOf(
-    AppTab(Routes.SCAN, R.string.tab_scan, R.drawable.ic_scan),
+    AppTab(Routes.SCAN, R.string.tab_home, R.drawable.ic_scan),
     AppTab(Routes.FILES, R.string.tab_files, R.drawable.ic_folder),
-    AppTab(Routes.PRINT_HOME, R.string.tab_print, R.drawable.ic_print),
-    AppTab(Routes.SETTINGS, R.string.tab_settings, R.drawable.ic_settings),
+    AppTab(Routes.TOOLS, R.string.tab_tools, R.drawable.ic_grid),
+    AppTab(Routes.PRINT_HOME, R.string.tab_printers, R.drawable.ic_print),
 )
 private val topLevelRoutes = appTabs.map { it.route }.toSet()
 
@@ -312,11 +318,11 @@ private fun App(store: PrinterStore, sharedUri: Uri?, appearance: AppearanceStor
                 editingPrinter = editing != null,
                 documentTitle = documentTitle,
                 onBack = { nav.navigateUp() },
-                onHistory = { nav.navigate(Routes.HISTORY) },
+                onSettings = { nav.navigate(Routes.SETTINGS) },
             )
         },
         bottomBar = {
-            if (route == null || route in topLevelRoutes) AppBottomBar(route) { navigateTop(it) }
+            if (route == null || route in topLevelRoutes) AppBottomBar(route, { navigateTop(it) }, onScan = scanNow)
         },
         containerColor = MaterialTheme.colorScheme.background,
     ) { pad ->
@@ -385,6 +391,7 @@ private fun App(store: PrinterStore, sharedUri: Uri?, appearance: AppearanceStor
                     onDismissService = { PrintServiceState.dismiss(ctx); serviceOn = true },
                 )
             }
+            composable(Routes.TOOLS) { ToolsScreen(onHistory = { nav.navigate(Routes.HISTORY) }) }
             composable(Routes.SETTINGS) { SettingsScreen(s, appearance, themeMode) }
             composable(Routes.PRINT_DOC) {
                 PrintScreen(selected, file, onPick = { file = it })
@@ -474,11 +481,12 @@ private fun App(store: PrinterStore, sharedUri: Uri?, appearance: AppearanceStor
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun AppTopBar(route: String?, editingPrinter: Boolean, documentTitle: String?, onBack: () -> Unit, onHistory: () -> Unit) {
+private fun AppTopBar(route: String?, editingPrinter: Boolean, documentTitle: String?, onBack: () -> Unit, onSettings: () -> Unit) {
     val titleRes = when (route) {
         Routes.SCAN -> R.string.app_name
         Routes.FILES -> R.string.my_scans
         Routes.PRINT_HOME, Routes.PRINT_DOC -> R.string.print_title
+        Routes.TOOLS -> R.string.tab_tools
         Routes.SETTINGS -> R.string.settings
         Routes.ADD_PRINTER -> if (editingPrinter) R.string.edit_printer else R.string.add_printer
         Routes.HISTORY -> R.string.history
@@ -501,8 +509,8 @@ private fun AppTopBar(route: String?, editingPrinter: Boolean, documentTitle: St
                 }
             },
             actions = {
-                if (route == Routes.SCAN) IconButton(onClick = onHistory) {
-                    Icon(Icons.AutoMirrored.Filled.List, stringResource(R.string.history))
+                if (route == Routes.SCAN) IconButton(onClick = onSettings) {
+                    Icon(Icons.Filled.Settings, stringResource(R.string.settings))
                 }
             },
             colors = TopAppBarDefaults.topAppBarColors(
@@ -516,28 +524,47 @@ private fun AppTopBar(route: String?, editingPrinter: Boolean, documentTitle: St
 }
 
 @Composable
-private fun AppBottomBar(currentRoute: String?, onSelect: (String) -> Unit) {
-    Column {
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer, tonalElevation = 0.dp) {
-            appTabs.forEach { tab ->
-                NavigationBarItem(
-                    selected = currentRoute == tab.route,
-                    onClick = { onSelect(tab.route) },
-                    icon = { Icon(painterResource(tab.icon), null, Modifier.size(22.dp)) },
-                    label = { Text(stringResource(tab.label), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    alwaysShowLabel = true,
-                    colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                        selectedTextColor = MaterialTheme.colorScheme.primary,
-                        indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    ),
-                )
+private fun AppBottomBar(currentRoute: String?, onSelect: (String) -> Unit, onScan: () -> Unit) {
+    Box(Modifier.fillMaxWidth()) {
+        Column {
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer, tonalElevation = 0.dp) {
+                AppTabItem(appTabs[0], currentRoute, onSelect)
+                AppTabItem(appTabs[1], currentRoute, onSelect)
+                Spacer(Modifier.weight(1f))
+                AppTabItem(appTabs[2], currentRoute, onSelect)
+                AppTabItem(appTabs[3], currentRoute, onSelect)
             }
         }
+        // Centred scan action overlapping the bar.
+        FloatingActionButton(
+            onClick = onScan,
+            modifier = Modifier.align(Alignment.TopCenter).offset(y = (-18).dp),
+            shape = CircleShape,
+            containerColor = MaterialTheme.colorScheme.primary,
+            contentColor = MaterialTheme.colorScheme.onPrimary,
+        ) {
+            Icon(painterResource(R.drawable.ic_scan), stringResource(R.string.quick_scan_title), Modifier.size(26.dp))
+        }
     }
+}
+
+@Composable
+private fun RowScope.AppTabItem(tab: AppTab, currentRoute: String?, onSelect: (String) -> Unit) {
+    NavigationBarItem(
+        selected = currentRoute == tab.route,
+        onClick = { onSelect(tab.route) },
+        icon = { Icon(painterResource(tab.icon), null, Modifier.size(22.dp)) },
+        label = { Text(stringResource(tab.label), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        alwaysShowLabel = true,
+        colors = NavigationBarItemDefaults.colors(
+            selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            selectedTextColor = MaterialTheme.colorScheme.primary,
+            indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        ),
+    )
 }
 
 @Composable
