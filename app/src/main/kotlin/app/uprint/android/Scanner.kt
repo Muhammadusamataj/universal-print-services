@@ -63,10 +63,12 @@ data class ScanMeta(val folder: String? = null, val tags: List<String> = emptyLi
 class ScanStore(private val ctx: Context) {
     val dir: File get() = File(ctx.filesDir, "scans").apply { mkdirs(); File(this, ".thumbs").mkdirs() }
 
-    fun list(): List<SavedScan> {
+    fun list(limit: Int? = null): List<SavedScan> {
         runCatching { recoverLeftovers() }.onFailure { Log.w(TAG, "recover failed", it) }
-        return dir.listFiles { f -> f.isFile && f.extension == "pdf" }.orEmpty()
-            .sortedByDescending { it.lastModified() }.map { SavedScan(it, pageCount(it)) }
+        val files = dir.listFiles { f -> f.isFile && f.extension == "pdf" }.orEmpty()
+            .sortedByDescending { it.lastModified() }
+        // Only open as many PDFs as the caller needs (the home screen wants the newest few).
+        return (if (limit != null) files.take(limit) else files).map { SavedScan(it, pageCount(it)) }
     }
 
     /** Where the ML Kit scanner writes its results (inside this app's cache). */

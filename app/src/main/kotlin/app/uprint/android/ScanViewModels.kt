@@ -22,7 +22,7 @@ class ScanHomeViewModel(app: Application) : AndroidViewModel(app) {
 
     fun refresh() = viewModelScope.launch {
         _recent.value = withContext(Dispatchers.IO) {
-            runCatching { store.list().take(RECENT_LIMIT) }.getOrDefault(emptyList())
+            runCatching { store.list(RECENT_LIMIT) }.getOrDefault(emptyList())
         }
     }
 

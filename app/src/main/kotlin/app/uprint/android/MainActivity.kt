@@ -85,7 +85,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         playUpdates = PlayUpdates(this)
-        DriveBackup.schedule(applicationContext) // uploads scans still waiting from last time (if backup is on)
+        // DriveBackup.schedule() now runs after the first frame (see App), not on the startup path.
         initSupport(this) // Play build: connects Google Play Billing for optional tips; nothing in the GitHub build
         initProBilling(this) // Dormant while PRO_ENABLED is false: no BillingClient, no product query
         shared = sharedUri(intent)
@@ -294,6 +294,11 @@ private fun App(store: PrinterStore, sharedUri: Uri?, appearance: AppearanceStor
     GithubUpdatePrompt()
     // After onboarding: navigating needs the NavHost's graph, which only exists below this point.
     LaunchedEffect(sharedUri) { if (sharedUri != null) { openPrint(sharedUri); onSharedConsumed() } }
+    // Non-critical startup work runs after the first frame, and marks the startup as fully drawn.
+    LaunchedEffect(Unit) {
+        DriveBackup.schedule(ctx.applicationContext)
+        (ctx as? android.app.Activity)?.reportFullyDrawn()
+    }
 
     Scaffold(
         topBar = {
