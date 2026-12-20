@@ -50,8 +50,9 @@ internal data class PageEdit(
     val crop: RectF = RectF(0f, 0f, 1f, 1f),
     val rotate: Int = 0,
     val enhance: Enhance = Enhance.ORIGINAL,
+    val dewarp: DewarpParams = DewarpParams(),
 ) {
-    fun copyOf() = PageEdit(RectF(crop), rotate, enhance)
+    fun copyOf() = copy(crop = RectF(crop))
 }
 
 private const val VIEW_DPI = 120
@@ -83,6 +84,13 @@ internal fun applyEdit(src: Bitmap, e: PageEdit): Bitmap {
         out = rotated
     }
     if (e.enhance != Enhance.ORIGINAL) out = IdCardSheet.enhance(out, e.enhance)
+    if (e.dewarp.curvature > 0.001f) {
+        val warped = BookDewarp.warpBitmap(out, e.dewarp)
+        if (warped !== out) {
+            if (out !== src) out.recycle()
+            out = warped
+        }
+    }
     return out
 }
 
@@ -172,7 +180,7 @@ fun EditScanScreen(scan: SavedScan, onSaved: () -> Unit) {
     }
     // Rotation and clean-up are shown live; the crop is drawn over the page while adjusting it.
     val shown = remember(raw, edit.rotate, edit.enhance) {
-        raw?.let { applyEdit(it, PageEdit(crop = RectF(0f, 0f, 1f, 1f), rotate = edit.rotate, enhance = edit.enhance)) }
+        raw?.let { applyEdit(it, PageEdit(crop = RectF(0f, 0f, 1f, 1f), rotate = edit.rotate, enhance = edit.enhance, dewarp = edit.dewarp)) }
     }
     fun change(new: PageEdit) {
         undo.add(page to edit.copyOf())
@@ -202,13 +210,20 @@ fun EditScanScreen(scan: SavedScan, onSaved: () -> Unit) {
         if (img != null) Box(Modifier.fillMaxWidth().aspectRatio(img.width.toFloat() / img.height)) {
             Image(img.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
             CropBox(edit.crop, enabled = !saving,
-                onChange = { c -> edits[page] = PageEdit(RectF(c), edit.rotate, edit.enhance) },
-                onCommit = { before -> undo.add(page to PageEdit(before, edit.rotate, edit.enhance)); redo.clear() },
+                onChange = { c -> edits[page] = edit.copy(crop = RectF(c)) },
+                onCommit = { before -> undo.add(page to edit.copy(crop = RectF(before))); redo.clear() },
                 modifier = Modifier.fillMaxSize())
         } else CircularProgressIndicator()
         Text(stringResource(R.string.edit_hint), style = MaterialTheme.typography.bodySmall)
         // Accessible alternative to the drag-only crop handles.
-        CropSliders(edit.crop, enabled = !saving) { c -> edits[page] = PageEdit(c, edit.rotate, edit.enhance) }
+        CropSliders(edit.crop, enabled = !saving) { c -> edits[page] = edit.copy(crop = c) }
+        Text(stringResource(R.string.dewarp_label), style = MaterialTheme.typography.labelLarge)
+        EdgeSlider(stringResource(R.string.dewarp_spine), edit.dewarp.spineX, 0.1f, 0.9f, enabled = !saving) { v ->
+            edits[page] = edit.copy(dewarp = edit.dewarp.copy(spineX = v))
+        }
+        EdgeSlider(stringResource(R.string.dewarp_curve), edit.dewarp.curvature, 0f, 1f, enabled = !saving) { v ->
+            edits[page] = edit.copy(dewarp = edit.dewarp.copy(curvature = v))
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             val rotateLeft = stringResource(R.string.rotate_left)
             val rotateRight = stringResource(R.string.rotate_right)

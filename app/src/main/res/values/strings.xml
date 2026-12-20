@@ -567,4 +567,7 @@
     <string name="sync_recovery_body">Write this down. It opens your backup if you forget the passphrase. It is shown only once.</string>
     <string name="sync_recovery_input">Recovery key (optional)</string>
     <string name="sync_use_recovery">Use recovery key</string>
+    <string name="dewarp_label">Book page curve</string>
+    <string name="dewarp_spine">Spine</string>
+    <string name="dewarp_curve">Curve</string>
 </resources>

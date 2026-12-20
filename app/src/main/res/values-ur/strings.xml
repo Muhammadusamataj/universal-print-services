@@ -566,4 +566,7 @@
     <string name="sync_recovery_body">اسے لکھ کر رکھیں۔ پاس فریز بھولنے پر یہی آپ کا بیک اپ کھولے گی۔ یہ صرف ایک بار دکھائی جاتی ہے۔</string>
     <string name="sync_recovery_input">ریکوری کی (اختیاری)</string>
     <string name="sync_use_recovery">ریکوری کی استعمال کریں</string>
+    <string name="dewarp_label">کتاب کے صفحے کا خم</string>
+    <string name="dewarp_spine">درمیان (اسپائن)</string>
+    <string name="dewarp_curve">خم</string>
 </resources>
