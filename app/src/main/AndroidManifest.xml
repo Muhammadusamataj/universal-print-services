@@ -53,6 +53,18 @@
         <!-- Opened by Android's Print settings ("Add printer") -->
         <activity android:name=".AddPrinterActivity" android:exported="true" />
 
+        <!-- Makes the scan library available in every Android file picker (read-only). -->
+        <provider
+            android:name=".ScanDocumentsProvider"
+            android:authorities="${applicationId}.documents"
+            android:exported="true"
+            android:grantUriPermissions="true"
+            android:permission="android.permission.MANAGE_DOCUMENTS">
+            <intent-filter>
+                <action android:name="android.content.action.DOCUMENTS_PROVIDER" />
+            </intent-filter>
+        </provider>
+
         <service
             android:name=".UPrintService"
             android:exported="true"
