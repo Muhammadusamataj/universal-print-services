@@ -126,6 +126,10 @@ fun DocumentManagerScreen(
     }
     fun openVault() {
         if (vaultUnlocked) { vaultOpen = true; return }
+        if (VaultAuth.ENABLED) {
+            VaultAuth.launch(ctx, scope, onUnlocked = { vaultUnlocked = true; vaultOpen = true }, onMessage = { message = it; messageError = true })
+            return
+        }
         val intent = keyguard?.createConfirmDeviceCredentialIntent(
             ctx.getString(R.string.vault_title),
             ctx.getString(R.string.vault_unlock_body),
