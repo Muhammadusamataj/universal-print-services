@@ -48,7 +48,14 @@ Your documents go only from your phone to your printer. Scans are kept on your p
 PrintScan Pro is free with no ads. If it helps you, you can support it with an optional tip in Settings.
 ```
 
-**Release notes (What's new)** for 1.8.1 (use this):
+**Release notes (What's new)** for 1.9.0 (use this):
+```
+• Import several pictures at once and get one PDF: one A4 page per picture (bank screenshots, receipts, document photos)
+• Dark-mode screenshots and receipts now print as dark text on white instead of a solid black page, checked page by page
+• Dark pages: Auto / Invert / As is in the print settings
+```
+
+**Release notes (What's new)** for 1.8.1:
 ```
 • New AMOLED pure-black dark theme, off-white light mode and a System/Light/Dark switch in Settings
 • Apple-inspired polish: hairline card borders, pill status badges and smoother progress bars
@@ -120,6 +127,13 @@ Release notes for 1.3.0 (GitHub history):
 ```
 
 ## Urdu (ur) — add as a translation
+
+**Release notes (ur) for 1.9.0:**
+```
+• ایک ساتھ کئی تصاویر درآمد کریں اور ایک PDF حاصل کریں: ہر تصویر کا ایک A4 صفحہ (بینک اسکرین شاٹس، رسیدیں، دستاویزات کی تصاویر)
+• ڈارک موڈ اسکرین شاٹس اور رسیدیں اب کالے صفحے کی بجائے سفید پس منظر پر سیاہ متن کے ساتھ پرنٹ ہوں گی، ہر صفحہ الگ چیک ہوتا ہے
+• پرنٹ سیٹنگز میں گہرے صفحات: خودکار / الٹا دیں / جیسا ہے
+```
 
 **Release notes (ur) for 1.8.1:**
 ```

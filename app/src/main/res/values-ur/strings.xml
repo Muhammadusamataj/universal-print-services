@@ -42,6 +42,10 @@
     <string name="quality_photo">فوٹو</string>
     <string name="quality_ink">انک سیور</string>
     <string name="quality_note">فوٹو ڈیزائن اور گرے شیڈز بچاتی ہے؛ ٹیکسٹ سادہ متن کے لیے سب سے تیز ہے؛ انک سیور کم ٹونر استعمال کرتا ہے۔</string>
+    <string name="dark_pages_label">گہرے صفحات</string>
+    <string name="invert_auto">خودکار</string>
+    <string name="invert_on">الٹا دیں</string>
+    <string name="invert_off">جیسا ہے</string>
     <string name="compare_button">موازنہ / زوم</string>
     <string name="compare_title">پہلے / بعد</string>
     <string name="compare_original">اصل</string>
@@ -356,7 +360,13 @@
     <string name="quick_id_title">شناختی کارڈ</string>
     <string name="quick_id_subtitle">آگے اور پیچھے ایک صفحے پر</string>
     <string name="quick_import_title">فائل درآمد کریں</string>
-    <string name="quick_import_subtitle">PDF، تصویر یا ٹیکسٹ</string>
+    <string name="quick_import_subtitle">PDF، ٹیکسٹ یا تصاویر سے PDF</string>
+    <string name="photos_pdf_saved">PDF محفوظ ہو گیا: %1$s</string>
+    <plurals name="photos_pdf_working">
+        <item quantity="one">%1$d تصویر سے PDF بنایا جا رہا ہے…</item>
+        <item quantity="other">%1$d تصاویر سے PDF بنایا جا رہا ہے…</item>
+    </plurals>
+    <string name="import_one_file">ایک دستاویز منتخب کریں، یا صرف تصاویر</string>
     <string name="recent_scans">حالیہ اسکینز</string>
     <string name="view_all">سب دیکھیں</string>
     <string name="no_scans_short">ابھی کوئی اسکین نہیں</string>

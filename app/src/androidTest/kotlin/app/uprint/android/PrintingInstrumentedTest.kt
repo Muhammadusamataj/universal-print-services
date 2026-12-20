@@ -1,5 +1,7 @@
 package app.uprint.android
 
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.pdf.PdfDocument
@@ -62,6 +64,79 @@ class PrintingInstrumentedTest {
             assertTrue("One inch width was scaled: ${right - left + 1}", right - left + 1 in 298..302)
             assertTrue("One inch origin shifted: $left", left in 298..302)
         }
+    }
+
+    /** The printed page for [file], rendered in black and white with [mode]. */
+    private fun monoPage(file: File, mode: InvertMode): Mono1Page {
+        val src = ImageRasterSource(file, PaperSize.A4, 100)
+        src.configure(RenderOptions(invert = mode))
+        return src.page(0)
+    }
+
+    /** Share of the printed page that comes out as black ink. */
+    private fun darkFraction(page: Mono1Page): Float {
+        var dark = 0
+        for (y in 0 until page.heightPx) for (x in 0 until page.widthPx) {
+            if (page.data[y * page.rowBytes + x / 8].toInt() and (128 ushr (x % 8)) != 0) dark++
+        }
+        return dark.toFloat() / (page.widthPx * page.heightPx)
+    }
+
+    private fun ink(page: Mono1Page, x: Int, y: Int): Boolean =
+        page.data[y * page.rowBytes + x / 8].toInt() and (128 ushr (x % 8)) != 0
+
+    /** A [w]x[h] PNG: a coloured block on [background]. */
+    private fun pageImage(name: String, background: Int, block: Int): File {
+        val file = File(context.cacheDir, name)
+        val b = Bitmap.createBitmap(200, 300, Bitmap.Config.ARGB_8888)
+        val c = Canvas(b)
+        c.drawColor(background)
+        c.drawRect(20f, 40f, 180f, 120f, Paint().apply { color = block })
+        file.outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        b.recycle()
+        return file
+    }
+
+    @Test fun autoTurnsADarkPageIntoDarkTextOnWhite() {
+        val file = pageImage("dark-page.png", Color.BLACK, Color.WHITE)
+        try {
+            val plain = darkFraction(monoPage(file, InvertMode.OFF))
+            val inverted = darkFraction(monoPage(file, InvertMode.ON))
+            val auto = darkFraction(monoPage(file, InvertMode.AUTO))
+            assertTrue("dark page did not print dark: $plain", plain > 0.5f)
+            assertTrue("inverted page stayed dark: $inverted", inverted < 0.5f)
+            assertTrue("white box lost after invert", inverted > 0.001f)
+            assertTrue("auto did not turn a dark page around: $auto (plain $plain)", auto < plain / 2)
+        } finally { file.delete() }
+    }
+
+    @Test fun autoKeepsALightPageAsIs() {
+        val file = pageImage("light-page.png", Color.WHITE, Color.BLACK)
+        try {
+            val plain = darkFraction(monoPage(file, InvertMode.OFF))
+            val auto = darkFraction(monoPage(file, InvertMode.AUTO))
+            assertTrue("light page printed mostly dark: $plain", plain < 0.5f)
+            assertEquals("auto turned a light page around", plain, auto, 0.01f)
+        } finally { file.delete() }
+    }
+
+    @Test fun autoTurnsAnInsetDarkScreenshotButKeepsTheMarginWhite() {
+        val file = File(context.cacheDir, "inset-dark.png")
+        val b = Bitmap.createBitmap(200, 300, Bitmap.Config.ARGB_8888)
+        val c = Canvas(b)
+        c.drawColor(Color.WHITE)
+        c.drawRect(10f, 10f, 190f, 290f, Paint().apply { color = Color.rgb(20, 20, 20) })
+        c.drawCircle(100f, 150f, 40f, Paint().apply { color = Color.WHITE })
+        file.outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        b.recycle()
+        try {
+            val auto = monoPage(file, InvertMode.AUTO)
+            val forced = monoPage(file, InvertMode.ON)
+            assertTrue("auto did not turn the dark area around: ${darkFraction(auto)}", darkFraction(auto) < 0.2f)
+            assertTrue("forced invert should be darker: ${darkFraction(forced)} vs ${darkFraction(auto)}", darkFraction(forced) > darkFraction(auto) + 0.1f)
+            assertFalse("margin turned black", ink(auto, 40, 40))
+            assertTrue("margin should be black when forced", ink(forced, 40, 40))
+        } finally { file.delete() }
     }
 
     @Test fun storePersistsConfigurablePortsAndPostscriptSelection() = runBlocking {

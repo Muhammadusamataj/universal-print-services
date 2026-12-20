@@ -116,6 +116,9 @@ fun PrintScreen(printer: SavedPrinter?, file: Uri?, onPick: (Uri) -> Unit) {
     var nUp by remember { mutableIntStateOf(1) }
     var docMode by remember { mutableStateOf(false) }
     var quality by remember { mutableStateOf(PrintQuality.AUTO) }
+    // Dark-mode screenshots and receipts print as a black page: each dark page is turned around
+    // automatically; the chips in print settings can force it on or off.
+    var invertMode by remember(file) { mutableStateOf(InvertMode.AUTO) }
     var officeFile by remember { mutableStateOf(false) }
     var followToken by remember { mutableStateOf<CancellationToken?>(null) }
     // IPP job-id returned by the printer: lets the user cancel the job on the printer, not just locally.
@@ -179,7 +182,7 @@ fun PrintScreen(printer: SavedPrinter?, file: Uri?, onPick: (Uri) -> Unit) {
     }
     val documentPages = preview?.first?.documentPages
     val selection: List<Int>? = documentPages?.let { n -> runCatching { parsePageRanges(pagesText, n)?.flatMap { it.toList() } }.getOrNull() }
-    val renderOptions = RenderOptions(scale, nUp, selection, docMode && isImage, quality)
+    val renderOptions = RenderOptions(scale, nUp, selection, docMode && isImage, quality, invertMode)
     val showColor = color && canColor
     LaunchedEffect(preview, previewPage, renderOptions, showColor) {
         val p = preview ?: return@LaunchedEffect
@@ -527,6 +530,16 @@ fun PrintScreen(printer: SavedPrinter?, file: Uri?, onPick: (Uri) -> Unit) {
                     ).forEach { (q, label) -> FilterChip(quality == q, { quality = q }, { Text(stringResource(label)) }, enabled = token == null) }
                 }
                 Text(stringResource(R.string.quality_note), style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.dark_pages_label), style = MaterialTheme.typography.labelLarge)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(
+                        InvertMode.AUTO to R.string.invert_auto,
+                        InvertMode.ON to R.string.invert_on,
+                        InvertMode.OFF to R.string.invert_off,
+                    ).forEach { (im, label) ->
+                        FilterChip(invertMode == im, { invertMode = im }, { Text(stringResource(label)) }, enabled = token == null)
+                    }
+                }
             }
             if (canDuplex) {
                 Text(stringResource(R.string.sides_label), style = MaterialTheme.typography.labelLarge)

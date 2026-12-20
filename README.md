@@ -1,6 +1,11 @@
-# PrintScan Pro 1.8.1 (project: UniversalPrint)
+# PrintScan Pro 1.9.0 (project: UniversalPrint)
 
 Ad-free document scanner + printer: ML Kit document scanner (Google Play services), offline-first in-app printing (Wi-Fi/LAN, Wi-Fi Direct, USB OTG, Bluetooth SPP) aur real Android PrintService. App ka naam 1.3.0 se "PrintScan Pro" hai; package id `app.uprint.android` wahi hai taake purani installs update ho sakein, aur GitHub release asset ka naam `UniversalPrint-<ver>-github.apk` hi rehta hai (updater isi naam ko dhoondta hai). **Debug APK build ho chuka hai. Kisi physical printer ki compatibility abhi verified nahin hai.**
+
+## 1.9.0 mein naya
+
+- **Pictures se PDF:** Import se ek saath kai pictures chunein (bank screenshots, receipts, documents ki photos) to har picture ka ek A4 page ban kar ek PDF My scans mein save ho jati hai.
+- **Dark pages ka print fix:** kaale background wale pages (dark-mode screenshots, receipts) print ke waqt khud invert ho jate hain, is liye poora page kaala print nahi hota aur ink zaya nahi hoti. Har page alag check hota hai aur safaid pages bilkul waise hi rehte hain; Print settings mein Dark pages: Auto / Invert / As is.
 
 ## 1.8.1 mein naya
 

@@ -17,16 +17,43 @@ enum class ScaleMode { FIT, ACTUAL, FILL }
 /** How the black-and-white rendering treats the page: AUTO keeps the source's own choice. */
 enum class PrintQuality { AUTO, TEXT, PHOTO, INK_SAVER }
 
+/** What black-and-white rendering does with dark pages: AUTO decides per page, ON always inverts, OFF never. */
+enum class InvertMode { AUTO, ON, OFF }
+
 /**
  * User layout choices applied while rasterising.
  * [pages]: 0-based original pages to print (null = all); [nUp]: 1, 2 or 4 pages per sheet;
  * [docMode]: high-contrast black-and-white for scanned documents and camera photos of paper;
+ * [invert]: dark pages (dark-mode screenshots, receipts) are turned around, so they print as dark
+ * text on white paper instead of a wall of ink; AUTO looks at each page, ON always, OFF never;
  * [quality]: mono rendering style for anything that is not plain text.
  */
 data class RenderOptions(val scale: ScaleMode = ScaleMode.FIT, val nUp: Int = 1, val pages: List<Int>? = null,
-                         val docMode: Boolean = false, val quality: PrintQuality = PrintQuality.AUTO) {
+                         val docMode: Boolean = false, val quality: PrintQuality = PrintQuality.AUTO,
+                         val invert: InvertMode = InvertMode.AUTO) {
     init { require(nUp in setOf(1, 2, 4)) { "nUp must be 1, 2 or 4" } }
 }
+
+/**
+ * True when most of a page is dark ink: a dark-mode screenshot or receipt, which in black and white
+ * would print as a nearly solid black page. [pixels] is a page of grey values; a white page with some
+ * dark text stays far below the limit, a screenshot whose background is dark goes over it.
+ */
+internal fun isDarkPage(pixels: ByteArray): Boolean {
+    if (pixels.isEmpty()) return false
+    var dark = 0
+    for (b in pixels) if ((b.toInt() and 0xFF) < DARK_LEVEL) dark++
+    return dark.toLong() * 100 > pixels.size.toLong() * DARK_PERCENT
+}
+
+/** Grey level below which a pixel counts as dark ink. */
+private const val DARK_LEVEL = 100
+
+/** Percent of a page that must be dark before it is turned around (a third is already a lot of ink). */
+private const val DARK_PERCENT = 35
+
+/** Page pixels at or above this are treated as empty sheet (white margin), not content. */
+private const val CONTENT_WHITE = 245
 
 /** A page source whose layout can be changed before printing or previewing. */
 interface ConfigurableSource : PageSource {
@@ -70,13 +97,60 @@ abstract class BandPageSource(protected val paper: PaperSize, protected val dpi:
         val px = IntArray(w * BAND)
         val m = ditherMode
         val diffusion = Dither.ErrorDiffusion() // one per page, so the error never leaks into the next page
+        fun ditherBand(y0: Int, rows: Int) {
+            if (m == Dither.Mode.ERROR_DIFFUSION) diffusion.band(gray, w, rows, y0, out) else Dither.band(gray, w, rows, y0, out, m)
+        }
+        fun luminance(p: Int) = ((p shr 16 and 0xFF) * 299 + (p shr 8 and 0xFF) * 587 + (p and 0xFF) * 114) / 1000
+        if (options.invert != InvertMode.AUTO) {
+            val invert = options.invert == InvertMode.ON
+            render(index, w, h, dpi, cancel) { bmp, y0, rows ->
+                bmp.getPixels(px, 0, w, 0, 0, w, rows)
+                for (i in 0 until w * rows) {
+                    val g = luminance(px[i])
+                    gray[i] = tone(if (invert) 255 - g else g).toByte()
+                }
+                ditherBand(y0, rows)
+            }
+            return out
+        }
+        // Auto, per page: keep this page's grey values first, so a dark page (a dark-mode screenshot or
+        // receipt) is turned around before any of it is dithered into a wall of ink. Only the content
+        // box is turned, so the white sheet margin of an inset screenshot stays white, and a normal
+        // page is dithered unchanged. One page is buffered at a time (about 9 MB for A4 at 300 dpi).
+        val page = ByteArray(w * h)
         render(index, w, h, dpi, cancel) { bmp, y0, rows ->
             bmp.getPixels(px, 0, w, 0, 0, w, rows)
-            for (i in 0 until w * rows) {
-                val p = px[i]
-                gray[i] = tone(((p shr 16 and 0xFF) * 299 + (p shr 8 and 0xFF) * 587 + (p and 0xFF) * 114) / 1000).toByte()
+            var o = y0 * w
+            for (i in 0 until w * rows) page[o++] = luminance(px[i]).toByte()
+        }
+        var bx0 = w; var by0 = h; var bx1 = -1; var by1 = -1
+        for (y in 0 until h) {
+            val row = y * w
+            for (x in 0 until w) {
+                if (page[row + x].toInt() and 0xFF < CONTENT_WHITE) {
+                    if (x < bx0) bx0 = x
+                    if (x > bx1) bx1 = x
+                    if (y < by0) by0 = y
+                    if (y > by1) by1 = y
+                }
             }
-            if (m == Dither.Mode.ERROR_DIFFUSION) diffusion.band(gray, w, rows, y0, out) else Dither.band(gray, w, rows, y0, out, m)
+        }
+        val invert = isDarkPage(page)
+        var y0 = 0
+        while (y0 < h) {
+            val rows = min(BAND, h - y0)
+            for (r in 0 until rows) {
+                val y = y0 + r
+                val src = y * w
+                val dst = r * w
+                val turnRow = invert && y in by0..by1
+                for (x in 0 until w) {
+                    val g = page[src + x].toInt() and 0xFF
+                    gray[dst + x] = tone(if (turnRow && x in bx0..bx1) 255 - g else g).toByte()
+                }
+            }
+            ditherBand(y0, rows)
+            y0 += rows
         }
         return out
     }

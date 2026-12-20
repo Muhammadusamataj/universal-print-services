@@ -42,6 +42,10 @@
     <string name="quality_photo">Photo</string>
     <string name="quality_ink">Ink saver</string>
     <string name="quality_note">Photo keeps designs and grey shades; Text is sharpest for plain text; Ink saver uses less toner.</string>
+    <string name="dark_pages_label">Dark pages</string>
+    <string name="invert_auto">Auto</string>
+    <string name="invert_on">Invert</string>
+    <string name="invert_off">As is</string>
     <string name="compare_button">Compare / zoom</string>
     <string name="compare_title">Before / after</string>
     <string name="compare_original">Original</string>
@@ -357,7 +361,13 @@
     <string name="quick_id_title">ID card</string>
     <string name="quick_id_subtitle">Front &amp; back on one page</string>
     <string name="quick_import_title">Import file</string>
-    <string name="quick_import_subtitle">PDF, image or text</string>
+    <string name="quick_import_subtitle">PDF, text, or pictures to PDF</string>
+    <string name="photos_pdf_saved">PDF saved: %1$s</string>
+    <plurals name="photos_pdf_working">
+        <item quantity="one">Making a PDF from %1$d picture…</item>
+        <item quantity="other">Making a PDF from %1$d pictures…</item>
+    </plurals>
+    <string name="import_one_file">Pick one document, or only pictures</string>
     <string name="recent_scans">Recent scans</string>
     <string name="view_all">View all</string>
     <string name="no_scans_short">No scans yet</string>

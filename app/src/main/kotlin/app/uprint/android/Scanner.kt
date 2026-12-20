@@ -213,6 +213,17 @@ class ScanStore(private val ctx: Context) {
         if (t.isNotEmpty()) { val m = metaOf(s); if (t !in m.tags) setMeta(s, m.copy(tags = m.tags + t)) }
     }
 
+    /** Combines pictures into one PDF (one page per picture) and saves it in My scans. */
+    fun saveImagesAsPdf(images: List<Uri>): SavedScan {
+        val out = File(dir, uniqueName("Photos " + stamp(System.currentTimeMillis())) + ".pdf")
+        try { ImagePdf.write(ctx, images, out) } catch (t: Throwable) { out.delete(); throw t }
+        val scan = SavedScan(out, pageCount(out))
+        runCatching { writeThumbFromPdf(out, scan.thumb) }
+        Log.i(TAG, "saved ${images.size} picture(s) as ${out.name}")
+        DriveBackup.schedule(ctx)
+        return scan
+    }
+
     /** Copies an already-merged PDF into the scan library with a thumbnail. */
     fun importPdf(source: File, name: String): SavedScan {
         val out = File(dir, uniqueName(name) + ".pdf")

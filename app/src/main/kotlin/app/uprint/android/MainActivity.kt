@@ -32,6 +32,7 @@ import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -58,9 +59,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -69,7 +72,9 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 
 class MainActivity : ComponentActivity() {
@@ -252,8 +257,28 @@ private fun App(store: PrinterStore, sharedUri: Uri?, appearance: AppearanceStor
         onUnavailable = { navigateTop(Routes.FILES) },
         idCard = true,
     )
-    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { u ->
-        if (u != null) openPrint(u)
+    // Pictures picked on the Scan tab become one PDF in My scans; a single PDF / text file still goes to print.
+    var importBusy by remember { mutableIntStateOf(0) } // number of pictures being turned into a PDF, 0 = idle
+    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        if (uris.isEmpty()) return@rememberLauncherForActivityResult
+        val pictures = uris.all { ctx.contentResolver.getType(it)?.startsWith("image/") == true }
+        when {
+            pictures -> {
+                importBusy = uris.size
+                scope.launch {
+                    val made = withContext(Dispatchers.IO) { runCatching { ScanStore(ctx).saveImagesAsPdf(uris) } }
+                    importBusy = 0
+                    made.onSuccess { s ->
+                        Toast.makeText(ctx, ctx.getString(R.string.photos_pdf_saved, s.name), Toast.LENGTH_LONG).show()
+                        navigateTop(Routes.FILES)
+                    }.onFailure {
+                        Toast.makeText(ctx, ctx.getString(R.string.export_failed, it.message ?: it.javaClass.simpleName), Toast.LENGTH_LONG).show()
+                    }
+                }
+            }
+            uris.size == 1 -> openPrint(uris.first())
+            else -> Toast.makeText(ctx, R.string.import_one_file, Toast.LENGTH_LONG).show()
+        }
     }
 
     val s = settings ?: return // still loading (a few ms)
@@ -400,6 +425,18 @@ private fun App(store: PrinterStore, sharedUri: Uri?, appearance: AppearanceStor
             }
         }
     }
+
+    if (importBusy > 0) AlertDialog(
+        onDismissRequest = {},
+        title = { Text(stringResource(R.string.processing)) },
+        text = {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                CircularProgressIndicator()
+                Text(pluralStringResource(R.plurals.photos_pdf_working, importBusy, importBusy))
+            }
+        },
+        confirmButton = {},
+    )
 
     confirmRemove?.let { p ->
         AlertDialog(
