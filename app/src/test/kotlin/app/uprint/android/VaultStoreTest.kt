@@ -60,4 +60,32 @@ class VaultStoreTest {
         val other = VaultStore(File(tmp.root, "vault"), KeyGenerator.getInstance("AES").apply { init(256) }.generateKey())
         assertThrows(IOException::class.java) { other.restore(entry, File(tmp.root, "wrong.pdf")) }
     }
+
+    @Test
+    fun metadataIsEncryptedAndPreserved() {
+        val root = tmp.newFolder("vault")
+        val store = VaultStore(root, key)
+        val entry = store.put(source(), "secret-name.pdf", folder = "IDs", tags = listOf("passport", "2026"), ocr = "some recognised text")
+
+        val reloaded = VaultStore(root, key).list().first()
+        assertEquals("secret-name.pdf", reloaded.name)
+        assertEquals("IDs", reloaded.folder)
+        assertEquals(listOf("passport", "2026"), reloaded.tags)
+        assertEquals("some recognised text", reloaded.ocr)
+
+        val metaBytes = File(root, entry.id + ".meta").readBytes()
+        assertFalse(
+            "the document name must not be readable on disk",
+            metaBytes.toString(Charsets.ISO_8859_1).contains("secret-name"),
+        )
+    }
+
+    @Test
+    fun legacyPlaintextMetadataStillLists() {
+        val root = tmp.newFolder("vault")
+        File(root, "legacy.meta").writeText("1234\n99\n" + java.util.Base64.getEncoder().encodeToString("old.pdf".toByteArray()))
+        val entry = VaultStore(root, key).list().first()
+        assertEquals("old.pdf", entry.name)
+        assertEquals(99L, entry.size)
+    }
 }

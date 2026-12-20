@@ -149,7 +149,11 @@ class DocumentManagerViewModel(app: Application) : AndroidViewModel(app) {
         val app = getApplication<Application>()
         withContext(Dispatchers.IO) {
             val vault = VaultStore(File(app.filesDir, "vault"), VaultKey.get())
-            list.forEach { s -> runCatching { vault.put(s.file, s.file.name) }.onSuccess { store.delete(s) } }
+            list.forEach { s ->
+                val meta = store.metaOf(s)
+                val ocr = store.ocrTextOf(s)
+                runCatching { vault.put(s.file, s.file.name, meta.folder, meta.tags, ocr) }.onSuccess { store.delete(s) }
+            }
         }
         _state.update { it.copy(selection = emptySet(), selecting = false) }
         reload(); onDone()
@@ -163,7 +167,9 @@ class DocumentManagerViewModel(app: Application) : AndroidViewModel(app) {
                 val tmp = File(app.cacheDir, "vault-restore-${System.currentTimeMillis()}.pdf")
                 try {
                     vault.restore(entry, tmp)
-                    store.importPdf(tmp, entry.name.removeSuffix(".pdf"))
+                    val scan = store.importPdf(tmp, entry.name.removeSuffix(".pdf"))
+                    if (entry.folder != null || entry.tags.isNotEmpty()) store.setMeta(scan, ScanMeta(entry.folder, entry.tags))
+                    entry.ocr?.let { store.setOcrText(scan, it) }
                     vault.delete(entry)
                 } finally {
                     tmp.delete()
