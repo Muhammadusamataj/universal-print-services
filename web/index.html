@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; script-src 'self'; frame-src blob:; object-src blob:">
+  <title>PrintScan Pro · Sync viewer</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main>
+    <header>
+      <h1>PrintScan Pro</h1>
+      <p class="sub">Encrypted sync viewer</p>
+    </header>
+    <p class="muted">Open your encrypted sync folder. Everything happens in this browser tab &mdash; nothing is uploaded anywhere.</p>
+
+    <section id="step-files">
+      <label class="drop" id="drop">
+        <input id="folder" type="file" webkitdirectory multiple hidden>
+        <strong>Choose sync folder</strong>
+        <span>or drop <code>psync.salt</code>, <code>psync.key</code> and <code>*.psenc</code> files here</span>
+      </label>
+      <p id="file-status" class="muted"></p>
+    </section>
+
+    <section id="step-pass" hidden>
+      <label class="field">
+        <span>Passphrase</span>
+        <input id="passphrase" type="password" autocomplete="off" spellcheck="false">
+      </label>
+      <label class="check"><input id="use-recovery" type="checkbox"> Use recovery key instead</label>
+      <button id="unlock">Unlock</button>
+      <p id="error" class="error" role="alert"></p>
+    </section>
+
+    <section id="step-docs" hidden>
+      <div class="row">
+        <h2 id="doc-count"></h2>
+        <button id="lock" class="secondary">Lock</button>
+      </div>
+      <ul id="docs"></ul>
+      <div id="preview" hidden></div>
+    </section>
+  </main>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
