@@ -501,4 +501,15 @@
 
     <!-- Searchable PDF -->
     <string name="ocr_searchable_pdf">سرچ کے قابل PDF محفوظ کریں</string>
+
+    <!-- Encrypted vault -->
+    <string name="vault_title">والٹ</string>
+    <string name="vault_unlock_body">والٹ کھولنے کے لیے اپنا اسکرین لاک درج کریں۔</string>
+    <string name="vault_body">والٹ کی دستاویزات اس فون پر انکرپٹڈ رہتی ہیں۔ دوبارہ استعمال کے لیے واپس لائیں۔</string>
+    <string name="vault_empty">والٹ خالی ہے۔</string>
+    <string name="vault_move">والٹ</string>
+    <string name="vault_restore">واپس لائیں</string>
+    <string name="vault_lock">والٹ بند کریں</string>
+    <string name="vault_moved">والٹ میں منتقل ہو گیا۔</string>
+    <string name="vault_restored">والٹ سے واپس آ گیا۔</string>
 </resources>

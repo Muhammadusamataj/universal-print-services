@@ -5,6 +5,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.uprint.core.IppCapabilities
 import app.uprint.core.IppClient
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -42,6 +43,7 @@ data class DocumentManagerState(
     val tag: String? = null,
     val selection: Set<String> = emptySet(),
     val selecting: Boolean = false,
+    val vault: List<VaultStore.Entry>? = null,
 ) {
     val folders: List<String> get() = meta.values.mapNotNull { it.folder }.distinct().sorted()
     val tags: List<String> get() = meta.values.flatMap { it.tags }.distinct().sorted()
@@ -74,11 +76,22 @@ class DocumentManagerViewModel(app: Application) : AndroidViewModel(app) {
     fun refresh() = viewModelScope.launch { reload() }
 
     private suspend fun reload() {
-        val (scans, meta, ocr) = withContext(Dispatchers.IO) {
-            Triple(store.list(), store.allMeta(), store.allOcr())
+        val app = getApplication<Application>()
+        val data = withContext(Dispatchers.IO) {
+            Loaded(
+                store.list(), store.allMeta(), store.allOcr(),
+                runCatching { VaultStore(File(app.filesDir, "vault"), VaultKey.get()).list() }.getOrDefault(emptyList()),
+            )
         }
-        _state.update { it.copy(scans = scans, meta = meta, ocr = ocr) }
+        _state.update { it.copy(scans = data.scans, meta = data.meta, ocr = data.ocr, vault = data.vault) }
     }
+
+    private data class Loaded(
+        val scans: List<SavedScan>,
+        val meta: Map<String, ScanMeta>,
+        val ocr: Map<String, String>,
+        val vault: List<VaultStore.Entry>,
+    )
 
     fun setQuery(q: String) = _state.update { it.copy(query = q) }
     fun setSort(s: ScanSort) = _state.update { it.copy(sort = s) }
@@ -123,6 +136,42 @@ class DocumentManagerViewModel(app: Application) : AndroidViewModel(app) {
         val list = selectedScans()
         withContext(Dispatchers.IO) { store.addTag(list, tag) }
         reload(); onDone()
+    }
+
+    /** Encrypts the selected documents into the vault, then removes the plaintext originals. */
+    fun moveSelectedToVault(onDone: () -> Unit = {}) = viewModelScope.launch {
+        val list = selectedScans()
+        val app = getApplication<Application>()
+        withContext(Dispatchers.IO) {
+            val vault = VaultStore(File(app.filesDir, "vault"), VaultKey.get())
+            list.forEach { s -> runCatching { vault.put(s.file, s.file.name) }.onSuccess { store.delete(s) } }
+        }
+        _state.update { it.copy(selection = emptySet(), selecting = false) }
+        reload(); onDone()
+    }
+
+    fun restoreVaultEntry(entry: VaultStore.Entry, onDone: () -> Unit = {}) = viewModelScope.launch {
+        val app = getApplication<Application>()
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val vault = VaultStore(File(app.filesDir, "vault"), VaultKey.get())
+                val tmp = File(app.cacheDir, "vault-restore-${System.currentTimeMillis()}.pdf")
+                try {
+                    vault.restore(entry, tmp)
+                    store.importPdf(tmp, entry.name.removeSuffix(".pdf"))
+                    vault.delete(entry)
+                } finally {
+                    tmp.delete()
+                }
+            }
+        }
+        reload(); onDone()
+    }
+
+    fun deleteVaultEntry(entry: VaultStore.Entry) = viewModelScope.launch {
+        val app = getApplication<Application>()
+        withContext(Dispatchers.IO) { runCatching { VaultStore(File(app.filesDir, "vault"), VaultKey.get()).delete(entry) } }
+        reload()
     }
 }
 

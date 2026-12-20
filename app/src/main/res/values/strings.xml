@@ -502,4 +502,15 @@
 
     <!-- Searchable PDF -->
     <string name="ocr_searchable_pdf">Save searchable PDF</string>
+
+    <!-- Encrypted vault -->
+    <string name="vault_title">Vault</string>
+    <string name="vault_unlock_body">Confirm your screen lock to open the vault.</string>
+    <string name="vault_body">Documents in the vault are encrypted on this phone. Restore one to use it again.</string>
+    <string name="vault_empty">The vault is empty.</string>
+    <string name="vault_move">Vault</string>
+    <string name="vault_restore">Restore</string>
+    <string name="vault_lock">Lock vault</string>
+    <string name="vault_moved">Moved to the vault.</string>
+    <string name="vault_restored">Restored from the vault.</string>
 </resources>
