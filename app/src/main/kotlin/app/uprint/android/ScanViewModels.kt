@@ -54,10 +54,10 @@ data class DocumentManagerState(
     val tags: List<String> get() = meta.values.flatMap { it.tags }.distinct().sorted()
 
     val visible: List<SavedScan> get() {
-        val q = query.trim()
+        val q = searchNormalize(query)
         val filtered = scans.orEmpty().filter { s ->
-            val inside = ocr[s.file.name]?.let { it.contains(q, true) || it.replace('\n', ' ').contains(q, true) } == true
-            (q.isEmpty() || s.name.contains(q, true) || meta[s.file.name]?.tags?.any { it.contains(q, true) } == true || inside) &&
+            val inside = ocr[s.file.name]?.let { searchNormalize(it).contains(q) } == true
+            (q.isEmpty() || searchNormalize(s.name).contains(q) || meta[s.file.name]?.tags?.any { searchNormalize(it).contains(q) } == true || inside) &&
                 (folder == null || meta[s.file.name]?.folder == folder) &&
                 (tag == null || meta[s.file.name]?.tags?.contains(tag) == true)
         }
