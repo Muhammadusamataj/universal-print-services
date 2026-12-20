@@ -17,14 +17,18 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material3.Card
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -50,6 +54,10 @@ fun ToolsScreen(onHistory: () -> Unit) {
     var status by remember { mutableStateOf<String?>(null) }
     var pendingMerge by remember { mutableStateOf<List<Uri>?>(null) }
     var pendingCompress by remember { mutableStateOf<Uri?>(null) }
+    var extractFile by remember { mutableStateOf<File?>(null) }
+    var extractCount by remember { mutableIntStateOf(0) }
+    var extractRange by remember { mutableStateOf("") }
+    var extractDialog by remember { mutableStateOf(false) }
 
     fun copyIn(uri: Uri): File {
         val f = File(ctx.cacheDir, "tool-${System.currentTimeMillis()}-${uri.hashCode()}.pdf")
@@ -97,6 +105,45 @@ fun ToolsScreen(onHistory: () -> Unit) {
     val pickCompress = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) { pendingCompress = uri; save.launch("compressed.pdf") }
     }
+    val pickExtract = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            busy = true
+            scope.launch {
+                val info = withContext(Dispatchers.IO) {
+                    runCatching { val f = copyIn(uri); f to PdfTools.pageCount(f) }
+                }
+                busy = false
+                info.onSuccess { (f, n) -> extractFile = f; extractCount = n; extractRange = ""; extractDialog = true }
+                    .onFailure { status = ctx.getString(R.string.export_failed, it.message ?: it.javaClass.simpleName) }
+            }
+        }
+    }
+    val saveExtract = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { target ->
+        val file = extractFile
+        extractFile = null
+        if (target == null || file == null) { file?.delete(); return@rememberLauncherForActivityResult }
+        val indexes = extractPageIndexes(extractRange, extractCount)
+        if (indexes == null) { file.delete(); return@rememberLauncherForActivityResult }
+        busy = true
+        scope.launch {
+            val r = withContext(Dispatchers.IO) {
+                runCatching {
+                    val out = File(ctx.cacheDir, "tool-out-${System.currentTimeMillis()}.pdf")
+                    try {
+                        PdfTools.extractPages(file, indexes, out)
+                        PdfTools.copyTo(ctx.contentResolver, out, target)
+                    } finally {
+                        out.delete(); file.delete()
+                    }
+                }
+            }
+            busy = false
+            status = r.fold(
+                { ctx.getString(R.string.export_done) },
+                { ctx.getString(R.string.export_failed, it.message ?: it.javaClass.simpleName) },
+            )
+        }
+    }
 
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         ToolCard(
@@ -110,6 +157,11 @@ fun ToolsScreen(onHistory: () -> Unit) {
             stringResource(R.string.tool_compress_body),
         ) { pickCompress.launch(arrayOf("application/pdf")) }
         ToolCard(
+            { Icon(painterResource(R.drawable.ic_grid), null, Modifier.size(22.dp)) },
+            stringResource(R.string.extract_pages_title),
+            stringResource(R.string.extract_pages_body),
+        ) { pickExtract.launch(arrayOf("application/pdf")) }
+        ToolCard(
             { Icon(Icons.AutoMirrored.Filled.List, null, Modifier.size(22.dp)) },
             stringResource(R.string.tool_history_title),
             stringResource(R.string.tool_history_body),
@@ -117,6 +169,37 @@ fun ToolsScreen(onHistory: () -> Unit) {
         )
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         status?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+    }
+
+    if (extractDialog) {
+        val valid = extractPageIndexes(extractRange, extractCount) != null
+        AlertDialog(
+            onDismissRequest = { extractDialog = false; extractFile?.delete(); extractFile = null },
+            title = { Text(stringResource(R.string.extract_pages_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.extract_pages_count, extractCount), style = MaterialTheme.typography.bodySmall)
+                    OutlinedTextField(
+                        extractRange, { extractRange = it },
+                        label = { Text(stringResource(R.string.pages_label)) },
+                        placeholder = { Text(stringResource(R.string.pages_hint)) },
+                        singleLine = true,
+                        isError = extractRange.isNotBlank() && !valid,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = valid, onClick = { extractDialog = false; saveExtract.launch("pages.pdf") }) {
+                    Text(stringResource(R.string.export))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { extractDialog = false; extractFile?.delete(); extractFile = null }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            },
+        )
     }
 }
 

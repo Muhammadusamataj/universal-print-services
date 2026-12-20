@@ -63,6 +63,13 @@ internal object PdfTools {
         writePdf(out, files.map { it to allPages(it) }, onProgress)
     }
 
+    /** Writes the selected pages (0-based, in the given order) as a new PDF. */
+    fun extractPages(source: File, pages: List<Int>, out: File, onProgress: (Float) -> Unit = {}) {
+        require(pages.isNotEmpty()) { "No pages selected" }
+        out.parentFile?.mkdirs()
+        writePdf(out, listOf(source to pages), onProgress)
+    }
+
     /** Renders every page as a JPEG into [dir], returning them in page order. */
     fun exportJpgs(file: File, dir: File, onProgress: (Float) -> Unit = {}): List<File> {
         dir.mkdirs()
