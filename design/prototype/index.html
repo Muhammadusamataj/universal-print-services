@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en" dir="ltr" data-theme="light" data-lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PrintScan Pro · UI/UX prototype</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="devbar" dir="ltr" role="toolbar" aria-label="Prototype controls">
+    <div class="devgroup"><span>Theme</span>
+      <button class="seg" data-theme="light">Light</button>
+      <button class="seg" data-theme="dark">AMOLED</button>
+    </div>
+    <div class="devgroup"><span>Language</span>
+      <button class="seg" data-lang="en">English</button>
+      <button class="seg" data-lang="ur">اردو</button>
+    </div>
+    <div class="devgroup"><span>Direction</span>
+      <button class="seg" data-dir="ltr">LTR</button>
+      <button class="seg" data-dir="rtl">RTL</button>
+    </div>
+    <div class="devgroup"><span>State</span>
+      <button class="seg" data-state="normal">Normal</button>
+      <button class="seg" data-state="empty">Empty</button>
+      <button class="seg" data-state="loading">Loading</button>
+      <button class="seg" data-state="error">Error</button>
+    </div>
+  </header>
+
+  <main class="stage">
+    <section class="phone" aria-label="App prototype">
+      <div class="statusbar"><span>9:41</span><span class="statusicons">▲ ● ▮</span></div>
+      <div id="app" class="app"></div>
+      <div id="sheet" class="sheet-host"></div>
+    </section>
+    <aside class="notes" id="notes">
+      <h2>PrintScan Pro</h2>
+      <p>Apple-inspired design prototype: light + AMOLED dark, English/Urdu mirroring, and the four required states on every screen.</p>
+      <p class="muted">Use the toolbar to switch theme, language, direction and state. Screens: Home, Files, Document Detail, Tools, Printers, Print, Settings, ID Card, History, Onboarding.</p>
+    </aside>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
