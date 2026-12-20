@@ -585,4 +585,12 @@
     <string name="tool_compress_body">Re-encode images to make the file smaller</string>
     <string name="tool_history_title">Print history</string>
     <string name="tool_history_body">See past print jobs</string>
+
+    <!-- Sync adapters -->
+    <string name="sync_saf">Folder</string>
+    <string name="sync_webdav">WebDAV</string>
+    <string name="sync_url">Server URL (https://…/dav/)</string>
+    <string name="sync_username">Username</string>
+    <string name="sync_password">Password</string>
+    <string name="sync_password_note">The WebDAV password is kept only for this session.</string>
 </resources>

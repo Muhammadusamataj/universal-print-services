@@ -204,6 +204,10 @@ private fun SyncSection() {
     val scope = rememberCoroutineScope()
     val prefs = remember { SyncPrefs(ctx) }
     val tree by prefs.treeUri.collectAsState(initial = null)
+    val mode by prefs.mode.collectAsState(initial = SyncPrefs.MODE_SAF)
+    var davUrl by remember { mutableStateOf("") }
+    var davUser by remember { mutableStateOf("") }
+    var davPassword by remember { mutableStateOf("") }
     var passphrase by remember { mutableStateOf("") }
     var recoveryInput by remember { mutableStateOf("") }
     var unlocked by remember { mutableStateOf<SecretKey?>(null) }
@@ -223,12 +227,18 @@ private fun SyncSection() {
         }
     }
 
-    fun runSync(messageRes: Int, block: (SecretKey, Uri) -> Int) {
+    fun storageOrNull(): SyncStorage? = when (mode) {
+        SyncPrefs.MODE_WEBDAV -> if (davUrl.isNotBlank() && davPassword.isNotBlank())
+            WebDavSyncStorage(davUrl.trim(), davUser.trim().ifBlank { null }, davPassword) else null
+        else -> tree?.let { SafSyncStorage(ctx, Uri.parse(it)) }
+    }
+
+    fun runSync(messageRes: Int, block: (SecretKey, SyncStorage) -> Int) {
         val key = unlocked ?: return
-        val uri = tree?.let(Uri::parse) ?: return
+        val storage = storageOrNull() ?: return
         busy = true
         scope.launch {
-            val r = withContext(Dispatchers.IO) { runCatching { block(key, uri) } }
+            val r = withContext(Dispatchers.IO) { runCatching { block(key, storage) } }
             busy = false
             status = r.fold(
                 { ctx.getString(messageRes, it) },
@@ -239,12 +249,33 @@ private fun SyncSection() {
 
     Text(stringResource(R.string.sync_title), style = MaterialTheme.typography.titleMedium)
     Text(stringResource(R.string.sync_body), style = MaterialTheme.typography.bodySmall)
-    val treeUri = tree
-    if (treeUri == null) {
-        OutlinedButton(onClick = { pick.launch(null) }) { Text(stringResource(R.string.sync_choose_folder)) }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FilterChip(mode == SyncPrefs.MODE_SAF, {
+            scope.launch { prefs.setMode(SyncPrefs.MODE_SAF) }; unlocked = null
+        }, { Text(stringResource(R.string.sync_saf)) })
+        FilterChip(mode == SyncPrefs.MODE_WEBDAV, {
+            scope.launch { prefs.setMode(SyncPrefs.MODE_WEBDAV) }; unlocked = null
+        }, { Text(stringResource(R.string.sync_webdav)) })
+    }
+    if (mode == SyncPrefs.MODE_SAF) {
+        val treeUri = tree
+        if (treeUri == null) {
+            OutlinedButton(onClick = { pick.launch(null) }) { Text(stringResource(R.string.sync_choose_folder)) }
+        } else Text(stringResource(R.string.sync_folder_ready), style = MaterialTheme.typography.bodySmall)
     } else {
-        val folder = Uri.parse(treeUri)
-        Text(stringResource(R.string.sync_folder_ready), style = MaterialTheme.typography.bodySmall)
+        OutlinedTextField(davUrl, { davUrl = it }, label = { Text(stringResource(R.string.sync_url)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(davUser, { davUser = it }, label = { Text(stringResource(R.string.sync_username)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(
+            davPassword, { davPassword = it },
+            label = { Text(stringResource(R.string.sync_password)) },
+            singleLine = true,
+            visualTransformation = PasswordVisualTransformation(),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Text(stringResource(R.string.sync_password_note), style = MaterialTheme.typography.bodySmall)
+    }
+    val canConnect = if (mode == SyncPrefs.MODE_WEBDAV) davUrl.isNotBlank() && davPassword.isNotBlank() else tree != null
+    if (canConnect) {
         if (unlocked == null) {
             OutlinedTextField(
                 passphrase, { passphrase = it },
@@ -254,11 +285,12 @@ private fun SyncSection() {
                 modifier = Modifier.fillMaxWidth(),
             )
             Button(enabled = passphrase.isNotBlank() && !busy, onClick = {
+                val storage = storageOrNull() ?: return@Button
                 busy = true
                 scope.launch {
                     val r = withContext(Dispatchers.IO) {
                         runCatching {
-                            val keyring = SyncKeyring(SafSyncStorage(ctx, folder))
+                            val keyring = SyncKeyring(storage)
                             if (keyring.exists()) keyring.unlock(passphrase)
                             else keyring.setup(passphrase).also { recoveryToShow = it.second }.first
                         }
@@ -275,11 +307,10 @@ private fun SyncSection() {
                 modifier = Modifier.fillMaxWidth(),
             )
             TextButton(enabled = recoveryInput.isNotBlank() && !busy, onClick = {
+                val storage = storageOrNull() ?: return@TextButton
                 busy = true
                 scope.launch {
-                    val r = withContext(Dispatchers.IO) {
-                        runCatching { SyncKeyring(SafSyncStorage(ctx, folder)).unlockWithRecovery(recoveryInput) }
-                    }
+                    val r = withContext(Dispatchers.IO) { runCatching { SyncKeyring(storage).unlockWithRecovery(recoveryInput) } }
                     busy = false
                     r.onSuccess { unlocked = it; status = ctx.getString(R.string.sync_unlocked); recoveryInput = "" }
                         .onFailure { status = ctx.getString(R.string.sync_bad_passphrase) }
@@ -288,10 +319,10 @@ private fun SyncSection() {
         } else {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Button(enabled = !busy, onClick = {
-                    runSync(R.string.sync_backed_up) { key, uri -> SyncEngine(ScanStore(ctx).dir, SafSyncStorage(ctx, uri), key).backup() }
+                    runSync(R.string.sync_backed_up) { key, s -> SyncEngine(ScanStore(ctx).dir, s, key).backup() }
                 }) { Text(stringResource(R.string.sync_backup)) }
                 OutlinedButton(enabled = !busy, onClick = {
-                    runSync(R.string.sync_restored) { key, uri -> SyncEngine(ScanStore(ctx).dir, SafSyncStorage(ctx, uri), key).restore() }
+                    runSync(R.string.sync_restored) { key, s -> SyncEngine(ScanStore(ctx).dir, s, key).restore() }
                 }) { Text(stringResource(R.string.sync_restore)) }
                 TextButton(onClick = { unlocked = null }) { Text(stringResource(R.string.sync_lock)) }
             }

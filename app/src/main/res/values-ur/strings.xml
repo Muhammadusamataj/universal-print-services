@@ -584,4 +584,12 @@
     <string name="tool_compress_body">فائل چھوٹی کرنے کے لیے تصاویر دوبارہ کمپریس کریں</string>
     <string name="tool_history_title">پرنٹ ہسٹری</string>
     <string name="tool_history_body">پرانے پرنٹ جابز دیکھیں</string>
+
+    <!-- Sync adapters -->
+    <string name="sync_saf">فولڈر</string>
+    <string name="sync_webdav">WebDAV</string>
+    <string name="sync_url">سرور یو آر ایل (https://…/dav/)</string>
+    <string name="sync_username">صارف نام</string>
+    <string name="sync_password">پاس ورڈ</string>
+    <string name="sync_password_note">WebDAV پاس ورڈ صرف اسی سیشن کے لیے رکھا جاتا ہے۔</string>
 </resources>

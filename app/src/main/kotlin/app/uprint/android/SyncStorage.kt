@@ -54,9 +54,17 @@ class SafSyncStorage(private val ctx: Context, treeUri: Uri) : SyncStorage {
 
 private val Context.syncDs by preferencesDataStore("sync")
 
-/** The chosen sync folder (a persistable SAF tree URI). The passphrase is never stored. */
+/** The chosen sync folder (a persistable SAF tree URI) and adapter. Passwords are never stored. */
 class SyncPrefs(private val ctx: Context) {
-    private val key = stringPreferencesKey("tree_uri")
-    val treeUri: Flow<String?> = ctx.syncDs.data.map { it[key] }
-    suspend fun setTree(uri: String?) { ctx.syncDs.edit { if (uri == null) it.remove(key) else it[key] = uri } }
+    private val treeKey = stringPreferencesKey("tree_uri")
+    private val modeKey = stringPreferencesKey("sync_mode")
+    val treeUri: Flow<String?> = ctx.syncDs.data.map { it[treeKey] }
+    val mode: Flow<String> = ctx.syncDs.data.map { it[modeKey] ?: MODE_SAF }
+    suspend fun setTree(uri: String?) { ctx.syncDs.edit { if (uri == null) it.remove(treeKey) else it[treeKey] = uri } }
+    suspend fun setMode(mode: String) { ctx.syncDs.edit { it[modeKey] = mode } }
+
+    companion object {
+        const val MODE_SAF = "saf"
+        const val MODE_WEBDAV = "webdav"
+    }
 }
