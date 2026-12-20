@@ -24,3 +24,6 @@
 # Backed by protobuf-lite generated messages with reflective field access.
 -keep class androidx.datastore.** { *; }
 -keepclassmembers class * extends androidx.datastore.preferences.protobuf.GeneratedMessageLite { <fields>; }
+
+# PDFBox's optional JPEG2000 support is not bundled (JPX images inside PDFs are not decoded).
+-dontwarn com.gemalto.jp2.**

@@ -48,7 +48,17 @@ Your documents go only from your phone to your printer. Scans are kept on your p
 PrintScan Pro is free with no ads. If it helps you, you can support it with an optional tip in Settings.
 ```
 
-**Release notes (What's new)** for 1.9.0 (use this):
+**Release notes (What's new)** for 1.9.1 (use this):
+```
+• New AMOLED-black dark theme, off-white light mode and a System/Light/Dark switch
+• Redesigned home with quick actions, printer status and a smarter recent list
+• Bottom navigation with a centered scan button; new Tools tab
+• Encrypted vault for sensitive documents
+• End-to-end encrypted sync to a folder you own, plus a browser viewer
+• Arabic, Hindi and Bengali OCR; book-page dewarping; searchable PDF; PDF/A export
+```
+
+**Release notes (What's new)** for 1.9.0:
 ```
 • Import several pictures at once and get one PDF: one A4 page per picture (bank screenshots, receipts, document photos)
 • Dark-mode screenshots and receipts now print as dark text on white instead of a solid black page, checked page by page
@@ -133,6 +143,16 @@ Release notes for 1.3.0 (GitHub history):
 • ایک ساتھ کئی تصاویر درآمد کریں اور ایک PDF حاصل کریں: ہر تصویر کا ایک A4 صفحہ (بینک اسکرین شاٹس، رسیدیں، دستاویزات کی تصاویر)
 • ڈارک موڈ اسکرین شاٹس اور رسیدیں اب کالے صفحے کی بجائے سفید پس منظر پر سیاہ متن کے ساتھ پرنٹ ہوں گی، ہر صفحہ الگ چیک ہوتا ہے
 • پرنٹ سیٹنگز میں گہرے صفحات: خودکار / الٹا دیں / جیسا ہے
+```
+
+**Release notes (ur) for 1.9.1:**
+```
+• نیا AMOLED سیاہ ڈارک تھیم، آف وائٹ لائٹ موڈ اور سسٹم/لائٹ/ڈارک سوئچ
+• نیا ہوم: فوری اقدامات، پرنٹر کی حالت اور بہتر حالیہ فہرست
+• نیچے نیویگیشن میں درمیان میں اسکین بٹن؛ نیا ٹولز ٹیب
+• حساس دستاویزات کے لیے انکرپٹڈ والٹ
+• اپنے فولڈر میں اینڈ ٹو اینڈ انکرپٹڈ سنک، اور براؤزر ویور
+• عربی، ہندی اور بنگالی OCR؛ کتاب کے صفحے کا خم؛ سرچ ایبل PDF؛ PDF/A ایکسپورٹ
 ```
 
 **Release notes (ur) for 1.8.1:**
