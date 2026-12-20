@@ -43,3 +43,9 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 4) Urdu OCR model (urd.traineddata from https://github.com/tesseract-ocr/tessdata_fast)
    Apache License 2.0.
+
+5) PDFBox-Android (https://github.com/TomRoush/PdfBox-Android)
+   Apache License 2.0. Used for the invisible Unicode text layer in searchable PDFs.
+
+6) Noto Naskh Arabic font (https://notofonts.github.io/)
+   SIL Open Font License 1.1. Used for the Urdu text layer.

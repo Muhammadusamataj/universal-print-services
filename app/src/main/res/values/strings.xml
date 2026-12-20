@@ -499,4 +499,7 @@
     <string name="ocr_lang_latin">English</string>
     <string name="ocr_lang_urdu">Urdu</string>
     <string name="ocr_urdu_note">Urdu OCR runs fully offline and is slower; clear, straight print works best.</string>
+
+    <!-- Searchable PDF -->
+    <string name="ocr_searchable_pdf">Save searchable PDF</string>
 </resources>

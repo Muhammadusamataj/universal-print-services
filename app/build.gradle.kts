@@ -122,6 +122,8 @@ dependencies {
     implementation("com.google.mlkit:text-recognition:16.0.1")
     // Offline Urdu OCR (Tesseract, LSTM model in assets); ML Kit has no Urdu/Arabic-script recognizer.
     implementation("com.github.adaptech-cz.Tesseract4Android:tesseract4android:4.7.0")
+    // Invisible Unicode text layer for searchable PDFs (and future lossless page operations).
+    implementation("com.tom-roush:pdfbox-android:2.0.27.0")
     // Google Drive backup of scans: Google sign-in/consent (drive.file scope) + background uploads.
     implementation("com.google.android.gms:play-services-auth:21.3.0")
     implementation("androidx.work:work-runtime-ktx:2.10.0")

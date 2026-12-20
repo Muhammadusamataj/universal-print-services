@@ -26,37 +26,43 @@ internal object OcrEngine {
         file: File,
         language: OcrLanguage = OcrLanguage.LATIN,
         onProgress: (Float) -> Unit = {},
-    ): String = when (language) {
-        OcrLanguage.LATIN -> recognizeLatin(file, onProgress)
-        OcrLanguage.URDU -> recognizeUrdu(ctx, file, onProgress)
+    ): String = recognizePages(ctx, file, language, onProgress)
+        .filter { it.isNotBlank() }
+        .joinToString("\n\n")
+
+    /** One entry per PDF page (blank when a page has no text), so a searchable PDF can map text to pages. */
+    suspend fun recognizePages(
+        ctx: Context,
+        file: File,
+        language: OcrLanguage = OcrLanguage.LATIN,
+        onProgress: (Float) -> Unit = {},
+    ): List<String> = when (language) {
+        OcrLanguage.LATIN -> recognizeLatinPages(file, onProgress)
+        OcrLanguage.URDU -> recognizeUrduPages(ctx, file, onProgress)
     }
 
-    private suspend fun recognizeLatin(file: File, onProgress: (Float) -> Unit): String = withContext(Dispatchers.Default) {
+    private suspend fun recognizeLatinPages(file: File, onProgress: (Float) -> Unit): List<String> = withContext(Dispatchers.Default) {
         val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
         try {
             val pages = PdfTools.pageCount(file)
-            if (pages == 0) return@withContext ""
-            val out = StringBuilder()
+            if (pages == 0) return@withContext emptyList()
+            val out = mutableListOf<String>()
             for (i in 0 until pages) {
                 val bmp = PdfTools.renderPage(file, i, 200)
                 try {
-                    val text = recognizer.process(InputImage.fromBitmap(bmp, 0)).awaitTask().text
-                    if (text.isNotBlank()) {
-                        if (out.isNotEmpty()) out.append("\n\n")
-                        out.append(text)
-                    }
+                    out += recognizer.process(InputImage.fromBitmap(bmp, 0)).awaitTask().text
                 } finally {
                     bmp.recycle()
                 }
                 onProgress((i + 1f) / pages)
             }
-            out.toString()
+            out
         } finally {
             recognizer.close()
         }
     }
 
-    private suspend fun recognizeUrdu(ctx: Context, file: File, onProgress: (Float) -> Unit): String = withContext(Dispatchers.Default) {
+    private suspend fun recognizeUrduPages(ctx: Context, file: File, onProgress: (Float) -> Unit): List<String> = withContext(Dispatchers.Default) {
         // TessBaseAPI wants a data root that contains a "tessdata" subfolder.
         val dataRoot = ctx.filesDir
         val dataDir = File(dataRoot, "tessdata").apply { mkdirs() }
@@ -68,24 +74,20 @@ internal object OcrEngine {
         try {
             if (!api.init(dataRoot.absolutePath, "urd")) error("Urdu OCR model could not be loaded")
             val pages = PdfTools.pageCount(file)
-            if (pages == 0) return@withContext ""
-            val out = StringBuilder()
+            if (pages == 0) return@withContext emptyList()
+            val out = mutableListOf<String>()
             for (i in 0 until pages) {
                 // 300 dpi is Tesseract's recommended input; resolution matters for Nastaliq.
                 val bmp = PdfTools.renderPage(file, i, 300)
                 try {
                     api.setImage(bmp)
-                    val text = api.getUTF8Text().orEmpty()
-                    if (text.isNotBlank()) {
-                        if (out.isNotEmpty()) out.append("\n\n")
-                        out.append(text)
-                    }
+                    out += api.getUTF8Text().orEmpty()
                 } finally {
                     bmp.recycle()
                 }
                 onProgress((i + 1f) / pages)
             }
-            out.toString()
+            out
         } finally {
             runCatching { api.recycle() }
         }

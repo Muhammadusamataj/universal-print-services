@@ -498,4 +498,7 @@
     <string name="ocr_lang_latin">انگریزی</string>
     <string name="ocr_lang_urdu">اردو</string>
     <string name="ocr_urdu_note">اردو OCR مکمل آف لائن چلتا ہے اور سست ہے؛ صاف اور سیدھا پرنٹ بہترین نتیجہ دیتا ہے۔</string>
+
+    <!-- Searchable PDF -->
+    <string name="ocr_searchable_pdf">سرچ کے قابل PDF محفوظ کریں</string>
 </resources>

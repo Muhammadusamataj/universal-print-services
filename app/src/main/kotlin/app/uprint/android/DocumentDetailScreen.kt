@@ -118,6 +118,7 @@ fun DocumentDetailScreen(
     var ocrError by remember { mutableStateOf<String?>(null) }
     var ocrCopied by remember { mutableStateOf(false) }
     var ocrLang by remember { mutableStateOf(OcrLanguage.LATIN) }
+    var ocrPages by remember { mutableStateOf<List<String>?>(null) }
 
     LaunchedEffect(scan.file.path, reload) {
         pageCount = withContext(Dispatchers.IO) { runCatching { PdfTools.pageCount(scan.file) }.getOrDefault(0) }
@@ -155,8 +156,10 @@ fun DocumentDetailScreen(
         ocrRunning = true; ocrError = null; ocrProgress = 0f; ocrCopied = false
         scope.launch {
             try {
-                val text = OcrEngine.recognize(ctx, scan.file, ocrLang) { p -> ocrProgress = p }
+                val pages = OcrEngine.recognizePages(ctx, scan.file, ocrLang) { p -> ocrProgress = p }
+                val text = pages.filter { it.isNotBlank() }.joinToString("\n\n")
                 withContext(Dispatchers.IO) { store.setOcrText(scan, text) }
+                ocrPages = pages
                 ocrText = text.ifBlank { null }
                 reload++
             } catch (c: CancellationException) {
@@ -173,6 +176,7 @@ fun DocumentDetailScreen(
         ocrSheet = true; ocrCopied = false
         val cached = store.ocrTextOf(scan)
         ocrText = cached
+        ocrPages = null // page boundaries of a cached run are not stored
         if (cached == null) runOcr()
     }
 
@@ -206,6 +210,26 @@ fun DocumentDetailScreen(
                 ctx.contentResolver.openOutputStream(u)?.use { it.write(text.toByteArray()) }
             }
             message = ctx.getString(R.string.export_done); messageError = false
+        }
+    }
+    val searchableExport = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { u ->
+        if (u != null) scope.launch {
+            val pages = ocrPages ?: runCatching {
+                OcrEngine.recognizePages(ctx, scan.file, ocrLang) { p -> ocrProgress = p }
+            }.getOrNull()
+            if (pages == null) {
+                message = ctx.getString(R.string.export_failed, "OCR"); messageError = true
+                return@launch
+            }
+            withContext(Dispatchers.IO) {
+                runCatching {
+                    val out = File(ctx.cacheDir, "searchable-${System.currentTimeMillis()}.pdf")
+                    SearchablePdf.write(ctx, scan.file, pages, out)
+                    PdfTools.copyTo(ctx.contentResolver, out, u)
+                    out.delete()
+                }
+            }.onSuccess { message = ctx.getString(R.string.export_done); messageError = false }
+                .onFailure { message = ctx.getString(R.string.export_failed, it.message ?: it.javaClass.simpleName); messageError = true }
         }
     }
     val mergePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { u ->
@@ -398,6 +422,9 @@ fun DocumentDetailScreen(
                     }) { Text(stringResource(R.string.ocr_copy)) }
                     OutlinedButton(onClick = { txtExport.launch(scan.name + ".txt") }) { Text(stringResource(R.string.ocr_export)) }
                     TextButton(enabled = !ocrRunning, onClick = { runOcr() }) { Text(stringResource(R.string.ocr_rerun)) }
+                }
+                OutlinedButton(onClick = { searchableExport.launch(scan.name + "-searchable.pdf") }) {
+                    Text(stringResource(R.string.ocr_searchable_pdf))
                 }
                 if (ocrCopied) Text(
                     stringResource(R.string.ocr_copied),
