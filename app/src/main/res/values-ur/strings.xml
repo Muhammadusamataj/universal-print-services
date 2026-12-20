@@ -525,4 +525,8 @@
     <string name="protect_pdf">پاس ورڈ سے محفوظ کریں</string>
     <string name="protect_pdf_body">ایکسپورٹ شدہ کاپی کھولنے سے پہلے یہ پاس ورڈ مانگے گی۔ اسے سنبھال کر رکھیں: یہ واپس نہیں مل سکتا۔</string>
     <string name="password_label">پاس ورڈ</string>
+    <string name="compress_pdf">PDF کا سائز کم کریں</string>
+    <string name="tool_redact">ریڈیکٹ</string>
+    <string name="annotation_width">چوڑائی</string>
+    <string name="annotation_height">اونچائی</string>
 </resources>

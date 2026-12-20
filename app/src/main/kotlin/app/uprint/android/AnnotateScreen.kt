@@ -73,13 +73,14 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private enum class AnnotateTool { SELECT, PEN, HIGHLIGHT, TEXT }
+private enum class AnnotateTool { SELECT, PEN, HIGHLIGHT, TEXT, REDACT }
 
 /**
  * Places signatures, pen/highlighter marks and text on one page, then flattens them into the PDF.
@@ -101,6 +102,7 @@ fun AnnotateScreen(scan: SavedScan, pageIndex: Int, onSaved: () -> Unit) {
     var selectedId by remember { mutableStateOf<Long?>(null) }
     var dragId by remember { mutableStateOf<Long?>(null) }
     var resizing by remember { mutableStateOf(false) }
+    var redactStart by remember { mutableStateOf<Offset?>(null) }
     var tool by remember { mutableStateOf(AnnotateTool.SELECT) }
     var nextId by remember { mutableLongStateOf(1L) }
     var signatures by remember { mutableStateOf(store.list()) }
@@ -158,6 +160,7 @@ fun AnnotateScreen(scan: SavedScan, pageIndex: Int, onSaved: () -> Unit) {
                 AnnotateTool.PEN to R.string.tool_pen,
                 AnnotateTool.HIGHLIGHT to R.string.tool_highlight,
                 AnnotateTool.TEXT to R.string.tool_text,
+                AnnotateTool.REDACT to R.string.tool_redact,
             ).forEach { (t, label) ->
                 FilterChip(tool == t, { tool = t }, { Text(stringResource(label)) })
             }
@@ -203,6 +206,42 @@ fun AnnotateScreen(scan: SavedScan, pageIndex: Int, onSaved: () -> Unit) {
                         AnnotateTool.TEXT -> detectTapGestures { pos ->
                             if (r.contains(pos)) { textAt = toNorm(pos, r); textDraft = "" }
                         }
+                        AnnotateTool.REDACT -> detectDragGestures(
+                            onDragStart = { pos ->
+                                if (r.contains(pos)) {
+                                    snapshot()
+                                    val n = toNorm(pos, r)
+                                    val id = nextId++
+                                    annotations.add(PageAnnotation.Redaction(id, NormalizedRect(n.x, n.y, n.x, n.y)))
+                                    dragId = id
+                                    redactStart = n
+                                    selectedId = id
+                                }
+                            },
+                            onDrag = { change, _ ->
+                                change.consume()
+                                val id = dragId ?: return@detectDragGestures
+                                val start = redactStart ?: return@detectDragGestures
+                                val idx = annotations.indexOfFirst { it.id == id }
+                                if (idx < 0) return@detectDragGestures
+                                val n = toNorm(change.position, r)
+                                annotations[idx] = PageAnnotation.Redaction(
+                                    id,
+                                    NormalizedRect(min(start.x, n.x), min(start.y, n.y), max(start.x, n.x), max(start.y, n.y)),
+                                )
+                            },
+                            onDragEnd = {
+                                val id = dragId
+                                val idx = annotations.indexOfFirst { it.id == id }
+                                if (idx >= 0) {
+                                    val a = annotations[idx] as PageAnnotation.Redaction
+                                    if (a.rect.width < 0.01f || a.rect.height < 0.01f) annotations.removeAt(idx) else selectedId = id
+                                }
+                                dragId = null
+                                redactStart = null
+                            },
+                            onDragCancel = { dragId = null; redactStart = null },
+                        )
                         AnnotateTool.SELECT -> detectDragGestures(
                             onDragStart = { pos ->
                                 val n = toNorm(pos, r)
@@ -230,6 +269,7 @@ fun AnnotateScreen(scan: SavedScan, pageIndex: Int, onSaved: () -> Unit) {
                                         x = (a.x + dx).coerceIn(0f, 0.95f),
                                         y = (a.y + dy).coerceIn(0.02f, 0.98f),
                                     )
+                                    is PageAnnotation.Redaction -> annotations[idx] = a.copy(rect = a.rect.moved(dx, dy))
                                     is PageAnnotation.Ink -> {}
                                 }
                             },
@@ -275,6 +315,11 @@ fun AnnotateScreen(scan: SavedScan, pageIndex: Int, onSaved: () -> Unit) {
                             )
                         }
                     }
+                    is PageAnnotation.Redaction -> drawRect(
+                        Color.Black,
+                        topLeft = Offset(r.left + a.rect.left * r.width, r.top + a.rect.top * r.height),
+                        size = Size(a.rect.width * r.width, a.rect.height * r.height),
+                    )
                 }
             }
             annotations.firstOrNull { it.id == selectedId }?.let { sel ->
@@ -349,6 +394,20 @@ fun AnnotateScreen(scan: SavedScan, pageIndex: Int, onSaved: () -> Unit) {
                     ControlSlider(stringResource(R.string.annotation_size), sel.size, 0.01f..0.08f) { v -> updateSelected { (it as PageAnnotation.Text).copy(size = v) } }
                 }
                 is PageAnnotation.Ink -> Text(stringResource(R.string.annotation_ink_selected), style = MaterialTheme.typography.bodySmall)
+                is PageAnnotation.Redaction -> {
+                    ControlSlider(stringResource(R.string.position_x), sel.rect.left, 0f..(1f - sel.rect.width).coerceAtLeast(0.01f)) { v ->
+                        updateSelected { (it as PageAnnotation.Redaction).copy(rect = NormalizedRect(v, it.rect.top, v + it.rect.width, it.rect.bottom)) }
+                    }
+                    ControlSlider(stringResource(R.string.position_y), sel.rect.top, 0f..(1f - sel.rect.height).coerceAtLeast(0.01f)) { v ->
+                        updateSelected { (it as PageAnnotation.Redaction).copy(rect = NormalizedRect(it.rect.left, v, it.rect.right, v + it.rect.height)) }
+                    }
+                    ControlSlider(stringResource(R.string.annotation_width), sel.rect.width, 0.02f..1f) { v ->
+                        updateSelected { a -> (a as PageAnnotation.Redaction).let { x -> x.copy(rect = NormalizedRect(x.rect.left, x.rect.top, (x.rect.left + v).coerceAtMost(1f), x.rect.bottom)) } }
+                    }
+                    ControlSlider(stringResource(R.string.annotation_height), sel.rect.height, 0.02f..1f) { v ->
+                        updateSelected { a -> (a as PageAnnotation.Redaction).let { x -> x.copy(rect = NormalizedRect(x.rect.left, x.rect.top, x.rect.right, (x.rect.top + v).coerceAtMost(1f))) } }
+                    }
+                }
             }
         }
 
@@ -433,12 +492,14 @@ private fun labelOf(a: PageAnnotation): String = when (a) {
     is PageAnnotation.Signature -> "Signature #${a.id}"
     is PageAnnotation.Text -> "\"${a.text.take(10)}\" #${a.id}"
     is PageAnnotation.Ink -> (if (a.highlighter) "Highlight" else "Pen") + " #${a.id}"
+    is PageAnnotation.Redaction -> "Redaction #${a.id}"
 }
 
 private fun hitTest(a: PageAnnotation, x: Float, y: Float): Boolean = when (a) {
     is PageAnnotation.Signature -> a.rect.contains(x, y)
     is PageAnnotation.Text -> x in a.x..(a.x + 0.45f) && y in a.y..(a.y + a.size * 1.6f)
     is PageAnnotation.Ink -> false
+    is PageAnnotation.Redaction -> a.rect.contains(x, y)
 }
 
 private fun nearCorner(r: NormalizedRect, x: Float, y: Float): Boolean =
@@ -454,6 +515,10 @@ private fun selectionRect(a: PageAnnotation, r: Rect): Rect? = when (a) {
         r.left + (a.x + 0.45f) * r.width, r.top + (a.y + a.size * 1.6f) * r.height,
     )
     is PageAnnotation.Ink -> null
+    is PageAnnotation.Redaction -> Rect(
+        r.left + a.rect.left * r.width, r.top + a.rect.top * r.height,
+        r.left + a.rect.right * r.width, r.top + a.rect.bottom * r.height,
+    )
 }
 
 private fun fittedRect(container: IntSize, content: IntSize): Rect {

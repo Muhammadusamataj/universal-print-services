@@ -32,6 +32,9 @@ sealed interface PageAnnotation {
     data class Signature(override val id: Long, val bitmap: Bitmap, val rect: NormalizedRect) : PageAnnotation
     data class Text(override val id: Long, val text: String, val x: Float, val y: Float, val size: Float) : PageAnnotation
     data class Ink(override val id: Long, val points: List<Offset>, val colorArgb: Int, val width: Float, val highlighter: Boolean) : PageAnnotation
+
+    /** An opaque black box. Because flattened pages are rasterized, the covered content is destroyed, not hidden. */
+    data class Redaction(override val id: Long, val rect: NormalizedRect) : PageAnnotation
 }
 
 /**
@@ -79,6 +82,14 @@ fun drawAnnotations(canvas: Canvas, annotations: List<PageAnnotation>, w: Int, h
                     a.points.drop(1).forEach { lineTo(it.x * w, it.y * h) }
                 }
                 canvas.drawPath(path, paint)
+            }
+
+            is PageAnnotation.Redaction -> {
+                val paint = Paint().apply {
+                    color = android.graphics.Color.BLACK
+                    style = Paint.Style.FILL
+                }
+                canvas.drawRect(a.rect.left * w, a.rect.top * h, a.rect.right * w, a.rect.bottom * h, paint)
             }
         }
     }

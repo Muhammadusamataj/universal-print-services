@@ -232,6 +232,17 @@ fun DocumentDetailScreen(
             }
         }
     }
+    val compressExport = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { u ->
+        if (u != null) runOperation(ctx.getString(R.string.processing), success = ctx.getString(R.string.export_done)) {
+            val out = File(ctx.cacheDir, "compressed-${System.currentTimeMillis()}.pdf")
+            try {
+                PdfPro.compress(ctx, scan.file, out)
+                PdfTools.copyTo(ctx.contentResolver, out, u)
+            } finally {
+                out.delete()
+            }
+        }
+    }
     val searchableExport = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { u ->        if (u != null) scope.launch {
             val pages = ocrPages ?: runCatching {
                 OcrEngine.recognizePages(ctx, scan.file, ocrLang) { p -> ocrProgress = p }
@@ -388,6 +399,7 @@ fun DocumentDetailScreen(
                         DropdownMenuItem(text = { Text(stringResource(R.string.export_jpg)) }, onClick = { exportMenu = false; jpgExport.launch(scan.name + "-p" + (page + 1) + ".jpg") })
                         DropdownMenuItem(text = { Text(stringResource(R.string.export_zip)) }, onClick = { exportMenu = false; zipExport.launch(scan.name + ".zip") })
                         DropdownMenuItem(text = { Text(stringResource(R.string.protect_pdf)) }, onClick = { exportMenu = false; protectDialog = true })
+                        DropdownMenuItem(text = { Text(stringResource(R.string.compress_pdf)) }, onClick = { exportMenu = false; compressExport.launch(scan.name + "-compressed.pdf") })
                     }
                 }
             }

@@ -526,4 +526,8 @@
     <string name="protect_pdf">Protect with password</string>
     <string name="protect_pdf_body">The exported copy asks for this password before it opens. Keep it safe: it cannot be recovered.</string>
     <string name="password_label">Password</string>
+    <string name="compress_pdf">Compress PDF</string>
+    <string name="tool_redact">Redact</string>
+    <string name="annotation_width">Width</string>
+    <string name="annotation_height">Height</string>
 </resources>
