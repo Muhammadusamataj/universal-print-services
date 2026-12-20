@@ -1,8 +1,12 @@
 package app.uprint.android
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -10,18 +14,22 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -33,8 +41,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
+import javax.crypto.SecretKey
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -74,6 +84,9 @@ fun SettingsScreen(s: Settings, appearance: AppearanceStore, themeMode: ThemeMod
 
         HorizontalDivider()
         DriveBackupSettings()
+
+        HorizontalDivider()
+        SyncSection()
 
         if (BuildConfig.SUPPORT_ENABLED) { HorizontalDivider(); SupportSection() }
 
@@ -183,6 +196,129 @@ fun SettingsScreen(s: Settings, appearance: AppearanceStore, themeMode: ThemeMod
         )
     }
     manualUpdate?.let { UpdateDialog(it) { manualUpdate = null } }
+}
+
+@Composable
+private fun SyncSection() {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val prefs = remember { SyncPrefs(ctx) }
+    val tree by prefs.treeUri.collectAsState(initial = null)
+    var passphrase by remember { mutableStateOf("") }
+    var recoveryInput by remember { mutableStateOf("") }
+    var unlocked by remember { mutableStateOf<SecretKey?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var status by remember { mutableStateOf<String?>(null) }
+    var recoveryToShow by remember { mutableStateOf<String?>(null) }
+
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) {
+            runCatching {
+                ctx.contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+                )
+            }
+            scope.launch { prefs.setTree(uri.toString()) }
+        }
+    }
+
+    fun runSync(messageRes: Int, block: (SecretKey, Uri) -> Int) {
+        val key = unlocked ?: return
+        val uri = tree?.let(Uri::parse) ?: return
+        busy = true
+        scope.launch {
+            val r = withContext(Dispatchers.IO) { runCatching { block(key, uri) } }
+            busy = false
+            status = r.fold(
+                { ctx.getString(messageRes, it) },
+                { ctx.getString(R.string.sync_failed, it.message ?: it.javaClass.simpleName) },
+            )
+        }
+    }
+
+    Text(stringResource(R.string.sync_title), style = MaterialTheme.typography.titleMedium)
+    Text(stringResource(R.string.sync_body), style = MaterialTheme.typography.bodySmall)
+    val treeUri = tree
+    if (treeUri == null) {
+        OutlinedButton(onClick = { pick.launch(null) }) { Text(stringResource(R.string.sync_choose_folder)) }
+    } else {
+        val folder = Uri.parse(treeUri)
+        Text(stringResource(R.string.sync_folder_ready), style = MaterialTheme.typography.bodySmall)
+        if (unlocked == null) {
+            OutlinedTextField(
+                passphrase, { passphrase = it },
+                label = { Text(stringResource(R.string.sync_passphrase)) },
+                singleLine = true,
+                visualTransformation = PasswordVisualTransformation(),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Button(enabled = passphrase.isNotBlank() && !busy, onClick = {
+                busy = true
+                scope.launch {
+                    val r = withContext(Dispatchers.IO) {
+                        runCatching {
+                            val keyring = SyncKeyring(SafSyncStorage(ctx, folder))
+                            if (keyring.exists()) keyring.unlock(passphrase)
+                            else keyring.setup(passphrase).also { recoveryToShow = it.second }.first
+                        }
+                    }
+                    busy = false
+                    r.onSuccess { unlocked = it; status = ctx.getString(R.string.sync_unlocked); passphrase = "" }
+                        .onFailure { status = ctx.getString(R.string.sync_bad_passphrase) }
+                }
+            }) { Text(stringResource(R.string.sync_unlock)) }
+            OutlinedTextField(
+                recoveryInput, { recoveryInput = it },
+                label = { Text(stringResource(R.string.sync_recovery_input)) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            TextButton(enabled = recoveryInput.isNotBlank() && !busy, onClick = {
+                busy = true
+                scope.launch {
+                    val r = withContext(Dispatchers.IO) {
+                        runCatching { SyncKeyring(SafSyncStorage(ctx, folder)).unlockWithRecovery(recoveryInput) }
+                    }
+                    busy = false
+                    r.onSuccess { unlocked = it; status = ctx.getString(R.string.sync_unlocked); recoveryInput = "" }
+                        .onFailure { status = ctx.getString(R.string.sync_bad_passphrase) }
+                }
+            }) { Text(stringResource(R.string.sync_use_recovery)) }
+        } else {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Button(enabled = !busy, onClick = {
+                    runSync(R.string.sync_backed_up) { key, uri -> SyncEngine(ScanStore(ctx).dir, SafSyncStorage(ctx, uri), key).backup() }
+                }) { Text(stringResource(R.string.sync_backup)) }
+                OutlinedButton(enabled = !busy, onClick = {
+                    runSync(R.string.sync_restored) { key, uri -> SyncEngine(ScanStore(ctx).dir, SafSyncStorage(ctx, uri), key).restore() }
+                }) { Text(stringResource(R.string.sync_restore)) }
+                TextButton(onClick = { unlocked = null }) { Text(stringResource(R.string.sync_lock)) }
+            }
+        }
+    }
+    if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+    status?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+
+    recoveryToShow?.let { key ->
+        AlertDialog(
+            onDismissRequest = { recoveryToShow = null },
+            title = { Text(stringResource(R.string.sync_recovery_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.sync_recovery_body), style = MaterialTheme.typography.bodySmall)
+                    SelectionContainer { Text(key, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall) }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    ctx.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("Recovery key", key))
+                    recoveryToShow = null
+                }) { Text(stringResource(R.string.ocr_copy)) }
+            },
+            dismissButton = { TextButton(onClick = { recoveryToShow = null }) { Text(stringResource(R.string.close)) } },
+        )
+    }
 }
 
 /** GitHub build only: checks Releases at most twice a day and offers the newer APK. */

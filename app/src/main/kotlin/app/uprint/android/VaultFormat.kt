@@ -25,12 +25,17 @@ internal object VaultFormat {
     }
 
     fun decrypt(key: SecretKey, input: InputStream, output: OutputStream) {
+        decryptStream(key, input).use { it.copyTo(output) }
+    }
+
+    /** The authenticated plaintext stream (magic and IV are consumed here). */
+    fun decryptStream(key: SecretKey, input: InputStream): InputStream {
         val magic = readExactly(input, MAGIC.size)
         require(magic.contentEquals(MAGIC)) { "Not a PrintScan vault file" }
         val iv = readExactly(input, IV_BYTES)
         require(iv.size == IV_BYTES) { "Truncated vault file" }
         val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(TAG_BITS, iv)) }
-        CipherInputStream(input, cipher).use { it.copyTo(output) }
+        return CipherInputStream(input, cipher)
     }
 
     private fun readExactly(input: InputStream, n: Int): ByteArray {

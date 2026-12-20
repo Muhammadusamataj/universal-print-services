@@ -543,4 +543,24 @@
     <string name="field_phone">فون</string>
     <string name="field_url">لنک</string>
     <string name="field_id">نمبر</string>
+
+    <!-- Encrypted sync -->
+    <string name="sync_title">انکرپٹڈ سنک</string>
+    <string name="sync_body">اپنے اسکین اپنے ہی فولڈر میں انکرپٹ کر کے بیک اپ کریں (گوگل ڈرائیو، ایس ڈی کارڈ، کوئی بھی کلاؤڈ فولڈر)۔ پاس فریز کبھی اس فون سے باہر نہیں جاتا۔</string>
+    <string name="sync_choose_folder">فولڈر چنیں</string>
+    <string name="sync_folder_ready">فولڈر منتخب ہو گیا۔</string>
+    <string name="sync_passphrase">پاس فریز</string>
+    <string name="sync_unlock">اَن لاک / سیٹ اپ</string>
+    <string name="sync_backup">ابھی بیک اپ کریں</string>
+    <string name="sync_restore">ابھی واپس لائیں</string>
+    <string name="sync_lock">بند کریں</string>
+    <string name="sync_unlocked">سنک اَن لاک ہو گیا۔</string>
+    <string name="sync_bad_passphrase">غلط پاس فریز یا ریکوری کی (یا یہ فولڈر کسی اور سنک کا ہے)۔</string>
+    <string name="sync_backed_up">%1$d فائلیں بیک اپ ہو گئیں۔</string>
+    <string name="sync_restored">%1$d فائلیں واپس آ گئیں۔</string>
+    <string name="sync_failed">سنک ناکام: %1$s</string>
+    <string name="sync_recovery_title">ریکوری کی</string>
+    <string name="sync_recovery_body">اسے لکھ کر رکھیں۔ پاس فریز بھولنے پر یہی آپ کا بیک اپ کھولے گی۔ یہ صرف ایک بار دکھائی جاتی ہے۔</string>
+    <string name="sync_recovery_input">ریکوری کی (اختیاری)</string>
+    <string name="sync_use_recovery">ریکوری کی استعمال کریں</string>
 </resources>

@@ -544,4 +544,24 @@
     <string name="field_phone">Phone</string>
     <string name="field_url">Link</string>
     <string name="field_id">Number</string>
+
+    <!-- Encrypted sync -->
+    <string name="sync_title">Encrypted sync</string>
+    <string name="sync_body">Back up your scans encrypted to a folder you own (Google Drive, SD card, any cloud folder). The passphrase never leaves this phone.</string>
+    <string name="sync_choose_folder">Choose folder</string>
+    <string name="sync_folder_ready">Folder selected.</string>
+    <string name="sync_passphrase">Passphrase</string>
+    <string name="sync_unlock">Unlock / set up</string>
+    <string name="sync_backup">Backup now</string>
+    <string name="sync_restore">Restore now</string>
+    <string name="sync_lock">Lock</string>
+    <string name="sync_unlocked">Sync unlocked.</string>
+    <string name="sync_bad_passphrase">Wrong passphrase or recovery key (or this folder belongs to another sync).</string>
+    <string name="sync_backed_up">%1$d file(s) backed up.</string>
+    <string name="sync_restored">%1$d file(s) restored.</string>
+    <string name="sync_failed">Sync failed: %1$s</string>
+    <string name="sync_recovery_title">Recovery key</string>
+    <string name="sync_recovery_body">Write this down. It opens your backup if you forget the passphrase. It is shown only once.</string>
+    <string name="sync_recovery_input">Recovery key (optional)</string>
+    <string name="sync_use_recovery">Use recovery key</string>
 </resources>
