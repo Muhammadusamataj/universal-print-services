@@ -323,6 +323,8 @@
     <string name="conn_usb">USB کیبل</string>
     <string name="conn_bt">بلوٹوتھ</string>
     <string name="service_hide">چھپائیں</string>
+    <string name="change_action">تبدیل کریں</string>
+    <string name="printer_strip_hint">حالت دیکھنے کے لیے دبائیں</string>
 
     <!-- eSCL scanner -->
     <string name="tile_escl_scan">پرنٹر سے اسکین کریں</string>

@@ -323,6 +323,8 @@
     <string name="conn_usb">USB cable</string>
     <string name="conn_bt">Bluetooth</string>
     <string name="service_hide">Hide</string>
+    <string name="change_action">Change</string>
+    <string name="printer_strip_hint">Tap to check status</string>
 
     <!-- eSCL scanner -->
     <string name="tile_escl_scan">Scan from printer</string>

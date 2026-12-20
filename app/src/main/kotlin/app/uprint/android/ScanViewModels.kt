@@ -19,10 +19,15 @@ class ScanHomeViewModel(app: Application) : AndroidViewModel(app) {
     private val store = ScanStore(app)
     private val _recent = MutableStateFlow<List<SavedScan>?>(null)
     val recent: StateFlow<List<SavedScan>?> = _recent.asStateFlow()
+    private val _ocr = MutableStateFlow<Set<String>>(emptySet())
+    val ocr: StateFlow<Set<String>> = _ocr.asStateFlow()
 
     fun refresh() = viewModelScope.launch {
         _recent.value = withContext(Dispatchers.IO) {
             runCatching { store.list(RECENT_LIMIT) }.getOrDefault(emptyList())
+        }
+        _ocr.value = withContext(Dispatchers.IO) {
+            runCatching { store.allOcr().keys }.getOrDefault(emptySet())
         }
     }
 

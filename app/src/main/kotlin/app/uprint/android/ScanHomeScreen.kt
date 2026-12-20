@@ -1,111 +1,123 @@
 package app.uprint.android
 
 import android.text.format.DateUtils
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items as gridItems
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 
-/** Scan-first home: the three ways to get a document in, then the newest scans. */
+/** Scan-first home: search entry, the four quick actions, printer strip and the newest scans. */
 @Composable
 fun ScanHomeScreen(
+    selectedPrinter: SavedPrinter?,
     esclAvailable: Boolean,
     onScanDocument: () -> Unit,
     onScanIdCard: () -> Unit,
     onImport: () -> Unit,
+    onQuickPrint: () -> Unit,
     onEsclScan: () -> Unit,
     onOpenScan: (SavedScan) -> Unit,
+    onPrintScan: (SavedScan) -> Unit,
     onViewAll: () -> Unit,
+    onSearch: () -> Unit,
     vm: ScanHomeViewModel = viewModel(),
+    printerVm: PrintHomeViewModel = viewModel(),
 ) {
+    val ctx = LocalContext.current
+    val store = remember { ScanStore(ctx) }
     val recent by vm.recent.collectAsState()
+    val ocr by vm.ocr.collectAsState()
+    val statuses by printerVm.statuses.collectAsState()
     LaunchedEffect(Unit) { vm.refresh() }
+    LaunchedEffect(selectedPrinter?.endpoint?.id) { selectedPrinter?.let { printerVm.refresh(it) } }
+    var grid by rememberSaveable { mutableStateOf(false) }
     val list = recent
+    val items = list.orEmpty()
 
-    LazyColumn(
-        Modifier.fillMaxSize(),
+    LazyVerticalGrid(
+        columns = GridCells.Fixed(if (grid) 2 else 1),
+        modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        item {
-            Card(
-                Modifier.fillMaxWidth().clickable(onClick = onScanDocument),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                ),
-            ) {
-                Row(
-                    Modifier.padding(20.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    Icon(painterResource(R.drawable.ic_scan), null, Modifier.size(40.dp))
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(stringResource(R.string.quick_scan_title), style = MaterialTheme.typography.titleLarge)
-                        Text(stringResource(R.string.quick_scan_subtitle), style = MaterialTheme.typography.bodyMedium)
-                    }
+        item(span = { GridItemSpan(maxLineSpan) }) { SearchPill(onSearch) }
+        item(span = { GridItemSpan(maxLineSpan) }) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                QuickTile(R.drawable.ic_scan, stringResource(R.string.tile_scan), true, Modifier.weight(1f), onScanDocument)
+                QuickTile(R.drawable.ic_id_card, stringResource(R.string.quick_id_title), false, Modifier.weight(1f), onScanIdCard)
+                QuickTile(R.drawable.ic_import, stringResource(R.string.quick_import_title), false, Modifier.weight(1f), onImport)
+                QuickTile(R.drawable.ic_print, stringResource(R.string.tab_print), false, Modifier.weight(1f), onQuickPrint)
+            }
+        }
+        item(span = { GridItemSpan(maxLineSpan) }) {
+            PrinterStrip(selectedPrinter, statuses[selectedPrinter?.endpoint?.id], onQuickPrint)
+        }
+        if (esclAvailable) item(span = { GridItemSpan(maxLineSpan) }) {
+            TextButton(onClick = onEsclScan) { Text(stringResource(R.string.tile_escl_scan)) }
+        }
+        item(span = { GridItemSpan(maxLineSpan) }) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.recent_scans), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                IconButton(onClick = { grid = !grid }) {
+                    if (grid) Icon(Icons.AutoMirrored.Filled.List, stringResource(R.string.view_list))
+                    else Icon(painterResource(R.drawable.ic_grid), stringResource(R.string.view_grid))
                 }
+                TextButton(onClick = onViewAll) { Text(stringResource(R.string.view_all)) }
             }
         }
-        item {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                QuickActionCard(
-                    R.drawable.ic_id_card,
-                    stringResource(R.string.quick_id_title),
-                    stringResource(R.string.quick_id_subtitle),
-                    Modifier.weight(1f),
-                    onScanIdCard,
-                )
-                QuickActionCard(
-                    R.drawable.ic_import,
-                    stringResource(R.string.quick_import_title),
-                    stringResource(R.string.quick_import_subtitle),
-                    Modifier.weight(1f),
-                    onImport,
-                )
-            }
-        }
-        if (esclAvailable) item {
-            QuickActionCard(
-                R.drawable.ic_printer,
-                stringResource(R.string.tile_escl_scan),
-                stringResource(R.string.scan_from_printer_sub),
-                Modifier.fillMaxWidth(),
-                onEsclScan,
-            )
-        }
-        item { SectionHeader(stringResource(R.string.recent_scans), stringResource(R.string.view_all), onViewAll) }
         when {
-            list == null -> item { RecentSkeleton() }
-            list.isEmpty() -> item {
+            list == null -> item(span = { GridItemSpan(maxLineSpan) }) { RecentSkeleton() }
+            items.isEmpty() -> item(span = { GridItemSpan(maxLineSpan) }) {
                 EmptyState(
                     R.drawable.ic_folder,
                     stringResource(R.string.no_scans_short),
@@ -114,22 +126,63 @@ fun ScanHomeScreen(
                     onAction = onScanDocument,
                 )
             }
-            else -> items(list, key = { it.file.path }) { scan -> RecentScanRow(scan) { onOpenScan(scan) } }
+            else -> gridItems(items, key = { it.file.path }) { scan ->
+                val hasOcr = scan.file.name in ocr
+                val onShare: () -> Unit = { runCatching { ctx.startActivity(store.shareIntent(scan)) }; Unit }
+                if (grid) ScanGridCard(scan, hasOcr) { onOpenScan(scan) }
+                else ScanRow(scan, hasOcr, { onOpenScan(scan) }, { onPrintScan(scan) }, onShare)
+            }
         }
     }
 }
 
 @Composable
-private fun QuickActionCard(icon: Int, title: String, subtitle: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    Card(modifier.heightIn(min = 118.dp).clickable(onClick = onClick), border = hairlineBorder()) {
-        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Icon(painterResource(icon), null, Modifier.size(28.dp), tint = MaterialTheme.colorScheme.primary)
-            Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+private fun SearchPill(onSearch: () -> Unit) {
+    Surface(
+        Modifier.fillMaxWidth().height(48.dp).clickable(onClick = onSearch),
+        shape = RoundedCornerShape(50),
+        color = MaterialTheme.colorScheme.surface,
+        border = hairlineBorder(),
+    ) {
+        Row(
+            Modifier.fillMaxSize().padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Icon(Icons.Filled.Search, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(
-                subtitle,
-                style = MaterialTheme.typography.bodySmall,
+                stringResource(R.string.search_scans),
+                Modifier.weight(1f),
+                style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Icon(painterResource(R.drawable.ic_filter), null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+private fun QuickTile(icon: Int, label: String, primary: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Card(
+        modifier.height(92.dp).clickable(onClick = onClick),
+        colors = CardDefaults.cardColors(
+            containerColor = if (primary) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
+            contentColor = if (primary) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+        ),
+        border = if (primary) null else hairlineBorder(),
+    ) {
+        Column(
+            Modifier.fillMaxSize().padding(8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Icon(painterResource(icon), null, Modifier.size(26.dp))
+            Spacer(Modifier.height(8.dp))
+            Text(
+                label,
+                style = MaterialTheme.typography.labelSmall,
                 maxLines = 2,
+                textAlign = TextAlign.Center,
                 overflow = TextOverflow.Ellipsis,
             )
         }
@@ -137,45 +190,100 @@ private fun QuickActionCard(icon: Int, title: String, subtitle: String, modifier
 }
 
 @Composable
-private fun RecentScanRow(scan: SavedScan, onClick: () -> Unit) {
-    Card(Modifier.fillMaxWidth().clickable(onClick = onClick), border = hairlineBorder()) {
+private fun PrinterStrip(printer: SavedPrinter?, status: String?, onChange: () -> Unit) {
+    val idle = stringResource(R.string.printer_state_idle)
+    val dot = when {
+        printer == null -> MaterialTheme.colorScheme.outline
+        status == idle -> MaterialTheme.colorScheme.tertiary
+        status == null -> MaterialTheme.colorScheme.outline
+        else -> MaterialTheme.colorScheme.tertiary
+    }
+    Card(Modifier.fillMaxWidth(), border = hairlineBorder()) {
         Row(
-            Modifier.padding(10.dp),
+            Modifier.padding(start = 14.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Thumb(scan, Modifier.size(44.dp, 58.dp))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(scan.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Box(Modifier.size(10.dp).clip(CircleShape).background(dot))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                 Text(
-                    pluralStringResource(R.plurals.scan_pages, scan.pages, scan.pages) + " • " +
-                        DateUtils.getRelativeTimeSpanString(scan.file.lastModified()),
+                    printer?.endpoint?.name ?: stringResource(R.string.no_printer_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    status ?: printer?.let { stringResource(R.string.printer_strip_hint) } ?: stringResource(R.string.add_printer_first_short),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            Icon(
-                painterResource(R.drawable.ic_print),
-                null,
-                Modifier.size(20.dp),
-                tint = MaterialTheme.colorScheme.primary,
-            )
+            TextButton(onClick = onChange) { Text(stringResource(if (printer == null) R.string.add_action else R.string.change_action)) }
+        }
+    }
+}
+
+@Composable
+private fun ScanRow(scan: SavedScan, hasOcr: Boolean, onOpen: () -> Unit, onPrint: () -> Unit, onShare: () -> Unit) {
+    var menu by remember { mutableStateOf(false) }
+    Card(Modifier.fillMaxWidth().clickable(onClick = onOpen), border = hairlineBorder()) {
+        Row(
+            Modifier.padding(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Thumb(scan, Modifier.size(48.dp, 64.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(scan.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    pluralStringResource(R.plurals.scan_pages, scan.pages, scan.pages) + " • " + sizeLabel(scan.sizeBytes) + " • " +
+                        DateUtils.getRelativeTimeSpanString(scan.file.lastModified()),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (hasOcr) StatusBadge("OCR", BadgeTone.BLUE)
+            }
+            Box {
+                IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, stringResource(R.string.more_options)) }
+                DropdownMenu(menu, onDismissRequest = { menu = false }) {
+                    DropdownMenuItem(text = { Text(stringResource(R.string.open_document)) }, onClick = { menu = false; onOpen() })
+                    DropdownMenuItem(text = { Text(stringResource(R.string.print_action)) }, onClick = { menu = false; onPrint() })
+                    DropdownMenuItem(text = { Text(stringResource(R.string.share)) }, onClick = { menu = false; onShare() })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ScanGridCard(scan: SavedScan, hasOcr: Boolean, onOpen: () -> Unit) {
+    Card(Modifier.fillMaxWidth().clickable(onClick = onOpen), border = hairlineBorder()) {
+        Column {
+            Thumb(scan, Modifier.fillMaxWidth().aspectRatio(0.72f))
+            Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(scan.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    pluralStringResource(R.plurals.scan_pages, scan.pages, scan.pages) + " • " + sizeLabel(scan.sizeBytes),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                )
+                if (hasOcr) StatusBadge("OCR", BadgeTone.BLUE)
+            }
         }
     }
 }
 
 @Composable
 private fun RecentSkeleton() {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         repeat(3) {
-            Row(
-                Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                SkeletonBox(Modifier.size(44.dp, 58.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                SkeletonBox(Modifier.size(48.dp, 64.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     SkeletonBox(Modifier.fillMaxWidth(0.6f).height(14.dp))
                     SkeletonBox(Modifier.fillMaxWidth(0.4f).height(10.dp))

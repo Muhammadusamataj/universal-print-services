@@ -331,13 +331,17 @@ private fun App(store: PrinterStore, sharedUri: Uri?, appearance: AppearanceStor
         ) {
             composable(Routes.SCAN) {
                 ScanHomeScreen(
+                    selectedPrinter = selected,
                     esclAvailable = selected?.endpoint?.esclUrl != null,
                     onScanDocument = scanNow,
                     onScanIdCard = scanIdCard,
                     onImport = { importLauncher.launch(arrayOf("application/pdf", "image/*", "text/plain")) },
+                    onQuickPrint = { navigateTop(Routes.PRINT_HOME) },
                     onEsclScan = { nav.navigate(Routes.ESCL_SCAN) },
-                    onOpenScan = { scan -> openPrint(ScanStore(ctx).uri(scan)) },
+                    onOpenScan = { scan -> nav.navigate(documentRoute(scan.file.path)) },
+                    onPrintScan = { scan -> openPrint(ScanStore(ctx).uri(scan)) },
                     onViewAll = { navigateTop(Routes.FILES) },
+                    onSearch = { navigateTop(Routes.FILES) },
                 )
             }
             composable(Routes.FILES) {
