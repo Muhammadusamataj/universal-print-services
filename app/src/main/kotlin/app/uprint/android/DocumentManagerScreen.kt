@@ -248,7 +248,13 @@ fun DocumentManagerScreen(
             val visible = state.visible
             when {
                 scans == null -> ListSkeleton()
-                scans.isEmpty() -> EmptyState(R.drawable.ic_folder, stringResource(R.string.no_scans_short), stringResource(R.string.no_scans))
+                scans.isEmpty() -> EmptyState(
+                    R.drawable.ic_folder,
+                    stringResource(R.string.no_scans_short),
+                    stringResource(R.string.no_scans),
+                    action = stringResource(R.string.scan_new),
+                    onAction = scan,
+                )
                 visible.isEmpty() -> EmptyState(R.drawable.ic_folder, stringResource(R.string.no_results), stringResource(R.string.no_results_hint))
                 state.grid -> LazyVerticalGrid(
                     columns = GridCells.Fixed(2),

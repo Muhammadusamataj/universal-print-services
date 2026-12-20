@@ -121,6 +121,8 @@
     <string name="ob_data_body">With your permission the app records anonymous usage: app opens, whether prints succeed or fail, driver type, connection type, error type, page and copy counts, app version, phone model, Android version and language. It never records your documents, file names, printer addresses, name, contacts or location. Records stay on this phone; you can view, export or delete them. You can change this any time in Settings.</string>
     <string name="ob_allow">Allow</string>
     <string name="ob_deny">Don\'t allow</string>
+    <string name="ob_subtitle">Scan, sign and print from your phone - private by default.</string>
+    <string name="ob_privacy_short">Your documents stay on this phone.</string>
 
     <!-- Updates -->
     <string name="updates_title">Updates</string>

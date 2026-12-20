@@ -15,8 +15,10 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -25,10 +27,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -61,6 +65,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -535,22 +540,56 @@ private fun AppBottomBar(currentRoute: String?, onSelect: (String) -> Unit) {
 private fun Onboarding(onDone: (Consent) -> Unit) {
     Column(
         Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
-        Text(stringResource(R.string.ob_title), style = MaterialTheme.typography.headlineMedium)
-        Card(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(R.string.ob_step1))
-                Text(stringResource(R.string.ob_step2))
-                Text(stringResource(R.string.ob_step3))
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Box(
+                Modifier.size(64.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),
+                contentAlignment = Alignment.Center,
+            ) { Icon(painterResource(R.drawable.ic_scan), null, Modifier.size(32.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer) }
+            Text(stringResource(R.string.ob_title), style = MaterialTheme.typography.headlineMedium)
+            Text(
+                stringResource(R.string.ob_subtitle),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Card(Modifier.fillMaxWidth(), border = hairlineBorder()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                OnboardingStep("1", R.string.ob_step1)
+                OnboardingStep("2", R.string.ob_step2)
+                OnboardingStep("3", R.string.ob_step3)
             }
         }
-        Text(stringResource(R.string.ob_data_title), style = MaterialTheme.typography.titleMedium)
-        Text(stringResource(R.string.ob_data_body), style = MaterialTheme.typography.bodyMedium)
-        // Equal-weight buttons: declining must be as easy as allowing.
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
-            OutlinedButton(onClick = { onDone(Consent.DENIED) }, Modifier.weight(1f)) { Text(stringResource(R.string.ob_deny)) }
-            Button(onClick = { onDone(Consent.GRANTED) }, Modifier.weight(1f)) { Text(stringResource(R.string.ob_allow)) }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Icon(Icons.Filled.Lock, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
+            Text(
+                stringResource(R.string.ob_privacy_short),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
+        Card(Modifier.fillMaxWidth(), border = hairlineBorder()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(R.string.ob_data_title), style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.ob_data_body), style = MaterialTheme.typography.bodySmall)
+                // Equal-weight buttons: declining must be as easy as allowing.
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(onClick = { onDone(Consent.DENIED) }, Modifier.weight(1f)) { Text(stringResource(R.string.ob_deny)) }
+                    Button(onClick = { onDone(Consent.GRANTED) }, Modifier.weight(1f)) { Text(stringResource(R.string.ob_allow)) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun OnboardingStep(number: String, textRes: Int) {
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
+        Box(
+            Modifier.size(26.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary),
+            contentAlignment = Alignment.Center,
+        ) { Text(number, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onPrimary) }
+        Text(stringResource(textRes), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
     }
 }
