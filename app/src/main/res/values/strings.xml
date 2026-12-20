@@ -488,4 +488,10 @@
     <string name="theme_system">System</string>
     <string name="theme_light">Light</string>
     <string name="theme_dark">Dark</string>
+
+    <!-- Diagnostics -->
+    <string name="diagnostics_title">Diagnostics</string>
+    <string name="diagnostics_body">Creates a local report for troubleshooting: app and device info, saved printers, recent print jobs and app exits. Nothing is uploaded; you choose whether to share it.</string>
+    <string name="export_diagnostics">Export diagnostics</string>
+    <string name="diagnostics_failed">Could not create the diagnostics report.</string>
 </resources>

@@ -487,4 +487,10 @@
     <string name="theme_system">سسٹم</string>
     <string name="theme_light">لائٹ</string>
     <string name="theme_dark">ڈارک</string>
+
+    <!-- Diagnostics -->
+    <string name="diagnostics_title">تشخیص (ڈائیگناسٹکس)</string>
+    <string name="diagnostics_body">مسئلہ حل کرنے کے لیے ایک مقامی رپورٹ بناتی ہے: ایپ اور ڈیوائس کی معلومات، محفوظ پرنٹرز، حالیہ پرنٹ جابز اور ایپ کے بند ہونے کی وجوہات۔ کچھ اپلوڈ نہیں ہوتا؛ شیئر کرنا آپ کا انتخاب ہے۔</string>
+    <string name="export_diagnostics">ڈائیگناسٹکس ایکسپورٹ کریں</string>
+    <string name="diagnostics_failed">ڈائیگناسٹکس رپورٹ نہیں بن سکی۔</string>
 </resources>

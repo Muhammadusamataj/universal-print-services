@@ -96,6 +96,31 @@ fun SettingsScreen(s: Settings, appearance: AppearanceStore, themeMode: ThemeMod
         Text(stringResource(R.string.about_body, BuildConfig.VERSION_NAME), style = MaterialTheme.typography.bodySmall)
 
         HorizontalDivider()
+        Text(stringResource(R.string.diagnostics_title), style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.diagnostics_body), style = MaterialTheme.typography.bodySmall)
+        OutlinedButton(onClick = {
+            scope.launch {
+                info = null
+                val uri = withContext(Dispatchers.IO) {
+                    runCatching {
+                        val f = File(ctx.cacheDir, "exports").apply { mkdirs() }
+                            .resolve("PrintScan-diagnostics-${System.currentTimeMillis()}.txt")
+                        f.writeText(buildDiagnostics(ctx))
+                        FileProvider.getUriForFile(ctx, "${ctx.packageName}.exports", f)
+                    }.getOrNull()
+                }
+                if (uri == null) info = ctx.getString(R.string.diagnostics_failed)
+                else ctx.startActivity(
+                    Intent.createChooser(
+                        Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_STREAM, uri)
+                            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION),
+                        null,
+                    ),
+                )
+            }
+        }) { Text(stringResource(R.string.export_diagnostics)) }
+
+        HorizontalDivider()
         Text(stringResource(R.string.data_title), style = MaterialTheme.typography.titleMedium)
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.data_switch), Modifier.weight(1f))
