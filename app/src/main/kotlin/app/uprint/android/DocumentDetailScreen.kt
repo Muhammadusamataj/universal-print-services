@@ -122,6 +122,8 @@ fun DocumentDetailScreen(
     var ocrProgress by remember { mutableFloatStateOf(0f) }
     var ocrError by remember { mutableStateOf<String?>(null) }
     var ocrCopied by remember { mutableStateOf(false) }
+    var infoOpen by remember { mutableStateOf(false) }
+    var infoText by remember { mutableStateOf<String?>(null) }
     var ocrLang by remember { mutableStateOf(OcrLanguage.LATIN) }
     var ocrPages by remember { mutableStateOf<List<String>?>(null) }
 
@@ -423,6 +425,10 @@ fun DocumentDetailScreen(
                 OutlinedButton(enabled = busy == null, onClick = { mergePicker.launch(arrayOf("application/pdf")) }) { Text(stringResource(R.string.merge_pdf)) }
                 OutlinedButton(enabled = busy == null, onClick = { openOcr() }) { Text(stringResource(R.string.ocr_title)) }
                 OutlinedButton(enabled = busy == null, onClick = { onAnnotate(scan, page) }) { Text(stringResource(R.string.annotate_title)) }
+                OutlinedButton(enabled = busy == null, onClick = {
+                    infoText = runCatching { store.ocrTextOf(scan) }.getOrNull()
+                    infoOpen = true
+                }) { Text(stringResource(R.string.insights_title)) }
             }
         }
     }
@@ -486,6 +492,53 @@ fun DocumentDetailScreen(
         }
     }
 
+    if (infoOpen) AlertDialog(
+        onDismissRequest = { infoOpen = false },
+        title = { Text(stringResource(R.string.insights_title)) },
+        text = {
+            val t = infoText
+            if (t == null) Text(stringResource(R.string.insights_empty))
+            else {
+                val insights = remember(t) { DocumentAssistant.analyze(t) }
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (insights.headline.isNotBlank()) Text(insights.headline, style = MaterialTheme.typography.bodyMedium)
+                    Text(
+                        stringResource(R.string.insights_counts, insights.wordCount, insights.lineCount),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    if (insights.fields.isNotEmpty()) {
+                        Text(stringResource(R.string.insights_fields), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 6.dp))
+                        insights.fields.forEach { f ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text(
+                                    stringResource(fieldLabel(f.kind)) + ":",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                                Text(f.value, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    } else Text(stringResource(R.string.insights_none), style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        },
+        confirmButton = {
+            val t = infoText
+            if (t != null) TextButton(onClick = {
+                val insights = DocumentAssistant.analyze(t)
+                val all = buildString {
+                    if (insights.headline.isNotBlank()) appendLine(insights.headline)
+                    insights.fields.forEach { appendLine("${ctx.getString(fieldLabel(it.kind))}: ${it.value}") }
+                }
+                ctx.getSystemService(ClipboardManager::class.java)
+                    ?.setPrimaryClip(ClipData.newPlainText("Document info", all))
+                infoOpen = false
+            }) { Text(stringResource(R.string.ocr_copy)) } else TextButton(onClick = { infoOpen = false }) { Text(stringResource(R.string.close)) }
+        },
+        dismissButton = { TextButton(onClick = { infoOpen = false }) { Text(stringResource(R.string.close)) } },
+    )
+
     if (protectDialog) AlertDialog(
         onDismissRequest = { protectDialog = false },
         title = { Text(stringResource(R.string.protect_pdf)) },
@@ -524,6 +577,15 @@ fun DocumentDetailScreen(
         },
         dismissButton = { TextButton(onClick = { confirmDeletePage = false }) { Text(stringResource(R.string.cancel)) } },
     )
+}
+
+private fun fieldLabel(k: FieldKind): Int = when (k) {
+    FieldKind.DATE -> R.string.field_date
+    FieldKind.AMOUNT -> R.string.field_amount
+    FieldKind.EMAIL -> R.string.field_email
+    FieldKind.PHONE -> R.string.field_phone
+    FieldKind.URL -> R.string.field_url
+    FieldKind.ID -> R.string.field_id
 }
 
 @Composable

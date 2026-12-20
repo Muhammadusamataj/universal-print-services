@@ -531,4 +531,17 @@
     <string name="annotation_width">Width</string>
     <string name="annotation_height">Height</string>
     <string name="export_pdfa">Export PDF/A archive</string>
+
+    <!-- Document info (offline extraction) -->
+    <string name="insights_title">Document info</string>
+    <string name="insights_empty">No text yet. Run Extract text (OCR) first.</string>
+    <string name="insights_counts">%1$d words · %2$d lines</string>
+    <string name="insights_fields">Detected details</string>
+    <string name="insights_none">No dates, amounts or contacts found.</string>
+    <string name="field_date">Date</string>
+    <string name="field_amount">Amount</string>
+    <string name="field_email">Email</string>
+    <string name="field_phone">Phone</string>
+    <string name="field_url">Link</string>
+    <string name="field_id">Number</string>
 </resources>

@@ -530,4 +530,17 @@
     <string name="annotation_width">چوڑائی</string>
     <string name="annotation_height">اونچائی</string>
     <string name="export_pdfa">PDF/A آرکائیو ایکسپورٹ کریں</string>
+
+    <!-- Document info (offline extraction) -->
+    <string name="insights_title">دستاویز کی معلومات</string>
+    <string name="insights_empty">ابھی متن نہیں۔ پہلے متن نکالیں (OCR)۔</string>
+    <string name="insights_counts">%1$d الفاظ · %2$d سطریں</string>
+    <string name="insights_fields">ملنے والی تفصیلات</string>
+    <string name="insights_none">کوئی تاریخ، رقم یا رابطہ نہیں ملا۔</string>
+    <string name="field_date">تاریخ</string>
+    <string name="field_amount">رقم</string>
+    <string name="field_email">ای میل</string>
+    <string name="field_phone">فون</string>
+    <string name="field_url">لنک</string>
+    <string name="field_id">نمبر</string>
 </resources>
