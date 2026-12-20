@@ -32,6 +32,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -45,6 +46,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -73,6 +75,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import java.io.File
@@ -111,6 +114,8 @@ fun DocumentDetailScreen(
     var pan by remember { mutableStateOf(Offset.Zero) }
     var confirmDeletePage by remember { mutableStateOf(false) }
     var exportMenu by remember { mutableStateOf(false) }
+    var protectDialog by remember { mutableStateOf(false) }
+    var protectPassword by remember { mutableStateOf("") }
     var ocrSheet by remember { mutableStateOf(false) }
     var ocrText by remember { mutableStateOf<String?>(null) }
     var ocrRunning by remember { mutableStateOf(false) }
@@ -212,8 +217,22 @@ fun DocumentDetailScreen(
             message = ctx.getString(R.string.export_done); messageError = false
         }
     }
-    val searchableExport = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { u ->
-        if (u != null) scope.launch {
+    val protectExport = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { u ->
+        if (u != null) {
+            val pw = protectPassword
+            protectPassword = ""
+            runOperation(ctx.getString(R.string.processing), success = ctx.getString(R.string.export_done)) {
+                val out = File(ctx.cacheDir, "protected-${System.currentTimeMillis()}.pdf")
+                try {
+                    PdfPro.protect(ctx, scan.file, pw, out)
+                    PdfTools.copyTo(ctx.contentResolver, out, u)
+                } finally {
+                    out.delete()
+                }
+            }
+        }
+    }
+    val searchableExport = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { u ->        if (u != null) scope.launch {
             val pages = ocrPages ?: runCatching {
                 OcrEngine.recognizePages(ctx, scan.file, ocrLang) { p -> ocrProgress = p }
             }.getOrNull()
@@ -331,6 +350,10 @@ fun DocumentDetailScreen(
             IconButton(enabled = pageCount > 1 && busy == null, onClick = { confirmDeletePage = true }) {
                 Icon(Icons.Filled.Delete, stringResource(R.string.delete_page))
             }
+            IconButton(enabled = busy == null, onClick = {
+                val at = page
+                runOperation(ctx.getString(R.string.processing)) { PdfPro.rotatePage(ctx, scan.file, at) }
+            }) { Icon(Icons.Filled.Refresh, stringResource(R.string.rotate_page)) }
             IconButton(enabled = busy == null, onClick = { if (isTemplate) onEditTemplate(scan) else onEditScan(scan) }) {
                 Icon(Icons.Filled.Edit, stringResource(if (isTemplate) R.string.edit_template else R.string.crop_enhance))
             }
@@ -364,6 +387,7 @@ fun DocumentDetailScreen(
                         DropdownMenuItem(text = { Text(stringResource(R.string.export_pdf)) }, onClick = { exportMenu = false; pdfExport.launch(scan.name + ".pdf") })
                         DropdownMenuItem(text = { Text(stringResource(R.string.export_jpg)) }, onClick = { exportMenu = false; jpgExport.launch(scan.name + "-p" + (page + 1) + ".jpg") })
                         DropdownMenuItem(text = { Text(stringResource(R.string.export_zip)) }, onClick = { exportMenu = false; zipExport.launch(scan.name + ".zip") })
+                        DropdownMenuItem(text = { Text(stringResource(R.string.protect_pdf)) }, onClick = { exportMenu = false; protectDialog = true })
                     }
                 }
             }
@@ -437,6 +461,29 @@ fun DocumentDetailScreen(
             }
         }
     }
+
+    if (protectDialog) AlertDialog(
+        onDismissRequest = { protectDialog = false },
+        title = { Text(stringResource(R.string.protect_pdf)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(R.string.protect_pdf_body), style = MaterialTheme.typography.bodySmall)
+                OutlinedTextField(
+                    protectPassword, { protectPassword = it },
+                    label = { Text(stringResource(R.string.password_label)) },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = protectPassword.isNotBlank(), onClick = {
+                protectDialog = false
+                protectExport.launch(scan.name + "-protected.pdf")
+            }) { Text(stringResource(R.string.export_pdf)) }
+        },
+        dismissButton = { TextButton(onClick = { protectDialog = false }) { Text(stringResource(R.string.cancel)) } },
+    )
 
     if (confirmDeletePage) AlertDialog(
         onDismissRequest = { confirmDeletePage = false },

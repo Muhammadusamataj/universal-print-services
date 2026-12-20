@@ -520,4 +520,10 @@
     <string name="pro_offer_unlock">Lifetime unlock</string>
     <string name="pro_offer_monthly">Monthly</string>
     <string name="pro_offer_yearly">Yearly</string>
+
+    <!-- PDF pro tools -->
+    <string name="rotate_page">Rotate page</string>
+    <string name="protect_pdf">Protect with password</string>
+    <string name="protect_pdf_body">The exported copy asks for this password before it opens. Keep it safe: it cannot be recovered.</string>
+    <string name="password_label">Password</string>
 </resources>

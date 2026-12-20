@@ -519,4 +519,10 @@
     <string name="pro_offer_unlock">لائف ٹائم اَن لاک</string>
     <string name="pro_offer_monthly">ماہانہ</string>
     <string name="pro_offer_yearly">سالانہ</string>
+
+    <!-- PDF pro tools -->
+    <string name="rotate_page">صفحہ گھمائیں</string>
+    <string name="protect_pdf">پاس ورڈ سے محفوظ کریں</string>
+    <string name="protect_pdf_body">ایکسپورٹ شدہ کاپی کھولنے سے پہلے یہ پاس ورڈ مانگے گی۔ اسے سنبھال کر رکھیں: یہ واپس نہیں مل سکتا۔</string>
+    <string name="password_label">پاس ورڈ</string>
 </resources>
