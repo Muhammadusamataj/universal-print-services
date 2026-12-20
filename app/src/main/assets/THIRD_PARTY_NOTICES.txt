@@ -36,3 +36,10 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 2) Google LiteRT
    Apache License 2.0. Its own third-party notices are included in the app by the
    LiteRT library (THIRD_PARTY_NOTICE.txt).
+
+3) Tesseract4Android (https://github.com/adaptech-cz/Tesseract4Android)
+   Apache License 2.0. Used for offline Urdu OCR, together with the Tesseract OCR
+   engine and Leptonica under their respective (Apache 2.0) licences.
+
+4) Urdu OCR model (urd.traineddata from https://github.com/tesseract-ocr/tessdata_fast)
+   Apache License 2.0.

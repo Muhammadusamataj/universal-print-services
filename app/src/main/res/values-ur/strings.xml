@@ -493,4 +493,9 @@
     <string name="diagnostics_body">مسئلہ حل کرنے کے لیے ایک مقامی رپورٹ بناتی ہے: ایپ اور ڈیوائس کی معلومات، محفوظ پرنٹرز، حالیہ پرنٹ جابز اور ایپ کے بند ہونے کی وجوہات۔ کچھ اپلوڈ نہیں ہوتا؛ شیئر کرنا آپ کا انتخاب ہے۔</string>
     <string name="export_diagnostics">ڈائیگناسٹکس ایکسپورٹ کریں</string>
     <string name="diagnostics_failed">ڈائیگناسٹکس رپورٹ نہیں بن سکی۔</string>
+
+    <!-- Urdu OCR -->
+    <string name="ocr_lang_latin">انگریزی</string>
+    <string name="ocr_lang_urdu">اردو</string>
+    <string name="ocr_urdu_note">اردو OCR مکمل آف لائن چلتا ہے اور سست ہے؛ صاف اور سیدھا پرنٹ بہترین نتیجہ دیتا ہے۔</string>
 </resources>

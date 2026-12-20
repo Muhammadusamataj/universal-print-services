@@ -38,6 +38,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -116,6 +117,7 @@ fun DocumentDetailScreen(
     var ocrProgress by remember { mutableFloatStateOf(0f) }
     var ocrError by remember { mutableStateOf<String?>(null) }
     var ocrCopied by remember { mutableStateOf(false) }
+    var ocrLang by remember { mutableStateOf(OcrLanguage.LATIN) }
 
     LaunchedEffect(scan.file.path, reload) {
         pageCount = withContext(Dispatchers.IO) { runCatching { PdfTools.pageCount(scan.file) }.getOrDefault(0) }
@@ -153,7 +155,7 @@ fun DocumentDetailScreen(
         ocrRunning = true; ocrError = null; ocrProgress = 0f; ocrCopied = false
         scope.launch {
             try {
-                val text = OcrEngine.recognize(scan.file) { p -> ocrProgress = p }
+                val text = OcrEngine.recognize(ctx, scan.file, ocrLang) { p -> ocrProgress = p }
                 withContext(Dispatchers.IO) { store.setOcrText(scan, text) }
                 ocrText = text.ifBlank { null }
                 reload++
@@ -362,6 +364,15 @@ fun DocumentDetailScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(stringResource(R.string.ocr_title), style = MaterialTheme.typography.titleLarge)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(ocrLang == OcrLanguage.LATIN, { ocrLang = OcrLanguage.LATIN }, { Text(stringResource(R.string.ocr_lang_latin)) })
+                FilterChip(ocrLang == OcrLanguage.URDU, { ocrLang = OcrLanguage.URDU }, { Text(stringResource(R.string.ocr_lang_urdu)) })
+            }
+            if (ocrLang == OcrLanguage.URDU) Text(
+                stringResource(R.string.ocr_urdu_note),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             if (ocrRunning) {
                 SmoothLinearProgress(ocrProgress, Modifier.fillMaxWidth())
                 Text(

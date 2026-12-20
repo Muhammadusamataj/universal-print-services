@@ -494,4 +494,9 @@
     <string name="diagnostics_body">Creates a local report for troubleshooting: app and device info, saved printers, recent print jobs and app exits. Nothing is uploaded; you choose whether to share it.</string>
     <string name="export_diagnostics">Export diagnostics</string>
     <string name="diagnostics_failed">Could not create the diagnostics report.</string>
+
+    <!-- Urdu OCR -->
+    <string name="ocr_lang_latin">English</string>
+    <string name="ocr_lang_urdu">Urdu</string>
+    <string name="ocr_urdu_note">Urdu OCR runs fully offline and is slower; clear, straight print works best.</string>
 </resources>

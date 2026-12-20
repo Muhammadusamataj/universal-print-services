@@ -11,35 +11,51 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** Runs the real bundled ML Kit recognizer on a rendered PDF page (no network, no Activity). */
+/** Runs the real bundled recognizers on rendered PDF pages (no network, no Activity). */
 @RunWith(AndroidJUnit4::class)
 class OcrInstrumentedTest {
-    @Test
-    fun readsTextFromARenderedPdf() {
-        val ctx = InstrumentationRegistry.getInstrumentation().targetContext
-        val file = File(ctx.cacheDir, "ocr-instrumented.pdf")
+    private fun writePdf(file: File, textSize: Float, lines: List<String>) {
         val doc = PdfDocument()
         try {
             val page = doc.startPage(PdfDocument.PageInfo.Builder(595, 842, 1).create())
             page.canvas.drawColor(Color.WHITE)
             val paint = Paint().apply {
                 color = Color.BLACK
-                textSize = 36f
+                this.textSize = textSize
                 isAntiAlias = true
             }
-            page.canvas.drawText("PRINTSCAN OCR TEST", 60f, 200f, paint)
-            page.canvas.drawText("Document page 12345", 60f, 280f, paint)
+            lines.forEachIndexed { i, line -> page.canvas.drawText(line, 60f, 200f + i * (textSize + 40f), paint) }
             doc.finishPage(page)
             file.outputStream().use { doc.writeTo(it) }
         } finally {
             doc.close()
         }
+    }
+
+    @Test
+    fun readsTextFromARenderedPdf() {
+        val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+        val file = File(ctx.cacheDir, "ocr-instrumented.pdf")
+        writePdf(file, 36f, listOf("PRINTSCAN OCR TEST", "Document page 12345"))
         val text = try {
-            runBlocking { OcrEngine.recognize(file) }
+            runBlocking { OcrEngine.recognize(ctx, file, OcrLanguage.LATIN) }
         } finally {
             file.delete()
         }
         assertTrue("OCR returned: $text", text.uppercase().contains("PRINTSCAN"))
         assertTrue("OCR returned: $text", text.contains("12345"))
+    }
+
+    @Test
+    fun urduModelReadsAPage() {
+        val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+        val file = File(ctx.cacheDir, "ocr-urdu.pdf")
+        writePdf(file, 64f, listOf("اردو ٹیسٹ دستاویز", "پرنٹ اسکین پرو"))
+        val text = try {
+            runBlocking { OcrEngine.recognize(ctx, file, OcrLanguage.URDU) }
+        } finally {
+            file.delete()
+        }
+        assertTrue("Urdu OCR returned nothing", text.isNotBlank())
     }
 }
