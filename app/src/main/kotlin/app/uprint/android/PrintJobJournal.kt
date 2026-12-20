@@ -24,7 +24,7 @@ data class JournalEntry(
     val state: State,
     val detail: String? = null,
 ) {
-    enum class State { RUNNING, SENT, FAILED, CANCELLED, UNKNOWN }
+    enum class State { RUNNING, SENT, ACCEPTED, PRINTED, FAILED, CANCELLED, UNKNOWN }
 }
 
 /**
@@ -45,13 +45,16 @@ class PrintJobJournal(private val ctx: Context) {
         return id
     }
 
-    suspend fun finish(id: String, state: JournalEntry.State, detail: String? = null) {
+    /** Updates the job's state; used for both intermediate (accepted) and final states. */
+    suspend fun update(id: String, state: JournalEntry.State, detail: String? = null) {
         ctx.journalDs.edit { prefs ->
             val list = parse(prefs[key])
             if (list.none { it.id == id }) return@edit
             prefs[key] = toJson(list.map { if (it.id == id) it.copy(state = state, detail = detail) else it })
         }
     }
+
+    suspend fun finish(id: String, state: JournalEntry.State, detail: String? = null) = update(id, state, detail)
 
     /** Jobs left RUNNING by a previous process become UNKNOWN: delivery cannot be proven. */
     suspend fun markStaleUnknown() {

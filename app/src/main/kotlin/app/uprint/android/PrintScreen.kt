@@ -264,9 +264,11 @@ fun PrintScreen(printer: SavedPrinter?, file: Uri?, onPick: (Uri) -> Unit) {
                                 journal.finish(
                                     id,
                                     when {
-                                        r.success -> JournalEntry.State.SENT
-                                        r.finalError?.kind == ErrorKind.CANCELLED -> JournalEntry.State.CANCELLED
-                                        else -> JournalEntry.State.FAILED
+                                        !r.success && r.finalError?.kind == ErrorKind.CANCELLED -> JournalEntry.State.CANCELLED
+                                        !r.success -> JournalEntry.State.FAILED
+                                        // An IPP job id means the printer accepted the job; its state is followed below.
+                                        r.remoteJobId != null && p.endpoint.transportOrder.first() == TransportKind.IPP -> JournalEntry.State.ACCEPTED
+                                        else -> JournalEntry.State.SENT
                                     },
                                     r.finalError?.message ?: r.transportUsed,
                                 )
@@ -312,9 +314,20 @@ fun PrintScreen(printer: SavedPrinter?, file: Uri?, onPick: (Uri) -> Unit) {
                                     status = "$base\n$line"
                                     if (j.finished) remoteJob = null
                                 }
+                                val journalState = when (j.state) {
+                                    JobProgress.State.PENDING, JobProgress.State.PRINTING -> JournalEntry.State.ACCEPTED
+                                    JobProgress.State.COMPLETED -> JournalEntry.State.PRINTED
+                                    JobProgress.State.CANCELED -> JournalEntry.State.CANCELLED
+                                    JobProgress.State.ABORTED, JobProgress.State.STOPPED -> JournalEntry.State.FAILED
+                                    JobProgress.State.UNKNOWN -> null
+                                }
+                                journalId?.let { id -> journalState?.let { st -> runCatching { journal.update(id, st, "IPP " + j.state.name) } } }
                             }
                         } else if (kind == TransportKind.RAW_9100 || kind == TransportKind.LPD) runner.followPjlPrinter(p, f) { s ->
-                            if (s.state != PrinterStatus.State.UNKNOWN) scope.launch { if (followToken === f) status = "$base\n" + ctx.getString(R.string.printer_says, s.message) }
+                            if (s.state != PrinterStatus.State.UNKNOWN) scope.launch {
+                                if (followToken === f) status = "$base\n" + ctx.getString(R.string.printer_says, s.message)
+                                journalId?.let { id -> runCatching { journal.update(id, JournalEntry.State.SENT, s.message) } }
+                            }
                         }
                     }
                 }
