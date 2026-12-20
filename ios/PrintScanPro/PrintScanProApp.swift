@@ -63,13 +63,20 @@ struct FilesView: View {
 
     var body: some View {
         NavigationStack {
-            List(store.documents.filter { query.isEmpty || $0.name.localizedCaseInsensitiveContains(query) }) { document in
-                NavigationLink { DocumentDetailView(document: document) } label: {
-                    DocumentRow(document: document)
+            List {
+                Section {
+                    NavigationLink { SyncView() } label: {
+                        Label("Encrypted sync", systemImage: "lock")
+                    }
                 }
-                .swipeActions {
-                    Button(role: .destructive) { store.delete(document) } label: {
-                        Label("Delete", systemImage: "trash")
+                ForEach(store.documents.filter { query.isEmpty || $0.name.localizedCaseInsensitiveContains(query) }) { document in
+                    NavigationLink { DocumentDetailView(document: document) } label: {
+                        DocumentRow(document: document)
+                    }
+                    .swipeActions {
+                        Button(role: .destructive) { store.delete(document) } label: {
+                            Label("Delete", systemImage: "trash")
+                        }
                     }
                 }
             }

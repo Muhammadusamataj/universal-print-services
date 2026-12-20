@@ -56,6 +56,14 @@ final class DocumentStore: ObservableObject {
         reload()
     }
 
+    /// Imports a decrypted PDF (e.g. restored from the encrypted sync folder).
+    func importPdf(data: Data, name: String) throws {
+        let safe = name.replacingOccurrences(of: "/", with: "_")
+        let target = dir.appendingPathComponent(safe.lowercased().hasSuffix(".pdf") ? safe : safe + ".pdf")
+        try data.write(to: target)
+        reload()
+    }
+
     func delete(_ document: ScanDocument) {
         try? FileManager.default.removeItem(at: document.id)
         reload()

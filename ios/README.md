@@ -21,3 +21,5 @@ is not compiled or tested yet.
 - `PrintScanPro/PrintScanProApp.swift` - app entry, tab shell and views
 - `PrintScanPro/DocumentStore.swift` - document model, PDF storage and the VisionKit scanner
 - `PrintScanPro/SyncCrypto.swift` - decrypts the Android sync folder on iOS
+- `PrintScanPro/SyncStore.swift` - reads/unlocks the sync folder and lists decrypted scans
+- `PrintScanPro/SyncView.swift` - sync folder picker, passphrase/recovery key, document list
