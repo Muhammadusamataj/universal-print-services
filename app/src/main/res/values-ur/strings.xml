@@ -512,4 +512,11 @@
     <string name="vault_lock">والٹ بند کریں</string>
     <string name="vault_moved">والٹ میں منتقل ہو گیا۔</string>
     <string name="vault_restored">والٹ سے واپس آ گیا۔</string>
+
+    <!-- Pro (dormant while PRO_ENABLED is false) -->
+    <string name="pro_title">پرنٹ اسکین پرو</string>
+    <string name="pro_body">پرو ایک بار خریدیں یا سبسکرائب کریں۔ آپ کی موجودہ سہولتیں مفت رہیں گی۔</string>
+    <string name="pro_offer_unlock">لائف ٹائم اَن لاک</string>
+    <string name="pro_offer_monthly">ماہانہ</string>
+    <string name="pro_offer_yearly">سالانہ</string>
 </resources>

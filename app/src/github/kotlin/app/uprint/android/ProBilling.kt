@@ -1,6 +1,12 @@
 package app.uprint.android
 
-/** GitHub build: no Google Play Billing, so there are no Pro products or billing queries here. */
-fun initProBilling() {
-    // Nothing to set up outside Google Play.
-}
+import android.app.Activity
+import androidx.compose.runtime.Composable
+
+/** GitHub build: no Google Play Billing, so there is no Pro purchase flow here. */
+fun initProBilling(activity: Activity) {}
+
+fun stopProBilling() {}
+
+@Composable
+fun ProSection() {}

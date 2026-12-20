@@ -70,6 +70,7 @@ fun SettingsScreen(s: Settings, appearance: AppearanceStore, themeMode: ThemeMod
                 }
             }) { Text(stringResource(R.string.check_updates)) }
         }
+        ProSection()
 
         HorizontalDivider()
         DriveBackupSettings()

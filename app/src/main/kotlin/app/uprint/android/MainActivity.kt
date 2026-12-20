@@ -87,7 +87,7 @@ class MainActivity : ComponentActivity() {
         playUpdates = PlayUpdates(this)
         DriveBackup.schedule(applicationContext) // uploads scans still waiting from last time (if backup is on)
         initSupport(this) // Play build: connects Google Play Billing for optional tips; nothing in the GitHub build
-        initProBilling() // Dormant while PRO_ENABLED is false: no BillingClient, no product query
+        initProBilling(this) // Dormant while PRO_ENABLED is false: no BillingClient, no product query
         shared = sharedUri(intent)
         val store = PrinterStore(applicationContext)
         setContent {
@@ -111,6 +111,11 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onResume() { super.onResume(); playUpdates.check() }
+
+    override fun onDestroy() {
+        stopProBilling()
+        super.onDestroy()
+    }
 
     private fun sharedUri(i: Intent?): Uri? = if (i?.action == Intent.ACTION_SEND) {
         if (Build.VERSION.SDK_INT >= 33) i.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)

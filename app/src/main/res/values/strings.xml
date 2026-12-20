@@ -513,4 +513,11 @@
     <string name="vault_lock">Lock vault</string>
     <string name="vault_moved">Moved to the vault.</string>
     <string name="vault_restored">Restored from the vault.</string>
+
+    <!-- Pro (dormant while PRO_ENABLED is false) -->
+    <string name="pro_title">PrintScan Pro</string>
+    <string name="pro_body">Unlock Pro once, or subscribe. Everything you already use stays free.</string>
+    <string name="pro_offer_unlock">Lifetime unlock</string>
+    <string name="pro_offer_monthly">Monthly</string>
+    <string name="pro_offer_yearly">Yearly</string>
 </resources>
