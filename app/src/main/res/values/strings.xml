@@ -592,7 +592,7 @@
     <string name="sync_url">Server URL (https://…/dav/)</string>
     <string name="sync_username">Username</string>
     <string name="sync_password">Password</string>
-    <string name="sync_password_note">The WebDAV password is kept only for this session.</string>
+    <string name="sync_password_note">The server URL and username are remembered; the password is kept only for this session.</string>
     <string name="extract_pages_title">Extract pages</string>
     <string name="extract_pages_body">Keep only the pages you need in a new PDF</string>
     <string name="extract_pages_count">%1$d pages in this PDF</string>

@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import javax.crypto.SecretKey
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -205,9 +206,20 @@ private fun SyncSection() {
     val prefs = remember { SyncPrefs(ctx) }
     val tree by prefs.treeUri.collectAsState(initial = null)
     val mode by prefs.mode.collectAsState(initial = SyncPrefs.MODE_SAF)
+    val savedUrl by prefs.davUrl.collectAsState(initial = "")
+    val savedUser by prefs.davUser.collectAsState(initial = "")
     var davUrl by remember { mutableStateOf("") }
     var davUser by remember { mutableStateOf("") }
     var davPassword by remember { mutableStateOf("") }
+    // Hydrate once from storage, then persist edits (debounced); the password is never stored.
+    LaunchedEffect(savedUrl) { if (davUrl.isEmpty() && savedUrl.isNotEmpty()) davUrl = savedUrl }
+    LaunchedEffect(savedUser) { if (davUser.isEmpty() && savedUser.isNotEmpty()) davUser = savedUser }
+    LaunchedEffect(davUrl, davUser) {
+        if (davUrl == savedUrl && davUser == savedUser) return@LaunchedEffect
+        delay(500)
+        prefs.setDavUrl(davUrl)
+        prefs.setDavUser(davUser)
+    }
     var passphrase by remember { mutableStateOf("") }
     var recoveryInput by remember { mutableStateOf("") }
     var unlocked by remember { mutableStateOf<SecretKey?>(null) }

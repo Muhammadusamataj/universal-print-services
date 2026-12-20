@@ -58,10 +58,16 @@ private val Context.syncDs by preferencesDataStore("sync")
 class SyncPrefs(private val ctx: Context) {
     private val treeKey = stringPreferencesKey("tree_uri")
     private val modeKey = stringPreferencesKey("sync_mode")
+    private val urlKey = stringPreferencesKey("dav_url")
+    private val userKey = stringPreferencesKey("dav_user")
     val treeUri: Flow<String?> = ctx.syncDs.data.map { it[treeKey] }
     val mode: Flow<String> = ctx.syncDs.data.map { it[modeKey] ?: MODE_SAF }
+    val davUrl: Flow<String> = ctx.syncDs.data.map { it[urlKey] ?: "" }
+    val davUser: Flow<String> = ctx.syncDs.data.map { it[userKey] ?: "" }
     suspend fun setTree(uri: String?) { ctx.syncDs.edit { if (uri == null) it.remove(treeKey) else it[treeKey] = uri } }
     suspend fun setMode(mode: String) { ctx.syncDs.edit { it[modeKey] = mode } }
+    suspend fun setDavUrl(url: String) { ctx.syncDs.edit { it[urlKey] = url } }
+    suspend fun setDavUser(user: String) { ctx.syncDs.edit { it[userKey] = user } }
 
     companion object {
         const val MODE_SAF = "saf"

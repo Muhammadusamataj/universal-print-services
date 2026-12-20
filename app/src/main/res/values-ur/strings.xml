@@ -591,7 +591,7 @@
     <string name="sync_url">سرور یو آر ایل (https://…/dav/)</string>
     <string name="sync_username">صارف نام</string>
     <string name="sync_password">پاس ورڈ</string>
-    <string name="sync_password_note">WebDAV پاس ورڈ صرف اسی سیشن کے لیے رکھا جاتا ہے۔</string>
+    <string name="sync_password_note">سرور یو آر ایل اور صارف نام محفوظ رہتے ہیں؛ پاس ورڈ صرف اسی سیشن کے لیے رکھا جاتا ہے۔</string>
     <string name="extract_pages_title">صفحات نکالیں</string>
     <string name="extract_pages_body">نئی PDF میں صرف مطلوبہ صفحات رکھیں</string>
     <string name="extract_pages_count">اس PDF میں %1$d صفحات</string>
