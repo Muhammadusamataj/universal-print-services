@@ -26,6 +26,12 @@ class SearchTextTest {
     }
 
     @Test
+    fun normalizesArabicIndicDigits() {
+        assertEquals("123", searchNormalize("١٢٣"))
+        assertEquals("123", searchNormalize("۱۲۳"))
+    }
+
+    @Test
     fun emptyStaysEmpty() {
         assertEquals("", searchNormalize(""))
         assertEquals("", searchNormalize("   "))

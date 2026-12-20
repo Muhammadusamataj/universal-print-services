@@ -15,6 +15,8 @@ internal fun searchNormalize(input: String): String {
             '\u0643' -> '\u06A9' // Arabic kaf -> Urdu kaf
             '\u0647', '\u0629' -> '\u06C1' // heh / teh marbuta -> Urdu heh
             '\u200B', '\u200C', '\u200D', '\u200E', '\u200F', '\uFEFF' -> continue // zero-width marks
+            in '\u0660'..'\u0669' -> ('0' + (ch.code - 0x0660)).toChar() // Arabic-Indic digits
+            in '\u06F0'..'\u06F9' -> ('0' + (ch.code - 0x06F0)).toChar() // Extended Arabic-Indic (Urdu)
             else -> ch
         }
         val c = unified.lowercaseChar()
