@@ -13,7 +13,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 
-enum class OcrLanguage { LATIN, URDU }
+enum class OcrLanguage(val tessCode: String?) {
+    LATIN(null),
+    URDU("urd"),
+    ARABIC("ara"),
+    HINDI("hin"),
+    BENGALI("ben"),
+}
 
 /**
  * Offline OCR of saved PDFs. Latin text uses ML Kit's bundled recognizer; Urdu uses Tesseract
@@ -36,10 +42,8 @@ internal object OcrEngine {
         file: File,
         language: OcrLanguage = OcrLanguage.LATIN,
         onProgress: (Float) -> Unit = {},
-    ): List<String> = when (language) {
-        OcrLanguage.LATIN -> recognizeLatinPages(file, onProgress)
-        OcrLanguage.URDU -> recognizeUrduPages(ctx, file, onProgress)
-    }
+    ): List<String> = if (language == OcrLanguage.LATIN) recognizeLatinPages(file, onProgress)
+    else recognizeTesseractPages(ctx, file, language, onProgress)
 
     private suspend fun recognizeLatinPages(file: File, onProgress: (Float) -> Unit): List<String> = withContext(Dispatchers.Default) {
         val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
@@ -62,22 +66,28 @@ internal object OcrEngine {
         }
     }
 
-    private suspend fun recognizeUrduPages(ctx: Context, file: File, onProgress: (Float) -> Unit): List<String> = withContext(Dispatchers.Default) {
+    private suspend fun recognizeTesseractPages(
+        ctx: Context,
+        file: File,
+        language: OcrLanguage,
+        onProgress: (Float) -> Unit,
+    ): List<String> = withContext(Dispatchers.Default) {
+        val code = language.tessCode ?: error("No Tesseract model for $language")
         // TessBaseAPI wants a data root that contains a "tessdata" subfolder.
         val dataRoot = ctx.filesDir
         val dataDir = File(dataRoot, "tessdata").apply { mkdirs() }
-        val model = File(dataDir, "urd.traineddata")
-        if (!model.isFile) ctx.assets.open("tessdata/urd.traineddata").use { input ->
+        val model = File(dataDir, "$code.traineddata")
+        if (!model.isFile) ctx.assets.open("tessdata/$code.traineddata").use { input ->
             model.outputStream().use { output -> input.copyTo(output) }
         }
         val api = TessBaseAPI()
         try {
-            if (!api.init(dataRoot.absolutePath, "urd")) error("Urdu OCR model could not be loaded")
+            if (!api.init(dataRoot.absolutePath, code)) error("OCR model '$code' could not be loaded")
             val pages = PdfTools.pageCount(file)
             if (pages == 0) return@withContext emptyList()
             val out = mutableListOf<String>()
             for (i in 0 until pages) {
-                // 300 dpi is Tesseract's recommended input; resolution matters for Nastaliq.
+                // 300 dpi is Tesseract's recommended input; resolution matters for complex scripts.
                 val bmp = PdfTools.renderPage(file, i, 300)
                 try {
                     api.setImage(bmp)

@@ -11,6 +11,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -442,12 +443,13 @@ fun DocumentDetailScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(stringResource(R.string.ocr_title), style = MaterialTheme.typography.titleLarge)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(ocrLang == OcrLanguage.LATIN, { ocrLang = OcrLanguage.LATIN }, { Text(stringResource(R.string.ocr_lang_latin)) })
-                FilterChip(ocrLang == OcrLanguage.URDU, { ocrLang = OcrLanguage.URDU }, { Text(stringResource(R.string.ocr_lang_urdu)) })
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OcrLanguage.entries.forEach { lang ->
+                    FilterChip(ocrLang == lang, { ocrLang = lang }, { Text(stringResource(ocrLangLabel(lang))) })
+                }
             }
-            if (ocrLang == OcrLanguage.URDU) Text(
-                stringResource(R.string.ocr_urdu_note),
+            if (ocrLang != OcrLanguage.LATIN) Text(
+                stringResource(R.string.ocr_tess_note),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -586,6 +588,14 @@ private fun fieldLabel(k: FieldKind): Int = when (k) {
     FieldKind.PHONE -> R.string.field_phone
     FieldKind.URL -> R.string.field_url
     FieldKind.ID -> R.string.field_id
+}
+
+private fun ocrLangLabel(l: OcrLanguage): Int = when (l) {
+    OcrLanguage.LATIN -> R.string.ocr_lang_latin
+    OcrLanguage.URDU -> R.string.ocr_lang_urdu
+    OcrLanguage.ARABIC -> R.string.ocr_lang_arabic
+    OcrLanguage.HINDI -> R.string.ocr_lang_hindi
+    OcrLanguage.BENGALI -> R.string.ocr_lang_bengali
 }
 
 @Composable

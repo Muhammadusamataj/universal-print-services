@@ -47,6 +47,16 @@ class OcrInstrumentedTest {
     }
 
     @Test
+    fun allBundledTesseractModelsArePackaged() {
+        val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+        val codes = OcrLanguage.entries.mapNotNull { it.tessCode }
+        assertTrue("expected the Urdu model plus more", codes.size >= 2)
+        codes.forEach { code ->
+            ctx.assets.open("tessdata/$code.traineddata").use { assertTrue("$code model is empty", it.readBytes().isNotEmpty()) }
+        }
+    }
+
+    @Test
     fun urduModelReadsAPage() {
         val ctx = InstrumentationRegistry.getInstrumentation().targetContext
         val file = File(ctx.cacheDir, "ocr-urdu.pdf")
