@@ -595,4 +595,9 @@
     <string name="extract_pages_title">صفحات نکالیں</string>
     <string name="extract_pages_body">نئی PDF میں صرف مطلوبہ صفحات رکھیں</string>
     <string name="extract_pages_count">اس PDF میں %1$d صفحات</string>
+    <string name="split_title">PDF تقسیم کریں</string>
+    <string name="split_body">دو PDFs میں تقسیم کریں (ZIP)</string>
+    <string name="split_after">کس صفحے کے بعد تقسیم کریں</string>
+    <string name="split_count">اس PDF میں %1$d صفحات</string>
+    <string name="split_action">تقسیم کریں</string>
 </resources>

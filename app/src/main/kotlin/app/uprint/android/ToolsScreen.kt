@@ -58,6 +58,10 @@ fun ToolsScreen(onHistory: () -> Unit) {
     var extractCount by remember { mutableIntStateOf(0) }
     var extractRange by remember { mutableStateOf("") }
     var extractDialog by remember { mutableStateOf(false) }
+    var splitFile by remember { mutableStateOf<File?>(null) }
+    var splitCount by remember { mutableIntStateOf(0) }
+    var splitAt by remember { mutableStateOf("") }
+    var splitDialog by remember { mutableStateOf(false) }
 
     fun copyIn(uri: Uri): File {
         val f = File(ctx.cacheDir, "tool-${System.currentTimeMillis()}-${uri.hashCode()}.pdf")
@@ -144,6 +148,49 @@ fun ToolsScreen(onHistory: () -> Unit) {
             )
         }
     }
+    val pickSplit = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            busy = true
+            scope.launch {
+                val info = withContext(Dispatchers.IO) {
+                    runCatching { val f = copyIn(uri); f to PdfTools.pageCount(f) }
+                }
+                busy = false
+                info.onSuccess { (f, n) -> splitFile = f; splitCount = n; splitAt = (n / 2).toString(); splitDialog = true }
+                    .onFailure { status = ctx.getString(R.string.export_failed, it.message ?: it.javaClass.simpleName) }
+            }
+        }
+    }
+    val saveSplit = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { target ->
+        val file = splitFile
+        splitFile = null
+        val at = splitAt.toIntOrNull()
+        val ranges = if (at != null) splitIndexes(splitCount, at) else null
+        if (target == null || file == null || ranges == null) { file?.delete(); return@rememberLauncherForActivityResult }
+        val splitPoint = ranges.first.size
+        busy = true
+        scope.launch {
+            val r = withContext(Dispatchers.IO) {
+                runCatching {
+                    val p1 = File(ctx.cacheDir, "split-1-${System.currentTimeMillis()}.pdf")
+                    val p2 = File(ctx.cacheDir, "split-2-${System.currentTimeMillis()}.pdf")
+                    val zip = File(ctx.cacheDir, "split-${System.currentTimeMillis()}.zip")
+                    try {
+                        PdfTools.split(file, splitPoint, p1, p2)
+                        PdfTools.zip(zip, listOf("part-1.pdf" to p1, "part-2.pdf" to p2))
+                        PdfTools.copyTo(ctx.contentResolver, zip, target)
+                    } finally {
+                        p1.delete(); p2.delete(); zip.delete(); file.delete()
+                    }
+                }
+            }
+            busy = false
+            status = r.fold(
+                { ctx.getString(R.string.export_done) },
+                { ctx.getString(R.string.export_failed, it.message ?: it.javaClass.simpleName) },
+            )
+        }
+    }
 
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         ToolCard(
@@ -161,6 +208,11 @@ fun ToolsScreen(onHistory: () -> Unit) {
             stringResource(R.string.extract_pages_title),
             stringResource(R.string.extract_pages_body),
         ) { pickExtract.launch(arrayOf("application/pdf")) }
+        ToolCard(
+            { Icon(painterResource(R.drawable.ic_import), null, Modifier.size(22.dp)) },
+            stringResource(R.string.split_title),
+            stringResource(R.string.split_body),
+        ) { pickSplit.launch(arrayOf("application/pdf")) }
         ToolCard(
             { Icon(Icons.AutoMirrored.Filled.List, null, Modifier.size(22.dp)) },
             stringResource(R.string.tool_history_title),
@@ -196,6 +248,37 @@ fun ToolsScreen(onHistory: () -> Unit) {
             },
             dismissButton = {
                 TextButton(onClick = { extractDialog = false; extractFile?.delete(); extractFile = null }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            },
+        )
+    }
+
+    if (splitDialog) {
+        val at = splitAt.toIntOrNull()
+        val valid = at != null && splitIndexes(splitCount, at) != null
+        AlertDialog(
+            onDismissRequest = { splitDialog = false; splitFile?.delete(); splitFile = null },
+            title = { Text(stringResource(R.string.split_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.split_count, splitCount), style = MaterialTheme.typography.bodySmall)
+                    OutlinedTextField(
+                        splitAt, { splitAt = it.filter(Char::isDigit).take(5) },
+                        label = { Text(stringResource(R.string.split_after)) },
+                        singleLine = true,
+                        isError = splitAt.isNotBlank() && !valid,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = valid, onClick = { splitDialog = false; saveSplit.launch("split.zip") }) {
+                    Text(stringResource(R.string.split_action))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { splitDialog = false; splitFile?.delete(); splitFile = null }) {
                     Text(stringResource(R.string.cancel))
                 }
             },

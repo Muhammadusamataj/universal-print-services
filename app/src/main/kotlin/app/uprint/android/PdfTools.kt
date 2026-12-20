@@ -70,6 +70,14 @@ internal object PdfTools {
         writePdf(out, listOf(source to pages), onProgress)
     }
 
+    /** Splits [source] after page [atPage] (page count of the first part) into two PDFs. */
+    fun split(source: File, atPage: Int, firstOut: File, secondOut: File, onProgress: (Float) -> Unit = {}) {
+        val n = pageCount(source)
+        require(atPage in 1 until n) { "Split point must be inside the document" }
+        extractPages(source, (0 until atPage).toList(), firstOut) { onProgress(it / 2f) }
+        extractPages(source, (atPage until n).toList(), secondOut) { onProgress(0.5f + it / 2f) }
+    }
+
     /** Renders every page as a JPEG into [dir], returning them in page order. */
     fun exportJpgs(file: File, dir: File, onProgress: (Float) -> Unit = {}): List<File> {
         dir.mkdirs()

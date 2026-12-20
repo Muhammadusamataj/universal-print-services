@@ -596,4 +596,9 @@
     <string name="extract_pages_title">Extract pages</string>
     <string name="extract_pages_body">Keep only the pages you need in a new PDF</string>
     <string name="extract_pages_count">%1$d pages in this PDF</string>
+    <string name="split_title">Split PDF</string>
+    <string name="split_body">Split into two PDFs (ZIP)</string>
+    <string name="split_after">Split after page</string>
+    <string name="split_count">%1$d pages in this PDF</string>
+    <string name="split_action">Split</string>
 </resources>
