@@ -5,6 +5,7 @@ plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
+    id("androidx.baselineprofile")
 }
 
 // Release signing: environment variables win, then an untracked keystore.properties
@@ -96,6 +97,13 @@ android {
         disable += "AutoboxingStateCreation"
     }
 }
+// Keep the Baseline Profile generation build beside the real app (never replace it).
+androidComponents {
+    onVariants(selector().withBuildType("nonMinifiedRelease")) { variant ->
+        variant.applicationId.set("app.uprint.android.benchmark")
+    }
+}
+
 dependencies {
     testImplementation("junit:junit:4.13.2")
     androidTestImplementation("androidx.test:runner:1.6.2")
@@ -135,6 +143,7 @@ dependencies {
     "playImplementation"("androidx.fragment:fragment:1.8.5")
     // Play build only: optional "Support" tips (consumable in-app products).
     "playImplementation"("com.android.billingclient:billing:8.3.0")
+    baselineProfile(project(":baselineprofile"))
 }
 kotlin {
     compilerOptions {
