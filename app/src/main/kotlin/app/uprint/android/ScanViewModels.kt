@@ -190,12 +190,11 @@ class DocumentManagerViewModel(app: Application) : AndroidViewModel(app) {
 class PrintHomeViewModel(app: Application) : AndroidViewModel(app) {
     private val _statuses = MutableStateFlow<Map<String, String?>>(emptyMap())
     val statuses: StateFlow<Map<String, String?>> = _statuses.asStateFlow()
-    private val fetched = mutableSetOf<String>()
 
     fun refresh(printer: SavedPrinter) {
         val ippUri = printer.endpoint.ippUri ?: return
-        val key = printer.endpoint.id + ippUri
-        if (!fetched.add(key)) return
+        // No "already fetched" cache: re-entering the printers screen re-checks live state,
+        // otherwise a printer that went offline keeps showing its old status.
         val app = getApplication<Application>()
         viewModelScope.launch {
             val text = withContext(Dispatchers.IO) {
