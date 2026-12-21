@@ -13,6 +13,7 @@ import com.tom_roush.pdfbox.pdmodel.encryption.StandardProtectionPolicy
 import com.tom_roush.pdfbox.pdmodel.graphics.color.PDOutputIntent
 import com.tom_roush.pdfbox.pdmodel.graphics.image.JPEGFactory
 import com.tom_roush.pdfbox.pdmodel.graphics.image.PDImageXObject
+import com.tom_roush.pdfbox.text.PDFTextStripper
 import java.io.File
 
 /** PDF operations that work on the page objects directly (lossless, no re-rendering). */
@@ -136,5 +137,11 @@ internal object PdfPro {
             doc.documentCatalog.addOutputIntent(intent)
             doc.save(out)
         }
+    }
+
+    /** The PDF's embedded text layer (empty for image-only scans). */
+    fun extractText(ctx: Context, source: File): String {
+        PDFBoxResourceLoader.init(ctx.applicationContext)
+        PDDocument.load(source).use { doc -> return PDFTextStripper().getText(doc) }
     }
 }

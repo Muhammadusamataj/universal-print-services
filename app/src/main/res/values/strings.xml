@@ -601,4 +601,7 @@
     <string name="split_after">Split after page</string>
     <string name="split_count">%1$d pages in this PDF</string>
     <string name="split_action">Split</string>
+    <string name="pdf_text_title">PDF to text</string>
+    <string name="pdf_text_body">Export the text layer of a PDF</string>
+    <string name="pdf_text_empty">No text layer in this PDF. Use Extract text (OCR) instead.</string>
 </resources>

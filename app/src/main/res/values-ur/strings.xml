@@ -600,4 +600,7 @@
     <string name="split_after">کس صفحے کے بعد تقسیم کریں</string>
     <string name="split_count">اس PDF میں %1$d صفحات</string>
     <string name="split_action">تقسیم کریں</string>
+    <string name="pdf_text_title">PDF سے متن</string>
+    <string name="pdf_text_body">PDF کی متن پرت ایکسپورٹ کریں</string>
+    <string name="pdf_text_empty">اس PDF میں متن نہیں ملا۔ اس کی بجائے متن نکالیں (OCR) استعمال کریں۔</string>
 </resources>

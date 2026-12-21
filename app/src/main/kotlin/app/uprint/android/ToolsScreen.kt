@@ -192,6 +192,44 @@ fun ToolsScreen(onHistory: () -> Unit) {
         }
     }
 
+    var pendingText by remember { mutableStateOf<String?>(null) }
+    val saveText = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { target ->
+        val text = pendingText
+        pendingText = null
+        if (target == null || text == null) return@rememberLauncherForActivityResult
+        busy = true
+        scope.launch {
+            val r = withContext(Dispatchers.IO) {
+                runCatching {
+                    ctx.contentResolver.openOutputStream(target)?.use { it.write(text.toByteArray()) } ?: error("Cannot write the file")
+                }
+            }
+            busy = false
+            status = r.fold(
+                { ctx.getString(R.string.export_done) },
+                { ctx.getString(R.string.export_failed, it.message ?: it.javaClass.simpleName) },
+            )
+        }
+    }
+    val pickText = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            busy = true
+            scope.launch {
+                val r = withContext(Dispatchers.IO) {
+                    runCatching {
+                        val f = copyIn(uri)
+                        try { PdfPro.extractText(ctx, f) } finally { f.delete() }
+                    }
+                }
+                busy = false
+                r.onSuccess { text ->
+                    if (documentTextIsUsable(text)) { pendingText = text; saveText.launch("document.txt") }
+                    else status = ctx.getString(R.string.pdf_text_empty)
+                }.onFailure { status = ctx.getString(R.string.export_failed, it.message ?: it.javaClass.simpleName) }
+            }
+        }
+    }
+
     Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         ToolCard(
             { Icon(painterResource(R.drawable.ic_folder), null, Modifier.size(22.dp)) },
@@ -213,6 +251,11 @@ fun ToolsScreen(onHistory: () -> Unit) {
             stringResource(R.string.split_title),
             stringResource(R.string.split_body),
         ) { pickSplit.launch(arrayOf("application/pdf")) }
+        ToolCard(
+            { Icon(painterResource(R.drawable.ic_import), null, Modifier.size(22.dp)) },
+            stringResource(R.string.pdf_text_title),
+            stringResource(R.string.pdf_text_body),
+        ) { pickText.launch(arrayOf("application/pdf")) }
         ToolCard(
             { Icon(Icons.AutoMirrored.Filled.List, null, Modifier.size(22.dp)) },
             stringResource(R.string.tool_history_title),
