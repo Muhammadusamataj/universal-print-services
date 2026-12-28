@@ -1,10 +1,14 @@
 package app.uprint.android
 
+import android.Manifest
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.provider.ContactsContract
+import androidx.core.content.ContextCompat
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
@@ -159,6 +163,12 @@ fun DocumentDetailScreen(
     var compressPreset by remember { mutableStateOf(CompressPreset.BALANCED) }
     var normalizeDialog by remember { mutableStateOf(false) }
     var normalizeSize by remember { mutableStateOf(NormalizePageSize.A4) }
+    var splitSizeDialog by remember { mutableStateOf(false) }
+    var splitSizeLimit by remember { mutableStateOf(SplitSizeLimit.MB_1) }
+    var expiryDialog by remember { mutableStateOf(false) }
+    var expiryDraft by remember { mutableStateOf("") }
+    var expiryReload by remember { mutableIntStateOf(0) }
+    val notifPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
     LaunchedEffect(scan.file.path, reload) {
         pageCount = withContext(Dispatchers.IO) { runCatching { PdfTools.pageCount(scan.file) }.getOrDefault(0) }
@@ -304,6 +314,19 @@ fun DocumentDetailScreen(
             }
         }
     }
+    val splitSizeExport = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { u ->
+        if (u != null) runOperation(ctx.getString(R.string.processing), success = ctx.getString(R.string.export_done)) {
+            val outDir = File(ctx.cacheDir, "dsplit-${System.currentTimeMillis()}").apply { mkdirs() }
+            val zip = File(ctx.cacheDir, "dsplit-${System.currentTimeMillis()}.zip")
+            try {
+                val parts = PdfPro.splitByMaxSize(ctx, scan.file, splitSizeLimit.bytes, outDir) { p -> progress = p }
+                PdfTools.zip(zip, parts.map { it.name to it })
+                PdfTools.copyTo(ctx.contentResolver, zip, u)
+            } finally {
+                outDir.deleteRecursively(); zip.delete()
+            }
+        }
+    }
     val pdfaExport = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { u ->
         if (u != null) runOperation(ctx.getString(R.string.processing), success = ctx.getString(R.string.export_done)) {
             val out = File(ctx.cacheDir, "pdfa-${System.currentTimeMillis()}.pdf")
@@ -423,6 +446,24 @@ fun DocumentDetailScreen(
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.primary,
                 )
+                val expiry = remember(scan.file.name, expiryReload) { ExpiryStore(ctx).forFile(scan.file.name) }
+                if (expiry != null) {
+                    val days = ExpiryParser.daysUntil(expiry.expiryEpochDay)
+                    val label = when {
+                        days < 0 -> stringResource(R.string.expiry_expired_days, (-days).toInt())
+                        days == 0L -> stringResource(R.string.expiry_due_today)
+                        else -> stringResource(R.string.expiry_in_days, days.toInt())
+                    }
+                    Text(
+                        "${ExpiryParser.formatIsoDate(expiry.expiryEpochDay)} • $label",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (days <= 7) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.tertiary,
+                        modifier = Modifier.clickable {
+                            expiryDraft = ExpiryParser.formatIsoDate(expiry.expiryEpochDay)
+                            expiryDialog = true
+                        },
+                    )
+                }
             }
         }
 
@@ -566,7 +607,17 @@ fun DocumentDetailScreen(
             ExportSheetRow(stringResource(R.string.book_split_title)) { exportMenu = false; splitDialog = true }
             ExportSheetRow(stringResource(R.string.protect_pdf)) { exportMenu = false; protectDialog = true }
             ExportSheetRow(stringResource(R.string.compress_pdf)) { exportMenu = false; compressDialog = true }
+            ExportSheetRow(stringResource(R.string.split_size_title)) { exportMenu = false; splitSizeDialog = true }
             ExportSheetRow(stringResource(R.string.normalize_size_title)) { exportMenu = false; normalizeDialog = true }
+            ExportSheetRow(stringResource(R.string.expiry_reminder_title)) {
+                exportMenu = false
+                val existing = ExpiryStore(ctx).forFile(scan.file.name)?.expiryEpochDay
+                val detected = if (existing == null) {
+                    runCatching { ExpiryParser.detectExpiryEpochDay(store.ocrTextOf(scan).orEmpty()) }.getOrNull()
+                } else null
+                expiryDraft = (existing ?: detected)?.let { ExpiryParser.formatIsoDate(it) } ?: ""
+                expiryDialog = true
+            }
         }
     }
 
@@ -952,6 +1003,75 @@ fun DocumentDetailScreen(
         },
         dismissButton = { TextButton(onClick = { compressDialog = false }) { Text(stringResource(R.string.cancel)) } },
     )
+
+    if (splitSizeDialog) AlertDialog(
+        onDismissRequest = { splitSizeDialog = false },
+        title = { Text(stringResource(R.string.split_size_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(R.string.split_size_body), style = MaterialTheme.typography.bodySmall)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    SplitSizeLimit.entries.forEach { lim ->
+                        FilterChip(splitSizeLimit == lim, { splitSizeLimit = lim }, { Text(lim.label) })
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                splitSizeDialog = false
+                splitSizeExport.launch(scan.name + "-${splitSizeLimit.name.lowercase()}.zip")
+            }) { Text(stringResource(R.string.split_action)) }
+        },
+        dismissButton = { TextButton(onClick = { splitSizeDialog = false }) { Text(stringResource(R.string.cancel)) } },
+    )
+
+    if (expiryDialog) {
+        val parsedDay = ExpiryParser.parseIsoDate(expiryDraft)
+        val hasExisting = remember(scan.file.name, expiryReload) { ExpiryStore(ctx).forFile(scan.file.name) != null }
+        AlertDialog(
+            onDismissRequest = { expiryDialog = false },
+            title = { Text(stringResource(R.string.expiry_reminder_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.expiry_dialog_hint), style = MaterialTheme.typography.bodySmall)
+                    OutlinedTextField(
+                        expiryDraft, { expiryDraft = it },
+                        label = { Text(stringResource(R.string.expiry_date_label)) },
+                        placeholder = { Text("2027-12-31") },
+                        singleLine = true,
+                        isError = expiryDraft.isNotBlank() && parsedDay == null,
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = parsedDay != null, onClick = {
+                    val day = parsedDay ?: return@TextButton
+                    if (Build.VERSION.SDK_INT >= 33 &&
+                        ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                    ) {
+                        notifPerm.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    }
+                    ExpiryStore(ctx).upsert(ExpiryReminder(scan.file.name, scan.name, day))
+                    ExpiryReminders.schedule(ctx)
+                    expiryReload++
+                    expiryDialog = false
+                    message = ctx.getString(R.string.expiry_saved)
+                    messageError = false
+                }) { Text(stringResource(R.string.save)) }
+            },
+            dismissButton = {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (hasExisting) TextButton(onClick = {
+                        ExpiryStore(ctx).remove(scan.file.name)
+                        expiryReload++
+                        expiryDialog = false
+                    }) { Text(stringResource(R.string.remove), color = MaterialTheme.colorScheme.error) }
+                    TextButton(onClick = { expiryDialog = false }) { Text(stringResource(R.string.cancel)) }
+                }
+            },
+        )
+    }
 
     if (normalizeDialog) AlertDialog(
         onDismissRequest = { normalizeDialog = false },

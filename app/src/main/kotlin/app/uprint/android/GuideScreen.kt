@@ -42,6 +42,9 @@ fun GuideScreen() {
         GuideCard(R.string.guide_markup_title, R.string.guide_markup_body)
         GuideCard(R.string.guide_printer_title, R.string.guide_printer_body)
         GuideCard(R.string.guide_backup_title, R.string.guide_backup_body)
+        GuideCard(R.string.guide_bridge_title, R.string.guide_bridge_body, highlighted = true)
+        GuideCard(R.string.guide_counter_title, R.string.guide_counter_body)
+        GuideCard(R.string.guide_v21_tools_title, R.string.guide_v21_tools_body)
         GuideCard(R.string.guide_settings_title, R.string.guide_settings_body)
         GuideCard(R.string.guide_tips_title, R.string.guide_tips_body)
         Card(Modifier.fillMaxWidth(), border = hairlineBorder()) {

@@ -186,7 +186,9 @@ data class IppCapabilities(val pwg: Boolean, val pwgGray: Boolean, val pwgColor:
                            val printerState: Int? = null,
                            val printerStateReasons: List<String> = emptyList(),
                            /** True when the printer advertises direct `application/pdf` pass-through. */
-                           val pdf: Boolean = false) {
+                           val pdf: Boolean = false,
+                           /** True when the printer advertises color output (IPP `color-supported`, `print-color-mode-supported`, or PWG `srgb_8`). */
+                           val color: Boolean = false) {
     companion object {
         fun pwgResolutions(a: IppResponse): List<Int> = a.attributes["pwg-raster-document-resolution-supported"].orEmpty()
             .filter { it.tag == 0x32 && it.bytes.size == 9 }
@@ -207,6 +209,9 @@ data class IppCapabilities(val pwg: Boolean, val pwgGray: Boolean, val pwgColor:
             val media = a.strings("media-supported").mapNotNull { IPP_TO_PAPER[it] }.distinct()
             val state = a.int("printer-state")
             val reasons = a.strings("printer-state-reasons").filter { it != "none" }
+            val colorAttr = a.attributes["color-supported"]?.firstOrNull()?.bytes?.firstOrNull()?.toInt() == 1
+            val colorMode = "color" in a.strings("print-color-mode-supported")
+            val hasColor = colorAttr || colorMode || ("srgb_8" in types)
             return IppCapabilities(
                 pwg = "image/pwg-raster" in formats && dpi != null,
                 pwgGray = "sgray_8" in types, pwgColor = "srgb_8" in types, dpi = dpi,
@@ -215,7 +220,8 @@ data class IppCapabilities(val pwg: Boolean, val pwgGray: Boolean, val pwgColor:
                 postscript = PageLanguage.POSTSCRIPT_RASTER.mime in formats, pcl = PageLanguage.PCL5_RASTER.mime in formats,
                 model = a.strings("printer-make-and-model").firstOrNull(),
                 mediaSizes = media, printerState = state, printerStateReasons = reasons,
-                pdf = "application/pdf" in formats)
+                pdf = "application/pdf" in formats,
+                color = hasColor)
         }
     }
 }

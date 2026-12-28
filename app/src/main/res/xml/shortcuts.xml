@@ -39,4 +39,17 @@
             <extra android:name="extra_shortcut" android:value="tools" />
         </intent>
     </shortcut>
+    <shortcut
+        android:shortcutId="counter_mode"
+        android:enabled="true"
+        android:icon="@drawable/ic_print"
+        android:shortcutShortLabel="@string/counter_mode_title"
+        android:shortcutLongLabel="@string/counter_mode_title">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="app.uprint.android"
+            android:targetClass="app.uprint.android.MainActivity">
+            <extra android:name="extra_shortcut" android:value="counter" />
+        </intent>
+    </shortcut>
 </shortcuts>

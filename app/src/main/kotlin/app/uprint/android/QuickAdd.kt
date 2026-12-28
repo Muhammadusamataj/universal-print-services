@@ -93,15 +93,21 @@ object QuickAdd {
             val uri = "ipp://$host:$port$path"
             val caps = runCatching { IppCapabilities.from(IppClient(uri).attributes()) }.getOrNull() ?: continue
             val p = when {
+                caps.pdf -> DriverProfiles.GENERIC_IPP_PDF
                 caps.pwg && (caps.pwgGray || caps.pwgColor) -> DriverProfiles.GENERIC_PWG
                 caps.postscript -> DriverProfiles.GENERIC_PS
                 caps.pcl -> DriverProfiles.GENERIC_PCL5
                 else -> null
             } ?: continue
+            val isColor = when (p) {
+                DriverProfiles.GENERIC_IPP_PDF, DriverProfiles.GENERIC_PS -> caps.color
+                DriverProfiles.GENERIC_PWG -> caps.pwgColor
+                else -> false
+            }
             val escl = EsclClient.detect(host)
             val ep = PrinterEndpoint(id = "", name = name.ifBlank { caps.model ?: host }, host = host, transportOrder = listOf(TransportKind.IPP),
                 profileId = p.id, forcedLanguage = p.languages.first(), ippUri = uri,
-                duplex = caps.duplex, color = p == DriverProfiles.GENERIC_PWG && caps.pwgColor, dpi = caps.dpi, sheetBack = caps.sheetBack,
+                duplex = caps.duplex, color = isColor, dpi = caps.dpi, sheetBack = caps.sheetBack,
                 mediaSizes = caps.mediaSizes, esclUrl = escl)
             return Detected(ep, caps.model, p, "IPP")
         }

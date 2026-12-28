@@ -40,7 +40,7 @@ android {
     defaultConfig {
         applicationId = "app.uprint.android"
         minSdk = 26; targetSdk = 36
-        versionCode = 25; versionName = "2.0.0"
+        versionCode = 26; versionName = "2.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Modern phones are 64-bit; shipping only arm64-v8a keeps the sideloaded APK small
         // (no unused x86/32-bit copies of the OCR, AI and PDF native libraries).

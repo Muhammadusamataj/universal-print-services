@@ -765,4 +765,72 @@
     <string name="auto_ocr_on">On — new scans are indexed automatically</string>
     <string name="auto_ocr_off">Off — run OCR manually when needed</string>
 
+    <!-- 2.1.0 features -->
+    <string name="bt_quick_presets">Quick receipt / laser preset</string>
+    <string name="bt_preset_58mm">58mm Receipt (ESC/POS)</string>
+    <string name="bt_preset_80mm">80mm Receipt (ESC/POS)</string>
+    <string name="bt_preset_laser">Laser (PCL5)</string>
+    <string name="wifi_bridge_active">Wireless Print Bridge active → %1$s</string>
+    <string name="share_print_thermal">Print on thermal (%1$s)</string>
+
+    <string name="rubber_stamp_title">Rubber stamp</string>
+    <string name="stamp_saved">Saved stamps</string>
+    <string name="stamp_title_label">Stamp text (e.g. PAID, company name)</string>
+    <string name="stamp_subtitle_label">Subtitle (optional, e.g. city / phone)</string>
+    <string name="stamp_circular">Circular</string>
+    <string name="stamp_rectangular">Rectangular</string>
+    <string name="stamp_include_date">Include today\'s date</string>
+    <string name="stamp_save_place">Save &amp; place</string>
+    <string name="ink_blue">Blue</string>
+    <string name="ink_red">Red</string>
+    <string name="ink_green">Green</string>
+    <string name="ink_black">Black</string>
+
+    <string name="expense_summary_title">Expense &amp; receipt summary</string>
+    <string name="expense_summary_body">Monthly totals from OCR\'d bills and receipts, exportable to CSV</string>
+    <string name="expense_empty">No bills with OCR amounts yet. Run OCR on your receipts first.</string>
+    <string name="expense_totals">Total by currency</string>
+    <string name="expense_monthly">Monthly breakdown</string>
+    <string name="expense_items">Receipts (%1$d)</string>
+
+    <string name="split_size_title">Split PDF by file size</string>
+    <string name="split_size_body">Auto-split large PDFs into chunks under 500 KB, 1 MB or 2 MB (ZIP)</string>
+
+    <string name="expiry_reminder_title">Expiry reminder</string>
+    <string name="expiry_tools_body">Offline 30-day &amp; 7-day alerts for CNIC, passport, license &amp; insurance</string>
+    <string name="expiry_dialog_hint">Set the document expiry date (YYYY-MM-DD). Local notifications fire 30 and 7 days before expiry.</string>
+    <string name="expiry_date_label">Expiry date (YYYY-MM-DD)</string>
+    <string name="expiry_saved">Expiry reminder saved</string>
+    <string name="expiry_empty">No expiry reminders yet. Open any document → Export → Expiry reminder.</string>
+    <string name="expiry_expired_days">Expired %1$d day(s) ago</string>
+    <string name="expiry_due_today">Expires today</string>
+    <string name="expiry_in_days">In %1$d day(s)</string>
+    <string name="expiry_notif_title">Document expiring soon</string>
+    <string name="expiry_notif_today">%1$s expires today.</string>
+    <string name="expiry_notif_days">%1$s expires in %2$d day(s).</string>
+
+    <string name="counter_mode_title">Counter mode</string>
+    <string name="counter_mode_chip">Counter Mode — CNIC, passport &amp; bill reprint</string>
+    <string name="counter_mode_subtitle">Fast 1-screen shop &amp; office workflow without cluttering My scans.</string>
+    <string name="counter_thermal_ready">Thermal ready: %1$s</string>
+    <string name="counter_cnic_title">CNIC / ID card quick copy</string>
+    <string name="counter_cnic_body">Front + back on A4 with cut marks, ready to print</string>
+    <string name="counter_passport_title">Passport photo quick print</string>
+    <string name="counter_passport_body">35×45 mm or 2×2 in sheet (4 / 8 / 12 copies)</string>
+    <string name="counter_thermal_title">Bill / receipt thermal reprint</string>
+    <string name="counter_thermal_body">Auto-clean a WhatsApp bill or PDF and send to 58/80mm thermal printer</string>
+    <string name="counter_quick_title">Quick clean &amp; print (no save)</string>
+    <string name="counter_quick_body">Clean photos or PDFs and print directly without saving to My scans</string>
+    <string name="counter_also_save">Also save to My scans</string>
+
+    <string name="widget_counter">Counter</string>
+    <string name="widget_desc">Quick 1-tap Scan, ID card &amp; Counter Mode</string>
+
+    <string name="guide_bridge_title">13. Wi-Fi PC Transfer &amp; Wireless Print Bridge</string>
+    <string name="guide_bridge_body">Open Tools → Wi-Fi PC transfer on the same Wi-Fi network. Enter the 4-digit PIN in any computer browser to browse, download, upload PDFs, or use Upload &amp; Print to send files from your PC straight to the printer connected to your phone (USB, Bluetooth 58/80mm thermal, or Wi-Fi) — zero cloud and no PC driver needed.</string>
+    <string name="guide_counter_title">14. Counter Mode &amp; Thermal Receipts (58/80mm)</string>
+    <string name="guide_counter_body">Counter Mode puts CNIC copies, Passport/Visa photo sheets (35×45 mm / 2×2 in), WhatsApp bill thermal reprints, and quick clean-and-print on one screen without cluttering My scans. When adding a Bluetooth printer, use the 1-tap 58mm/80mm ESC/POS or Laser presets.</string>
+    <string name="guide_v21_tools_title">15. Rubber Stamps, Split by Size, Expenses &amp; Expiry</string>
+    <string name="guide_v21_tools_body">• Rubber stamp maker: create circular or rectangular office stamps (Blue/Red/Green/Black + date) inside Annotate.\n• Split PDF by size: divide big PDFs into 500 KB, 1 MB or 2 MB chunks.\n• Expense summary: monthly totals from OCR\'d bills with CSV export.\n• Expiry reminders: offline 30-day &amp; 7-day alerts for CNIC, passport and insurance.</string>
+
 </resources>

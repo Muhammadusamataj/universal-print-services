@@ -50,6 +50,15 @@ Your documents go only from your phone to your printer. Scans are kept on your p
 PrintScan Pro is free with no ads. If it helps you, you can support it with an optional tip in Settings.
 ```
 
+**Release notes (What's new)** for 2.1.0 (use this):
+```
+• Wireless Print Bridge: upload & print from any PC browser straight to your phone's USB, Bluetooth or Wi-Fi printer — no PC drivers
+• Counter Mode: 1-screen CNIC copy, Passport photos & WhatsApp bill 58/80mm thermal reprint
+• Custom Rubber Stamp Maker (circular/rectangular, 4 ink colors + date)
+• Expense & Receipt Summary with CSV export + Split PDF by size (500 KB / 1 MB / 2 MB)
+• Offline Document Expiry Reminders (30 & 7-day alerts), Home Screen Widget & IPP PDF auto-detect fix
+```
+
 **Release notes (What's new)** for 2.0.0 (use this):
 ```
 • Direct IPP PDF pass-through for Wi-Fi printers (vector, color & duplex) + 58mm & 80mm ESC/POS thermal receipt printers (Bluetooth/USB)
@@ -167,6 +176,15 @@ Release notes for 1.3.0 (GitHub history):
 ```
 
 ## Urdu (ur) — add as a translation
+
+**Release notes (ur) for 2.1.0 (use this):**
+```
+• وائرلیس پرنٹ برج: کسی بھی کمپیوٹر براؤزر سے فائل سیدھا فون کے USB، بلوٹوتھ یا Wi-Fi پرنٹر پر پرنٹ کریں (بغیر PC ڈرائیور)
+• کاؤنٹر موڈ: ایک اسکرین پر شناختی کارڈ، پاسپورٹ فوٹو اور واٹس ایپ بل 58/80mm تھرمل ری پرنٹ
+• کسٹم ربڑ اسٹیمپ میکر (گول/مستطیل، 4 رنگ اور تاریخ)
+• اخراجات کا خلاصہ (CSV ایکسپورٹ) اور سائز کے لحاظ سے PDF تقسیم (500 KB / 1 MB / 2 MB)
+• آف لائن ایکسپائری ریمائنڈر، ہوم اسکرین ویجیٹ اور IPP PDF آٹو ڈیٹیکٹ فکس
+```
 
 **Release notes (ur) for 2.0.0 (use this):**
 ```

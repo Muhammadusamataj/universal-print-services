@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.AlertDialog
@@ -37,6 +38,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -94,6 +96,7 @@ private enum class AnnotateTool { SELECT, PEN, HIGHLIGHT, TEXT, REDACT }
 fun AnnotateScreen(scan: SavedScan, pageIndex: Int, onSaved: () -> Unit) {
     val ctx = LocalContext.current
     val store = remember { SignatureStore(ctx) }
+    val stampStore = remember { StampStore(ctx) }
     val scope = rememberCoroutineScope()
     val measurer = rememberTextMeasurer()
     var pageBmp by remember { mutableStateOf<ImageBitmap?>(null) }
@@ -110,6 +113,13 @@ fun AnnotateScreen(scan: SavedScan, pageIndex: Int, onSaved: () -> Unit) {
     var nextId by remember { mutableLongStateOf(1L) }
     var signatures by remember { mutableStateOf(store.list()) }
     var padOpen by remember { mutableStateOf(false) }
+    var savedStamps by remember { mutableStateOf(stampStore.list()) }
+    var stampDialog by remember { mutableStateOf(false) }
+    var stampTitle by remember { mutableStateOf("APPROVED") }
+    var stampSubtitle by remember { mutableStateOf("") }
+    var stampIncludeDate by remember { mutableStateOf(true) }
+    var stampShape by remember { mutableStateOf(StampShape.CIRCULAR) }
+    var stampInk by remember { mutableStateOf(StampInk.BLUE) }
     var textAt by remember { mutableStateOf<Offset?>(null) }
     var textDraft by remember { mutableStateOf("") }
     var saving by remember { mutableStateOf(false) }
@@ -204,6 +214,11 @@ fun AnnotateScreen(scan: SavedScan, pageIndex: Int, onSaved: () -> Unit) {
                     label = { Text(label) },
                 )
             }
+            FilterChip(
+                selected = false,
+                onClick = { savedStamps = stampStore.list(); stampDialog = true },
+                label = { Text(stringResource(R.string.rubber_stamp_title)) },
+            )
         }
 
         // Page canvas
@@ -521,6 +536,71 @@ fun AnnotateScreen(scan: SavedScan, pageIndex: Int, onSaved: () -> Unit) {
                 }) { Text(stringResource(R.string.add_action)) }
             },
             dismissButton = { TextButton(onClick = { textAt = null }) { Text(stringResource(R.string.cancel)) } },
+        )
+    }
+
+    if (stampDialog) {
+        val spec = StampSpec(stampTitle, stampSubtitle, stampIncludeDate, stampShape, stampInk)
+        val previewBmp = remember(stampTitle, stampSubtitle, stampIncludeDate, stampShape, stampInk) {
+            StampMaker.render(spec, 256)
+        }
+        AlertDialog(
+            onDismissRequest = { stampDialog = false },
+            title = { Text(stringResource(R.string.rubber_stamp_title)) },
+            text = {
+                Column(Modifier.height(420.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (savedStamps.isNotEmpty()) {
+                        Text(stringResource(R.string.stamp_saved), style = MaterialTheme.typography.labelLarge)
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(savedStamps, key = { it.path }) { f ->
+                                val bmp = remember(f.path) { stampStore.load(f) }
+                                if (bmp != null) Box(
+                                    Modifier.size(72.dp).background(Color.White).border(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                                        .clickable { addSignature(bmp); stampDialog = false },
+                                ) {
+                                    Image(bmp.asImageBitmap(), null, Modifier.fillMaxSize().padding(4.dp), contentScale = ContentScale.Fit)
+                                    Text(
+                                        "×",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.error,
+                                        modifier = Modifier.align(Alignment.TopEnd).clickable {
+                                            stampStore.delete(f)
+                                            savedStamps = stampStore.list()
+                                        }.padding(horizontal = 4.dp),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    Box(Modifier.fillMaxWidth().height(110.dp).background(Color.White).border(1.dp, MaterialTheme.colorScheme.outlineVariant), contentAlignment = Alignment.Center) {
+                        Image(previewBmp.asImageBitmap(), null, Modifier.fillMaxSize().padding(6.dp), contentScale = ContentScale.Fit)
+                    }
+                    OutlinedTextField(stampTitle, { stampTitle = it }, label = { Text(stringResource(R.string.stamp_title_label)) }, singleLine = true)
+                    OutlinedTextField(stampSubtitle, { stampSubtitle = it }, label = { Text(stringResource(R.string.stamp_subtitle_label)) }, singleLine = true)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        FilterChip(stampShape == StampShape.CIRCULAR, { stampShape = StampShape.CIRCULAR }, { Text(stringResource(R.string.stamp_circular)) })
+                        FilterChip(stampShape == StampShape.RECTANGULAR, { stampShape = StampShape.RECTANGULAR }, { Text(stringResource(R.string.stamp_rectangular)) })
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        StampInk.entries.forEach { ink ->
+                            FilterChip(stampInk == ink, { stampInk = ink }, { Text(stringResource(ink.labelRes)) })
+                        }
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(stringResource(R.string.stamp_include_date), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                        Switch(stampIncludeDate, { stampIncludeDate = it })
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = stampTitle.isNotBlank(), onClick = {
+                    val savedFile = stampStore.save(spec)
+                    savedStamps = stampStore.list()
+                    stampStore.load(savedFile)?.let { addSignature(it) }
+                    stampDialog = false
+                }) { Text(stringResource(R.string.stamp_save_place)) }
+            },
+            dismissButton = { TextButton(onClick = { stampDialog = false }) { Text(stringResource(R.string.cancel)) } },
         )
     }
 }

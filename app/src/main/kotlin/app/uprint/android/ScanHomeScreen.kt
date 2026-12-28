@@ -69,6 +69,7 @@ fun ScanHomeScreen(
     onPrintScan: (SavedScan) -> Unit,
     onViewAll: () -> Unit,
     onSearch: () -> Unit,
+    onOpenCounter: () -> Unit = {},
     vm: ScanHomeViewModel = viewModel(),
     printerVm: PrintHomeViewModel = viewModel(),
 ) {
@@ -101,6 +102,23 @@ fun ScanHomeScreen(
         }
         item(span = { GridItemSpan(maxLineSpan) }) {
             PrinterStrip(selectedPrinter, statuses[selectedPrinter?.endpoint?.id], onQuickPrint)
+        }
+        item(span = { GridItemSpan(maxLineSpan) }) {
+            Card(Modifier.fillMaxWidth().clickable(onClick = onOpenCounter), border = hairlineBorder()) {
+                Row(
+                    Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Icon(painterResource(R.drawable.ic_print), null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
+                    Text(
+                        stringResource(R.string.counter_mode_chip),
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text("›", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
         }
         if (esclAvailable) item(span = { GridItemSpan(maxLineSpan) }) {
             TextButton(onClick = onEsclScan) { Text(stringResource(R.string.tile_escl_scan)) }

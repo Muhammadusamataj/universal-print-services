@@ -90,7 +90,7 @@ fun AddPrinterScreen(store: PrinterStore, editing: SavedPrinter? = null, details
         else -> validHost && validPorts && queue.matches(Regex("[A-Za-z0-9_.-]{1,127}"))
     }
     val lang = language ?: profile?.languages?.firstOrNull()
-    val colorPossible = lang != null && lang != PageLanguage.PCL5_RASTER
+    val colorPossible = lang != null && lang != PageLanguage.PCL5_RASTER && lang != PageLanguage.ESC_POS_58 && lang != PageLanguage.ESC_POS_80
     val testingText = stringResource(R.string.testing_log)
 
     fun applyDetection(m: String?, d: DriverRegistry.Detection, text: String) {
@@ -183,13 +183,18 @@ fun AddPrinterScreen(store: PrinterStore, editing: SavedPrinter? = null, details
                             val a = withContext(Dispatchers.IO) { NetworkUtil.onPrinterNetwork(ctx, URI(ippUri).host) { IppClient(ippUri).attributes() } }
                             val caps = IppCapabilities.from(a)
                             val p = when {
+                                caps.pdf -> DriverProfiles.GENERIC_IPP_PDF
                                 caps.pwg && (caps.pwgGray || caps.pwgColor) -> DriverProfiles.GENERIC_PWG
                                 caps.postscript -> DriverProfiles.GENERIC_PS
                                 caps.pcl -> DriverProfiles.GENERIC_PCL5
                                 else -> null
                             }
                             duplex = caps.duplex; sheetBack = caps.sheetBack; dpi = caps.dpi
-                            color = if (p == DriverProfiles.GENERIC_PWG) caps.pwgColor else color
+                            color = when (p) {
+                                DriverProfiles.GENERIC_IPP_PDF, DriverProfiles.GENERIC_PS -> caps.color
+                                DriverProfiles.GENERIC_PWG -> caps.pwgColor
+                                else -> color
+                            }
                             mediaSizes = caps.mediaSizes
                             esclUrl = withContext(Dispatchers.IO) { EsclClient.detect(URI(ippUri).host) }
                             capsDetected = true
@@ -223,6 +228,20 @@ fun AddPrinterScreen(store: PrinterStore, editing: SavedPrinter? = null, details
         }) { Text(stringResource(if (busy) R.string.testing else R.string.test_conn)) }
         if (log.isNotEmpty()) Card(Modifier.fillMaxWidth()) { Text(log, Modifier.padding(12.dp), style = MaterialTheme.typography.bodySmall) }
 
+        if (mode == MODE_BT) {
+            Text(stringResource(R.string.bt_quick_presets), style = MaterialTheme.typography.labelLarge)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(profile?.id == DriverProfiles.THERMAL_58MM.id, {
+                    profile = DriverProfiles.THERMAL_58MM; language = DriverProfiles.THERMAL_58MM.languages.first(); color = false
+                }, { Text(stringResource(R.string.bt_preset_58mm)) }, enabled = !busy)
+                FilterChip(profile?.id == DriverProfiles.THERMAL_80MM.id, {
+                    profile = DriverProfiles.THERMAL_80MM; language = DriverProfiles.THERMAL_80MM.languages.first(); color = false
+                }, { Text(stringResource(R.string.bt_preset_80mm)) }, enabled = !busy)
+                FilterChip(profile?.id == DriverProfiles.GENERIC_PCL5.id, {
+                    profile = DriverProfiles.GENERIC_PCL5; language = DriverProfiles.GENERIC_PCL5.languages.first(); color = false
+                }, { Text(stringResource(R.string.bt_preset_laser)) }, enabled = !busy)
+            }
+        }
         Text(stringResource(R.string.select_driver), style = MaterialTheme.typography.labelLarge)
         DriverProfiles.all.forEach { p -> FilterChip(profile?.id == p.id, { profile = p; language = p.languages.first() }, { Text(p.displayName) }, enabled = !busy) }
         profile?.let { p ->

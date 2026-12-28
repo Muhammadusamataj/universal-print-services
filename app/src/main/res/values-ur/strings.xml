@@ -764,4 +764,72 @@
     <string name="auto_ocr_body">اسکین کے بعد بیک گراؤنڈ میں خودکار انگریزی متن نکالیں تاکہ ہر دستاویز فوراً سرچ ہو سکے۔</string>
     <string name="auto_ocr_on">آن — نئے اسکین خودکار انڈیکس ہوتے ہیں</string>
     <string name="auto_ocr_off">آف — ضرورت کے وقت OCR دستی چلائیں</string>
+
+    <!-- 2.1.0 فیچرز -->
+    <string name="bt_quick_presets">فوری رسید / لیزر پری سیٹ</string>
+    <string name="bt_preset_58mm">58mm رسید (ESC/POS)</string>
+    <string name="bt_preset_80mm">80mm رسید (ESC/POS)</string>
+    <string name="bt_preset_laser">لیزر (PCL5)</string>
+    <string name="wifi_bridge_active">وائرلیس پرنٹ برج فعال → %1$s</string>
+    <string name="share_print_thermal">تھرمل پرنٹ (%1$s)</string>
+
+    <string name="rubber_stamp_title">ربڑ اسٹیمپ</string>
+    <string name="stamp_saved">محفوظ اسٹیمپس</string>
+    <string name="stamp_title_label">اسٹیمپ کا متن (مثلاً PAID یا دکان کا نام)</string>
+    <string name="stamp_subtitle_label">ذیلی متن (اختیاری، مثلاً شہر / فون)</string>
+    <string name="stamp_circular">گول</string>
+    <string name="stamp_rectangular">مستطیل</string>
+    <string name="stamp_include_date">آج کی تاریخ شامل کریں</string>
+    <string name="stamp_save_place">محفوظ کر کے لگائیں</string>
+    <string name="ink_blue">نیلا</string>
+    <string name="ink_red">سرخ</string>
+    <string name="ink_green">سبز</string>
+    <string name="ink_black">سیاہ</string>
+
+    <string name="expense_summary_title">اخراجات اور رسیدوں کا خلاصہ</string>
+    <string name="expense_summary_body">OCR شدہ بلوں اور رسیدوں کا ماہانہ حساب اور CSV ایکسپورٹ</string>
+    <string name="expense_empty">ابھی کسی بل کا OCR نہیں ہوا۔ پہلے اپنی رسیدوں پر OCR چلائیں۔</string>
+    <string name="expense_totals">کرنسی کے لحاظ سے کل</string>
+    <string name="expense_monthly">ماہانہ تفصیل</string>
+    <string name="expense_items">رسیدیں (%1$d)</string>
+
+    <string name="split_size_title">سائز کے لحاظ سے PDF تقسیم کریں</string>
+    <string name="split_size_body">بڑی PDF کو 500 KB، 1 MB یا 2 MB کے حصوں میں تقسیم کریں (ZIP)</string>
+
+    <string name="expiry_reminder_title">ایکسپائری ریمائنڈر</string>
+    <string name="expiry_tools_body">شناختی کارڈ، پاسپورٹ، لائسنس اور انشورنس کے لیے آف لائن 30 اور 7 دن قبل الرٹ</string>
+    <string name="expiry_dialog_hint">دستاویز کی آخری تاریخ درج کریں (YYYY-MM-DD)۔ میعاد ختم ہونے سے 30 اور 7 دن پہلے لوکل نوٹیفکیشن آئے گا۔</string>
+    <string name="expiry_date_label">آخری تاریخ (YYYY-MM-DD)</string>
+    <string name="expiry_saved">ایکسپائری ریمائنڈر محفوظ ہو گیا</string>
+    <string name="expiry_empty">ابھی کوئی ریمائنڈر نہیں۔ کوئی بھی دستاویز کھولیں → ایکسپورٹ → ایکسپائری ریمائنڈر۔</string>
+    <string name="expiry_expired_days">%1$d دن پہلے ختم ہو چکا</string>
+    <string name="expiry_due_today">آج آخری تاریخ ہے</string>
+    <string name="expiry_in_days">%1$d دن باقی</string>
+    <string name="expiry_notif_title">دستاویز کی میعاد ختم ہونے والی ہے</string>
+    <string name="expiry_notif_today">%1$s کی میعاد آج ختم ہو رہی ہے۔</string>
+    <string name="expiry_notif_days">%1$s کی میعاد %2$d دن میں ختم ہو رہی ہے۔</string>
+
+    <string name="counter_mode_title">کاؤنٹر موڈ</string>
+    <string name="counter_mode_chip">کاؤنٹر موڈ — شناختی کارڈ، پاسپورٹ اور بل ری پرنٹ</string>
+    <string name="counter_mode_subtitle">دکان اور آفس کے لیے ایک اسکرین پر تیز پرنٹنگ، My scans بھرے بغیر۔</string>
+    <string name="counter_thermal_ready">تھرمل پرنٹر تیار: %1$s</string>
+    <string name="counter_cnic_title">شناختی کارڈ کی فوری کاپی</string>
+    <string name="counter_cnic_body">A4 پر آگے اور پیچھے کٹ نشان کے ساتھ، پرنٹ کے لیے تیار</string>
+    <string name="counter_passport_title">پاسپورٹ فوٹو فوری پرنٹ</string>
+    <string name="counter_passport_body">35×45 mm یا 2×2 in شیٹ (4 / 8 / 12 کاپیاں)</string>
+    <string name="counter_thermal_title">بل / رسید تھرمل ری پرنٹ</string>
+    <string name="counter_thermal_body">واٹس ایپ بل یا PDF خودکار صاف کر کے 58/80mm تھرمل پرنٹر پر پرنٹ کریں</string>
+    <string name="counter_quick_title">فوری صفائی اور پرنٹ (محفوظ کیے بغیر)</string>
+    <string name="counter_quick_body">تصاویر یا PDF صاف کر کے سیدھا پرنٹ کریں، My scans میں محفوظ کیے بغیر</string>
+    <string name="counter_also_save">My scans میں بھی محفوظ کریں</string>
+
+    <string name="widget_counter">کاؤنٹر</string>
+    <string name="widget_desc">فوری اسکین، شناختی کارڈ اور کاؤنٹر موڈ</string>
+
+    <string name="guide_bridge_title">13. Wi-Fi PC ٹرانسفر اور وائرلیس پرنٹ برج</string>
+    <string name="guide_bridge_body">اسی Wi-Fi نیٹ ورک پر ٹولز → Wi-Fi PC ٹرانسفر کھولیں۔ کمپیوٹر براؤزر میں 4 ہندسوں کا PIN ڈال کر اسکین دیکھیں، ڈاؤن لوڈ کریں، PDF اپ لوڈ کریں، یا Upload &amp; Print سے اپنے PC کی فائل سیدھا فون سے منسلک پرنٹر (USB، بلوٹوتھ 58/80mm تھرمل یا Wi-Fi) پر پرنٹ کریں — بغیر کلاؤڈ اور بغیر PC ڈرائیور کے۔</string>
+    <string name="guide_counter_title">14. کاؤنٹر موڈ اور تھرمل رسیدیں (58/80mm)</string>
+    <string name="guide_counter_body">کاؤنٹر موڈ میں شناختی کارڈ کاپیاں، پاسپورٹ/ویزا فوٹو شیٹس (35×45 mm / 2×2 in)، واٹس ایپ بل تھرمل ری پرنٹ، اور فوری کلین اینڈ پرنٹ ایک ہی اسکرین پر دستیاب ہیں۔ بلوٹوتھ پرنٹر شامل کرتے وقت 58mm/80mm ESC/POS یا لیزر پری سیٹ استعمال کریں۔</string>
+    <string name="guide_v21_tools_title">15. ربڑ اسٹیمپ، سائز کے لحاظ سے تقسیم، اخراجات اور ایکسپائری</string>
+    <string name="guide_v21_tools_body">• ربڑ اسٹیمپ: اینوٹیٹ میں گول یا مستطیل آفس مہر (نیلی/سرخ/سبز/سیاہ اور تاریخ) بنائیں۔\n• سائز کے لحاظ سے PDF تقسیم: بڑی PDF کو 500 KB، 1 MB یا 2 MB کے حصوں میں تقسیم کریں۔\n• اخراجات کا خلاصہ: OCR شدہ بلوں کا ماہانہ حساب اور CSV ایکسپورٹ۔\n• ایکسپائری ریمائنڈر: شناختی کارڈ، پاسپورٹ اور انشورنس کے لیے آف لائن 30 اور 7 دن پہلے الرٹ۔</string>
 </resources>

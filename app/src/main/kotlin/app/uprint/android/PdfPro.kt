@@ -24,6 +24,13 @@ enum class CompressPreset(val targetBytes: Long?) {
     ULTRA_300KB(290L * 1024L),
 }
 
+/** Max chunk size options for auto-splitting large PDFs for upload portals. */
+enum class SplitSizeLimit(val bytes: Long, val label: String) {
+    KB_500(480L * 1024L, "500 KB"),
+    MB_1(960L * 1024L, "1 MB"),
+    MB_2(1950L * 1024L, "2 MB"),
+}
+
 /** Standard paper sizes for normalizing mixed-dimension PDFs. */
 enum class NormalizePageSize(val widthPt: Float, val heightPt: Float) {
     A4(595f, 842f),
@@ -238,6 +245,70 @@ internal object PdfPro {
             doc.documentCatalog.addOutputIntent(intent)
             doc.save(out)
         }
+    }
+
+    /**
+     * Splits [source] into consecutive PDF chunks under [maxBytes] (lossless page import).
+     * If a single page alone exceeds [maxBytes], it is compressed with [compress].
+     */
+    fun splitByMaxSize(
+        ctx: Context,
+        source: File,
+        maxBytes: Long,
+        outDir: File,
+        onProgress: (Float) -> Unit = {},
+    ): List<File> {
+        PDFBoxResourceLoader.init(ctx.applicationContext)
+        outDir.mkdirs()
+        val parts = mutableListOf<File>()
+        PDDocument.load(source).use { srcDoc ->
+            val total = srcDoc.numberOfPages
+            require(total > 0) { "Empty document" }
+            val probe = File(outDir, ".probe-${System.currentTimeMillis()}.pdf")
+            var currentIndices = mutableListOf<Int>()
+            var partNo = 1
+
+            fun writeChunk(indices: List<Int>): File {
+                val out = File(outDir, "part-$partNo.pdf")
+                PDDocument().use { dst ->
+                    indices.forEach { idx -> dst.importPage(srcDoc.getPage(idx)) }
+                    dst.save(out)
+                }
+                if (indices.size == 1 && out.length() > maxBytes) {
+                    val comp = File(outDir, ".comp-$partNo.pdf")
+                    try {
+                        compress(ctx, out, comp, maxSide = 1400, quality = 0.45f)
+                        if (comp.length() < out.length()) comp.copyTo(out, overwrite = true)
+                    } finally {
+                        comp.delete()
+                    }
+                }
+                partNo++
+                return out
+            }
+
+            try {
+                for (i in 0 until total) {
+                    currentIndices.add(i)
+                    PDDocument().use { dst ->
+                        currentIndices.forEach { idx -> dst.importPage(srcDoc.getPage(idx)) }
+                        dst.save(probe)
+                    }
+                    if (probe.length() > maxBytes && currentIndices.size > 1) {
+                        val flush = currentIndices.dropLast(1)
+                        parts.add(writeChunk(flush))
+                        currentIndices = mutableListOf(i)
+                    }
+                    onProgress((i + 1f) / total)
+                }
+                if (currentIndices.isNotEmpty()) {
+                    parts.add(writeChunk(currentIndices))
+                }
+            } finally {
+                probe.delete()
+            }
+        }
+        return parts
     }
 
     /** The PDF's embedded text layer (empty for image-only scans). */

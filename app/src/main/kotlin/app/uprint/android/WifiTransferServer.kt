@@ -18,7 +18,24 @@ import java.util.concurrent.atomic.AtomicBoolean
  * `http://<phone-ip>:<port>`, enter the 4-digit PIN, browse/download/print scans directly in the
  * browser, and upload PDF files straight into `My scans`. Stops cleanly when the dialog closes.
  */
-class WifiTransferServer(private val store: ScanStore) : AutoCloseable {
+class WifiTransferServer internal constructor(
+    private val scansDir: File,
+    private val listScans: () -> List<SavedScan>,
+    private val importUploadedPdf: (tmp: File, name: String) -> Unit,
+    private val printerLabel: String? = null,
+    private val onPrintBridge: ((file: File, jobName: String) -> Result<String>)? = null,
+) : AutoCloseable {
+    constructor(
+        store: ScanStore,
+        printerLabel: String? = null,
+        onPrintBridge: ((file: File, jobName: String) -> Result<String>)? = null,
+    ) : this(
+        scansDir = store.dir,
+        listScans = { store.list() },
+        importUploadedPdf = { tmp, name -> store.importPdf(tmp, name) },
+        printerLabel = printerLabel,
+        onPrintBridge = onPrintBridge,
+    )
     val pin: String = (1000 + SecureRandom().nextInt(9000)).toString()
     private val running = AtomicBoolean(false)
     private var serverSocket: ServerSocket? = null
@@ -91,7 +108,8 @@ class WifiTransferServer(private val store: ScanStore) : AutoCloseable {
 
         when {
             method == "GET" && path == "/" -> {
-                sendHtml(out, "200 OK", dashboardPage(store.list()), extraHeader = setCookie)
+                val msg = extractQueryParam(query, "msg")?.let { runCatching { URLDecoder.decode(it, "UTF-8") }.getOrNull() }
+                sendHtml(out, "200 OK", dashboardPage(listScans(), statusMsg = msg), extraHeader = setCookie)
             }
             method == "GET" && path.startsWith("/file/") -> {
                 val rawName = URLDecoder.decode(path.removePrefix("/file/"), "UTF-8")
@@ -100,8 +118,8 @@ class WifiTransferServer(private val store: ScanStore) : AutoCloseable {
                     sendText(out, "400 Bad Request", "Invalid filename")
                     return
                 }
-                val file = File(store.dir, safe)
-                if (!file.isFile || file.canonicalFile.parentFile != store.dir.canonicalFile) {
+                val file = File(scansDir, safe)
+                if (!file.isFile || file.canonicalFile.parentFile != scansDir.canonicalFile) {
                     sendText(out, "404 Not Found", "Not found")
                     return
                 }
@@ -143,14 +161,83 @@ class WifiTransferServer(private val store: ScanStore) : AutoCloseable {
                     .trim()
                     .take(60)
                     .ifBlank { "Uploaded" }
-                val tmp = File(store.dir.parentFile ?: store.dir, "wifi-upload-${System.currentTimeMillis()}.pdf")
+                val tmp = File(scansDir.parentFile ?: scansDir, "wifi-upload-${System.currentTimeMillis()}.pdf")
                 try {
                     tmp.writeBytes(bytes)
-                    store.importPdf(tmp, cleanName)
+                    importUploadedPdf(tmp, cleanName)
                 } finally {
                     tmp.delete()
                 }
                 val redirect = "HTTP/1.1 303 See Other\r\nLocation: /?pin=$pin\r\n${setCookie}Content-Length: 0\r\nConnection: close\r\n\r\n"
+                out.write(redirect.toByteArray(Charsets.US_ASCII))
+                out.flush()
+            }
+            method == "POST" && path == "/upload-print" -> {
+                val bridge = onPrintBridge
+                if (bridge == null) {
+                    sendText(out, "400 Bad Request", "No printer configured on phone")
+                    return
+                }
+                val contentType = headers["content-type"].orEmpty()
+                val contentLength = headers["content-length"]?.toIntOrNull() ?: 0
+                if (contentLength <= 0 || contentLength > MAX_UPLOAD_BYTES) {
+                    sendText(out, "413 Payload Too Large", "Max upload size is 50 MB")
+                    return
+                }
+                val boundary = BOUNDARY_RE.find(contentType)?.groupValues?.get(1)?.trim('"')
+                if (boundary.isNullOrEmpty()) {
+                    sendText(out, "400 Bad Request", "Missing multipart boundary")
+                    return
+                }
+                val body = readExact(input, contentLength)
+                val parsed = parseMultipartFile(body, boundary)
+                if (parsed == null) {
+                    sendText(out, "400 Bad Request", "No file found in upload")
+                    return
+                }
+                val (rawName, bytes) = parsed
+                val base = rawName.substringAfterLast('/').substringAfterLast('\\')
+                val ext = base.substringAfterLast('.', "pdf").lowercase()
+                    .takeIf { it in setOf("pdf", "jpg", "jpeg", "png", "webp") } ?: "pdf"
+                val cleanName = base.substringBeforeLast('.')
+                    .replace(Regex("""[\\/:*?"<>|\n\r]"""), "_")
+                    .trim()
+                    .take(60)
+                    .ifBlank { "BridgePrint" }
+                val tmp = File(scansDir.parentFile ?: scansDir, "wifi-bridge-${System.currentTimeMillis()}.$ext")
+                val msg = try {
+                    tmp.writeBytes(bytes)
+                    bridge(tmp, cleanName).fold(
+                        { it },
+                        { "Print failed: ${it.message ?: it.javaClass.simpleName}" },
+                    )
+                } finally {
+                    tmp.delete()
+                }
+                val encMsg = URLEncoder.encode(msg, "UTF-8")
+                val redirect = "HTTP/1.1 303 See Other\r\nLocation: /?pin=$pin&msg=$encMsg\r\n${setCookie}Content-Length: 0\r\nConnection: close\r\n\r\n"
+                out.write(redirect.toByteArray(Charsets.US_ASCII))
+                out.flush()
+            }
+            method == "POST" && path == "/print-scan" -> {
+                val bridge = onPrintBridge
+                if (bridge == null) {
+                    sendText(out, "400 Bad Request", "No printer configured on phone")
+                    return
+                }
+                val rawName = extractQueryParam(query, "name")?.let { runCatching { URLDecoder.decode(it, "UTF-8") }.getOrNull() }
+                val safe = rawName?.let { runCatching { SyncEngine.safeFileName(it) }.getOrNull() }
+                val file = safe?.let { File(scansDir, it) }
+                if (file == null || !file.isFile || file.canonicalFile.parentFile != scansDir.canonicalFile) {
+                    sendText(out, "404 Not Found", "Scan not found")
+                    return
+                }
+                val msg = bridge(file, file.nameWithoutExtension).fold(
+                    { it },
+                    { "Print failed: ${it.message ?: it.javaClass.simpleName}" },
+                )
+                val encMsg = URLEncoder.encode(msg, "UTF-8")
+                val redirect = "HTTP/1.1 303 See Other\r\nLocation: /?pin=$pin&msg=$encMsg\r\n${setCookie}Content-Length: 0\r\nConnection: close\r\n\r\n"
                 out.write(redirect.toByteArray(Charsets.US_ASCII))
                 out.flush()
             }
@@ -210,15 +297,30 @@ ${if (wrongPin) "<p class=\"err\">Incorrect PIN — try again</p>" else ""}
 <input name="pin" maxlength="4" inputmode="numeric" autofocus placeholder="0000" required>
 <button type="submit">Unlock</button></form></body></html>"""
 
-    private fun dashboardPage(scans: List<SavedScan>): String {
+    private fun dashboardPage(scans: List<SavedScan>, statusMsg: String? = null): String {
+        val bridgeEnabled = onPrintBridge != null && !printerLabel.isNullOrBlank()
+        val safePrinter = printerLabel?.let { DocxExporter.escapeXml(it) }.orEmpty()
+        val banner = if (!statusMsg.isNullOrBlank()) {
+            """<div class="card" style="border:1px solid #38bdf8;background:#0c4a6e"><strong>${DocxExporter.escapeXml(statusMsg)}</strong></div>"""
+        } else ""
+        val bridgeCard = if (bridgeEnabled) {
+            """<div class="card"><h3 style="margin-top:0">Wireless Print Bridge — $safePrinter</h3>
+<p class="sub" style="margin-bottom:10px">Upload any PDF or photo from this computer to print straight on your phone's printer (USB, Bluetooth 58/80mm, or Wi-Fi) — no PC driver needed.</p>
+<form method="post" action="/upload-print?pin=$pin" enctype="multipart/form-data">
+<input type="file" name="file" accept="application/pdf,image/*,.pdf,.jpg,.jpeg,.png" required>
+<button class="btn" type="submit">Upload &amp; Print</button></form></div>"""
+        } else ""
         val rows = if (scans.isEmpty()) {
             "<p style='color:#94a3b8'>No scans yet on this phone.</p>"
         } else {
             scans.joinToString("") { s ->
                 val enc = URLEncoder.encode(s.file.name, "UTF-8").replace("+", "%20")
                 val safeTitle = DocxExporter.escapeXml(s.name)
+                val printBtn = if (bridgeEnabled) {
+                    """<form method="post" action="/print-scan?name=$enc&amp;pin=$pin" style="margin:0"><button class="btn" type="submit">Print</button></form>"""
+                } else ""
                 """<div class="row"><div><div class="name">$safeTitle</div><div class="meta">${s.pages} page(s) • ${sizeLabel(s.sizeBytes)}</div></div>
-<div class="actions"><a class="btn" href="/file/$enc" target="_blank">Open / Print</a><a class="btn sec" href="/file/$enc" download>Download</a></div></div>"""
+<div class="actions">$printBtn<a class="btn sec" href="/file/$enc" target="_blank">Open</a><a class="btn sec" href="/file/$enc" download>Download</a></div></div>"""
             }
         }
         return """<!doctype html>
@@ -229,10 +331,11 @@ ${if (wrongPin) "<p class=\"err\">Incorrect PIN — try again</p>" else ""}
 .card{background:#1e293b;border-radius:14px;padding:16px;margin-bottom:16px}
 .row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid #334155}
 .row:last-child{border-bottom:none}.name{font-weight:600}.meta{font-size:13px;color:#94a3b8}
-.actions{display:flex;gap:8px;flex-wrap:wrap}.btn{background:#2563eb;color:#fff;text-decoration:none;padding:8px 12px;border-radius:8px;font-size:13px;border:none;cursor:pointer}
+.actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.btn{background:#2563eb;color:#fff;text-decoration:none;padding:8px 12px;border-radius:8px;font-size:13px;border:none;cursor:pointer}
 .btn.sec{background:#334155}input[type=file]{color:#cbd5e1}</style></head>
 <body><div class="wrap"><h1>PrintScan Pro</h1><p class="sub">Local Wi-Fi transfer — nothing leaves your network.</p>
-<div class="card"><h3 style="margin-top:0">Upload PDF to phone</h3>
+$banner$bridgeCard
+<div class="card"><h3 style="margin-top:0">Upload PDF to My scans</h3>
 <form method="post" action="/upload?pin=$pin" enctype="multipart/form-data">
 <input type="file" name="file" accept="application/pdf,.pdf" required>
 <button class="btn" type="submit">Upload</button></form></div>
@@ -264,13 +367,18 @@ ${if (wrongPin) "<p class=\"err\">Incorrect PIN — try again</p>" else ""}
             candidates.firstOrNull()
         }.getOrNull()
 
-        internal fun extractPin(query: String?, cookieHeader: String?): String? {
+        internal fun extractQueryParam(query: String?, key: String): String? {
             query?.split('&')?.forEach { pair ->
                 val eq = pair.indexOf('=')
-                if (eq > 0 && pair.substring(0, eq) == "pin") {
+                if (eq > 0 && pair.substring(0, eq) == key) {
                     return pair.substring(eq + 1).trim().takeIf { it.isNotEmpty() }
                 }
             }
+            return null
+        }
+
+        internal fun extractPin(query: String?, cookieHeader: String?): String? {
+            extractQueryParam(query, "pin")?.let { return it }
             cookieHeader?.split(';')?.forEach { pair ->
                 val eq = pair.indexOf('=')
                 if (eq > 0 && pair.substring(0, eq).trim() == "psp_pin") {

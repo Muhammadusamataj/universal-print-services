@@ -35,6 +35,10 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import app.uprint.core.CancellationToken
+import app.uprint.core.ColorMode
+import app.uprint.core.PaperSize
+import app.uprint.core.PrintOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -60,7 +64,13 @@ import kotlinx.coroutines.withContext
 
 /** Utilities that work on any PDF: merge, compress, the guide and the print history. */
 @Composable
-fun ToolsScreen(onHistory: () -> Unit, onGuide: () -> Unit = {}) {
+fun ToolsScreen(
+    selectedPrinter: SavedPrinter? = null,
+    onHistory: () -> Unit,
+    onGuide: () -> Unit = {},
+    onOpenCounter: () -> Unit = {},
+    onOpenPrint: (Uri) -> Unit = {},
+) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
@@ -107,6 +117,14 @@ fun ToolsScreen(onHistory: () -> Unit, onGuide: () -> Unit = {}) {
     var passportDialog by remember { mutableStateOf(false) }
     var passportSize by remember { mutableStateOf(PassportSize.STANDARD_35X45) }
     var passportCopies by remember { mutableIntStateOf(8) }
+    var splitSizeFile by remember { mutableStateOf<File?>(null) }
+    var splitSizeDialog by remember { mutableStateOf(false) }
+    var splitSizeLimit by remember { mutableStateOf(SplitSizeLimit.MB_1) }
+    var expenseDialog by remember { mutableStateOf(false) }
+    var expenseEntries by remember { mutableStateOf<List<ExpenseEntry>>(emptyList()) }
+    var expenseBusy by remember { mutableStateOf(false) }
+    var expiryDialog by remember { mutableStateOf(false) }
+    var expiryItems by remember { mutableStateOf<List<ExpiryReminder>>(emptyList()) }
     val scanQr = rememberQrScanner(
         onResult = { value -> qrResult = value },
         onError = { msg -> status = ctx.getString(R.string.qr_unavailable, msg) },
@@ -541,6 +559,51 @@ fun ToolsScreen(onHistory: () -> Unit, onGuide: () -> Unit = {}) {
     val pickPassport = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) { passportUri = uri; passportDialog = true }
     }
+    val saveSplitSize = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { target ->
+        val file = splitSizeFile; splitSizeFile = null
+        if (target == null || file == null) { file?.delete(); return@rememberLauncherForActivityResult }
+        busy = true
+        scope.launch {
+            val r = withContext(Dispatchers.IO) {
+                runCatching {
+                    val outDir = File(ctx.cacheDir, "splitsize-${System.currentTimeMillis()}").apply { mkdirs() }
+                    val zip = File(ctx.cacheDir, "splitsize-${System.currentTimeMillis()}.zip")
+                    try {
+                        val parts = PdfPro.splitByMaxSize(ctx, file, splitSizeLimit.bytes, outDir)
+                        PdfTools.zip(zip, parts.map { it.name to it })
+                        PdfTools.copyTo(ctx.contentResolver, zip, target)
+                    } finally {
+                        outDir.deleteRecursively(); zip.delete(); file.delete()
+                    }
+                }
+            }
+            busy = false
+            status = r.fold({ ctx.getString(R.string.export_done) }, { ctx.getString(R.string.export_failed, it.message ?: it.javaClass.simpleName) })
+        }
+    }
+    val pickSplitSize = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) scope.launch {
+            busy = true
+            val f = withContext(Dispatchers.IO) { runCatching { copyIn(uri) } }
+            busy = false
+            f.onSuccess { splitSizeFile = it; splitSizeDialog = true }
+                .onFailure { status = ctx.getString(R.string.export_failed, it.message ?: it.javaClass.simpleName) }
+        }
+    }
+    val saveExpenseCsv = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { target ->
+        if (target == null) return@rememberLauncherForActivityResult
+        val rows = expenseEntries
+        scope.launch {
+            val r = withContext(Dispatchers.IO) {
+                runCatching {
+                    val csv = ExpenseParser.toCsv(rows)
+                    ctx.contentResolver.openOutputStream(target)?.use { it.write(csv.toByteArray(Charsets.UTF_8)) }
+                        ?: error("Cannot write CSV")
+                }
+            }
+            status = r.fold({ ctx.getString(R.string.export_done) }, { ctx.getString(R.string.export_failed, it.message ?: it.javaClass.simpleName) })
+        }
+    }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         ToolCard(
@@ -561,10 +624,42 @@ fun ToolsScreen(onHistory: () -> Unit, onGuide: () -> Unit = {}) {
             stringResource(R.string.wifi_transfer_body),
         ) { wifiOpen = true }
         ToolCard(
+            { Icon(painterResource(R.drawable.ic_print), null, Modifier.size(22.dp)) },
+            stringResource(R.string.counter_mode_title),
+            stringResource(R.string.counter_mode_subtitle),
+            onOpenCounter,
+        )
+        ToolCard(
             { Icon(painterResource(R.drawable.ic_id_card), null, Modifier.size(22.dp)) },
             stringResource(R.string.passport_tool_title),
             stringResource(R.string.passport_tool_body),
         ) { pickPassport.launch(arrayOf("image/*")) }
+        ToolCard(
+            { Icon(painterResource(R.drawable.ic_folder), null, Modifier.size(22.dp)) },
+            stringResource(R.string.expense_summary_title),
+            stringResource(R.string.expense_summary_body),
+        ) {
+            expenseDialog = true
+            expenseBusy = true
+            scope.launch {
+                expenseEntries = withContext(Dispatchers.IO) {
+                    val s = ScanStore(ctx)
+                    s.list().mapNotNull { scan ->
+                        val text = runCatching { s.ocrTextOf(scan) }.getOrNull().orEmpty()
+                        ExpenseParser.parseReceipt(scan.file.name, scan.name, scan.file.lastModified(), text)
+                    }
+                }
+                expenseBusy = false
+            }
+        }
+        ToolCard(
+            { Icon(painterResource(R.drawable.ic_scan), null, Modifier.size(22.dp)) },
+            stringResource(R.string.expiry_reminder_title),
+            stringResource(R.string.expiry_tools_body),
+        ) {
+            expiryItems = ExpiryStore(ctx).list()
+            expiryDialog = true
+        }
         ToolCard(
             { Icon(painterResource(R.drawable.ic_folder), null, Modifier.size(22.dp)) },
             stringResource(R.string.tool_merge_title),
@@ -590,6 +685,11 @@ fun ToolsScreen(onHistory: () -> Unit, onGuide: () -> Unit = {}) {
             stringResource(R.string.split_title),
             stringResource(R.string.split_body),
         ) { pickSplit.launch(arrayOf("application/pdf")) }
+        ToolCard(
+            { Icon(painterResource(R.drawable.ic_import), null, Modifier.size(22.dp)) },
+            stringResource(R.string.split_size_title),
+            stringResource(R.string.split_size_body),
+        ) { pickSplitSize.launch(arrayOf("application/pdf")) }
         ToolCard(
             { Icon(painterResource(R.drawable.ic_import), null, Modifier.size(22.dp)) },
             stringResource(R.string.book_split_title),
@@ -722,9 +822,42 @@ fun ToolsScreen(onHistory: () -> Unit, onGuide: () -> Unit = {}) {
     }
 
     if (wifiOpen) {
-        val server = remember { WifiTransferServer(ScanStore(ctx)) }
-        var started by remember { mutableStateOf(false) }
-        DisposableEffect(Unit) {
+        val bridgePrinter = selectedPrinter
+        val server = remember(bridgePrinter?.endpoint?.id) {
+            WifiTransferServer(
+                store = ScanStore(ctx),
+                printerLabel = bridgePrinter?.endpoint?.name,
+                onPrintBridge = if (bridgePrinter == null) null else { incoming, jobName ->
+                    runCatching {
+                        val runner = PrintRunner(ctx)
+                        val dpi = bridgePrinter.endpoint.dpi ?: bridgePrinter.profile.rasterDpi
+                        val opts = PrintOptions(
+                            paper = PaperSize.A4,
+                            color = if (bridgePrinter.endpoint.color) ColorMode.COLOR else ColorMode.MONO,
+                            jobName = jobName,
+                        )
+                        val isPdf = incoming.extension.equals("pdf", ignoreCase = true)
+                        if (isPdf) {
+                            // Copy to temp because PrintRunner.openPdf deletes its input file on close.
+                            val tmpPdf = File(ctx.cacheDir, "bridge-job-${System.currentTimeMillis()}.pdf")
+                            incoming.copyTo(tmpPdf, overwrite = true)
+                            val (source, closer) = runner.openPdf(tmpPdf, PaperSize.A4, dpi)
+                            closer.use {
+                                val res = runner.print(bridgePrinter, source, opts, CancellationToken())
+                                if (!res.success) error(res.finalError?.message ?: "Print failed")
+                            }
+                        } else {
+                            val source = ImageRasterSource(incoming, PaperSize.A4, dpi)
+                            val res = runner.print(bridgePrinter, source, opts, CancellationToken())
+                            if (!res.success) error(res.finalError?.message ?: "Print failed")
+                        }
+                        "Sent '$jobName' to ${bridgePrinter.endpoint.name}"
+                    }
+                },
+            )
+        }
+        var started by remember(server) { mutableStateOf(false) }
+        DisposableEffect(server) {
             started = server.start()
             onDispose { server.close() }
         }
@@ -743,6 +876,13 @@ fun ToolsScreen(onHistory: () -> Unit, onGuide: () -> Unit = {}) {
                             stringResource(R.string.wifi_transfer_pin, server.pin),
                             style = MaterialTheme.typography.titleLarge,
                         )
+                        if (bridgePrinter != null) {
+                            Text(
+                                stringResource(R.string.wifi_bridge_active, bridgePrinter.endpoint.name),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        }
                     } else {
                         Text(stringResource(R.string.wifi_transfer_no_wifi), style = MaterialTheme.typography.bodyMedium)
                     }
@@ -759,6 +899,100 @@ fun ToolsScreen(onHistory: () -> Unit, onGuide: () -> Unit = {}) {
             dismissButton = { TextButton(onClick = { wifiOpen = false }) { Text(stringResource(R.string.close)) } },
         )
     }
+
+    if (splitSizeDialog) AlertDialog(
+        onDismissRequest = { splitSizeDialog = false; splitSizeFile?.delete(); splitSizeFile = null },
+        title = { Text(stringResource(R.string.split_size_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(R.string.split_size_body), style = MaterialTheme.typography.bodySmall)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    SplitSizeLimit.entries.forEach { lim ->
+                        FilterChip(splitSizeLimit == lim, { splitSizeLimit = lim }, { Text(lim.label) })
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { splitSizeDialog = false; saveSplitSize.launch("split-${splitSizeLimit.name.lowercase()}.zip") }) {
+                Text(stringResource(R.string.split_action))
+            }
+        },
+        dismissButton = { TextButton(onClick = { splitSizeDialog = false; splitSizeFile?.delete(); splitSizeFile = null }) { Text(stringResource(R.string.cancel)) } },
+    )
+
+    if (expenseDialog) AlertDialog(
+        onDismissRequest = { expenseDialog = false },
+        title = { Text(stringResource(R.string.expense_summary_title)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (expenseBusy) {
+                    LinearProgressIndicator(Modifier.fillMaxWidth())
+                } else if (expenseEntries.isEmpty()) {
+                    Text(stringResource(R.string.expense_empty), style = MaterialTheme.typography.bodySmall)
+                } else {
+                    val totals = ExpenseParser.summarizeByCurrency(expenseEntries)
+                    val byMonth = ExpenseParser.summarizeByMonth(expenseEntries)
+                    Text(stringResource(R.string.expense_totals), style = MaterialTheme.typography.labelLarge)
+                    totals.forEach { (cur, sum) ->
+                        Text("$cur ${String.format(java.util.Locale.US, "%,.2f", sum)}", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                    }
+                    Text(stringResource(R.string.expense_monthly), style = MaterialTheme.typography.labelLarge)
+                    byMonth.forEach { (month, map) ->
+                        val summary = map.entries.joinToString(" • ") { (c, v) -> "$c ${String.format(java.util.Locale.US, "%,.2f", v)}" }
+                        Text("$month: $summary", style = MaterialTheme.typography.bodySmall)
+                    }
+                    Text(stringResource(R.string.expense_items, expenseEntries.size), style = MaterialTheme.typography.labelLarge)
+                    expenseEntries.sortedByDescending { it.dateIso }.take(30).forEach { e ->
+                        Text("${e.dateIso} • ${e.title} — ${e.currency} ${String.format(java.util.Locale.US, "%,.2f", e.amount)}", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            if (expenseEntries.isNotEmpty()) TextButton(onClick = { saveExpenseCsv.launch("expenses.csv") }) {
+                Text(stringResource(R.string.export_csv))
+            }
+        },
+        dismissButton = { TextButton(onClick = { expenseDialog = false }) { Text(stringResource(R.string.close)) } },
+    )
+
+    if (expiryDialog) AlertDialog(
+        onDismissRequest = { expiryDialog = false },
+        title = { Text(stringResource(R.string.expiry_reminder_title)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (expiryItems.isEmpty()) {
+                    Text(stringResource(R.string.expiry_empty), style = MaterialTheme.typography.bodySmall)
+                } else {
+                    expiryItems.forEach { r ->
+                        val days = ExpiryParser.daysUntil(r.expiryEpochDay)
+                        val label = when {
+                            days < 0 -> stringResource(R.string.expiry_expired_days, (-days).toInt())
+                            days == 0L -> stringResource(R.string.expiry_due_today)
+                            else -> stringResource(R.string.expiry_in_days, days.toInt())
+                        }
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(r.title, style = MaterialTheme.typography.titleSmall)
+                                Text(
+                                    "${ExpiryParser.formatIsoDate(r.expiryEpochDay)} • $label",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = if (days <= 7) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            TextButton(onClick = {
+                                ExpiryStore(ctx).remove(r.fileName)
+                                expiryItems = ExpiryStore(ctx).list()
+                            }) { Text(stringResource(R.string.remove)) }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = { expiryDialog = false }) { Text(stringResource(R.string.close)) } },
+    )
 
     if (unlockDialog) AlertDialog(
         onDismissRequest = { unlockDialog = false; unlockFile?.delete(); unlockFile = null },

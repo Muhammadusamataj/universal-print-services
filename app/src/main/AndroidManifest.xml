@@ -11,6 +11,8 @@
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <!-- Auth-bound vault unlock (BiometricPrompt); normal permission, no runtime prompt. -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+    <!-- Optional local notifications for offline document expiry reminders (requested on API 33+ only when set). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-feature android:name="android.hardware.wifi" android:required="false" />
     <uses-feature android:name="android.hardware.usb.host" android:required="false" />
     <uses-feature android:name="android.hardware.bluetooth" android:required="false" />
@@ -83,5 +85,16 @@
             </intent-filter>
             <meta-data android:name="android.printservice" android:resource="@xml/printservice" />
         </service>
+
+        <receiver
+            android:name=".QuickScanWidget"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_quick_scan_info" />
+        </receiver>
     </application>
 </manifest>

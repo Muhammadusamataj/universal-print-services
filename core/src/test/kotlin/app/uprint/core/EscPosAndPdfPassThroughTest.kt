@@ -91,4 +91,31 @@ class EscPosAndPdfPassThroughTest {
         assertTrue(caps.pdf)
         assertTrue(caps.duplex)
     }
+
+    @Test
+    fun ippCapabilitiesDetectsColorFromColorSupportedAndPrintColorMode() {
+        val viaBool = IppResponse(
+            status = 0,
+            requestId = 2,
+            attributes = mapOf(
+                "document-format-supported" to listOf(IppValue(0x49, "application/pdf".toByteArray())),
+                "color-supported" to listOf(IppValue(0x22, byteArrayOf(1))),
+            ),
+        )
+        val capsBool = IppCapabilities.from(viaBool)
+        assertTrue(capsBool.pdf)
+        assertTrue(capsBool.color)
+
+        val viaMode = IppResponse(
+            status = 0,
+            requestId = 3,
+            attributes = mapOf(
+                "document-format-supported" to listOf(IppValue(0x49, "application/pdf".toByteArray())),
+                "print-color-mode-supported" to listOf(IppValue(0x44, "color".toByteArray())),
+            ),
+        )
+        val capsMode = IppCapabilities.from(viaMode)
+        assertTrue(capsMode.pdf)
+        assertTrue(capsMode.color)
+    }
 }

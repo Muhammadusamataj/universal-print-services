@@ -174,6 +174,7 @@ private object Routes {
     const val DOCUMENT_PATTERN = "document/{path}"
     const val ANNOTATE = "annotate"
     const val GUIDE = "guide"
+    const val COUNTER = "counter"
 }
 
 private fun documentRoute(path: String) = Routes.DOCUMENT + "/" + Uri.encode(path)
@@ -357,17 +358,19 @@ private fun App(
     GithubUpdatePrompt()
     // After onboarding: show a chooser dialog for shared / imported files instead of forcing print.
     LaunchedEffect(sharedUris) { if (sharedUris.isNotEmpty()) { pendingShared = sharedUris; onSharedConsumed() } }
-    // Handle static app icon shortcuts (long-press launcher icon).
+    // Handle static app icon shortcuts (long-press launcher icon) & home widget buttons.
     LaunchedEffect(shortcutAction) {
         when (shortcutAction) {
             "scan" -> { onShortcutConsumed(); scanNow() }
             "id_card" -> { onShortcutConsumed(); scanIdCard() }
             "tools" -> { onShortcutConsumed(); navigateTop(Routes.TOOLS) }
+            "counter" -> { onShortcutConsumed(); nav.navigate(Routes.COUNTER) }
         }
     }
     // Non-critical startup work runs after the first frame, and marks the startup as fully drawn.
     LaunchedEffect(Unit) {
         DriveBackup.schedule(ctx.applicationContext)
+        ExpiryReminders.schedule(ctx.applicationContext)
         (ctx as? android.app.Activity)?.reportFullyDrawn()
     }
 
@@ -409,6 +412,7 @@ private fun App(
                     onPrintScan = { scan -> openPrint(ScanStore(ctx).uri(scan)) },
                     onViewAll = { navigateTop(Routes.FILES) },
                     onSearch = { searchFocusTrigger++; navigateTop(Routes.FILES) },
+                    onOpenCounter = { nav.navigate(Routes.COUNTER) },
                 )
             }
             composable(Routes.FILES) {
@@ -455,8 +459,28 @@ private fun App(
             }
             composable(Routes.TOOLS) {
                 ToolsScreen(
+                    selectedPrinter = selected,
                     onHistory = { nav.navigate(Routes.HISTORY) },
                     onGuide = { nav.navigate(Routes.GUIDE) },
+                    onOpenCounter = { nav.navigate(Routes.COUNTER) },
+                    onOpenPrint = { u -> openPrint(u) },
+                )
+            }
+            composable(Routes.COUNTER) {
+                val thermal = printers.firstOrNull {
+                    it.endpoint.forcedLanguage == app.uprint.core.PageLanguage.ESC_POS_58 ||
+                        it.endpoint.forcedLanguage == app.uprint.core.PageLanguage.ESC_POS_80
+                }
+                CounterModeScreen(
+                    selectedPrinter = selected,
+                    thermalPrinter = thermal,
+                    autoEnhance = s.autoEnhance,
+                    onIdCard = { editTemplatePath = null; nav.navigate(Routes.ID_CARD) },
+                    onChangePrinter = { navigateTop(Routes.PRINT_HOME) },
+                    onPrintUri = { uri, target ->
+                        if (target != null) selected = target
+                        openPrint(uri)
+                    },
                 )
             }
             composable(Routes.SETTINGS) {
@@ -620,6 +644,42 @@ private fun App(
                     }, modifier = Modifier.fillMaxWidth()) {
                         Text(stringResource(R.string.print_action))
                     }
+                    val thermalSharePrinter = printers.firstOrNull {
+                        it.endpoint.forcedLanguage == app.uprint.core.PageLanguage.ESC_POS_58 ||
+                            it.endpoint.forcedLanguage == app.uprint.core.PageLanguage.ESC_POS_80
+                    }
+                    if (thermalSharePrinter != null && urisToHandle.size == 1) {
+                        OutlinedButton(onClick = {
+                            pendingShared = emptyList()
+                            val u = urisToHandle.first()
+                            val mime = ctx.contentResolver.getType(u).orEmpty()
+                            if (mime.startsWith("image/")) {
+                                importBusy = 1
+                                scope.launch {
+                                    val cleaned = withContext(Dispatchers.IO) {
+                                        runCatching {
+                                            val dir = File(ctx.cacheDir, "scans").apply { mkdirs() }
+                                            val outPdf = File(dir, "thermal-share-${System.currentTimeMillis()}.pdf")
+                                            ImagePdf.write(ctx, listOf(u), outPdf, autoEnhance = true)
+                                            androidx.core.content.FileProvider.getUriForFile(ctx, "${ctx.packageName}.exports", outPdf)
+                                        }
+                                    }
+                                    importBusy = 0
+                                    cleaned.onSuccess { uri ->
+                                        selected = thermalSharePrinter
+                                        openPrint(uri)
+                                    }.onFailure {
+                                        Toast.makeText(ctx, ctx.getString(R.string.export_failed, it.message ?: it.javaClass.simpleName), Toast.LENGTH_LONG).show()
+                                    }
+                                }
+                            } else {
+                                selected = thermalSharePrinter
+                                openPrint(u)
+                            }
+                        }, modifier = Modifier.fillMaxWidth()) {
+                            Text(stringResource(R.string.share_print_thermal, thermalSharePrinter.endpoint.name))
+                        }
+                    }
                 }
             },
             confirmButton = {},
@@ -671,6 +731,7 @@ private fun AppTopBar(route: String?, editingPrinter: Boolean, documentTitle: St
         Routes.ANNOTATE -> R.string.annotate_title
         Routes.DOCUMENT_PATTERN -> R.string.document_detail
         Routes.GUIDE -> R.string.guide_title
+        Routes.COUNTER -> R.string.counter_mode_title
         else -> R.string.app_name
     }
     val baseTitle = stringResource(titleRes)
