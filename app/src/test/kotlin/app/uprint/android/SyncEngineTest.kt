@@ -51,6 +51,45 @@ class SyncEngineTest {
     }
 
     @Test
+    fun editedPdfReuploadsAndSidecarsRestore() {
+        val local = tmp.newFolder("local")
+        val pdf = File(local, "Doc.pdf").apply { writeBytes(ByteArray(128) { 1 }) }
+        val meta = File(local, ".meta/Doc.pdf.json").apply { parentFile?.mkdirs(); writeText("""{"folder":"Work","tags":["tax"]}""") }
+        val ocr = File(local, ".ocr/Doc.pdf.txt").apply { parentFile?.mkdirs(); writeText("Invoice 999") }
+        val remote = FolderSyncStorage(tmp.newFolder("remote"))
+
+        val engine = SyncEngine(local, remote, key)
+        assertEquals(1, engine.backup())
+        assertEquals(0, engine.backup())
+        assertEquals(1, remote.list().size)
+
+        // Modify the PDF content -> backup must detect digest change and re-upload.
+        val updatedBytes = ByteArray(256) { 7 }
+        pdf.writeBytes(updatedBytes)
+        assertEquals(1, engine.backup())
+        assertEquals(0, engine.backup())
+
+        // Modify sidecar metadata -> backup must re-upload.
+        meta.writeText("""{"folder":"Work/2026","tags":["tax"]}""")
+        assertEquals(1, engine.backup())
+
+        val restoredDir = tmp.newFolder("restored")
+        assertEquals(1, SyncEngine(restoredDir, remote, key).restore())
+        assertArrayEquals(updatedBytes, File(restoredDir, "Doc.pdf").readBytes())
+        assertEquals(meta.readText(), File(restoredDir, ".meta/Doc.pdf.json").readText())
+        assertEquals(ocr.readText(), File(restoredDir, ".ocr/Doc.pdf.txt").readText())
+    }
+
+    @Test
+    fun unsafeFileNamesAreRejected() {
+        assertThrows(IllegalArgumentException::class.java) { SyncEngine.safeFileName("../evil.pdf") }
+        assertThrows(IllegalArgumentException::class.java) { SyncEngine.safeFileName("sub/file.pdf") }
+        assertThrows(IllegalArgumentException::class.java) { SyncEngine.safeFileName(".hidden.pdf") }
+        assertThrows(IllegalArgumentException::class.java) { SyncEngine.safeFileName("bad\\name.pdf") }
+        assertEquals("Good Scan.pdf", SyncEngine.safeFileName("Good Scan.pdf"))
+    }
+
+    @Test
     fun keyringUnlocksWithPassphraseOrRecoveryKey() {
         val storage = FolderSyncStorage(tmp.newFolder("sync"))
         val keyring = SyncKeyring(storage)

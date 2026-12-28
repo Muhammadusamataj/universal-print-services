@@ -274,6 +274,7 @@
     <string name="id_clean_label">تصویر کی صفائی</string>
     <string name="id_clean_original">اصل</string>
     <string name="id_clean_clean">صاف</string>
+    <string name="id_clean_magic">میجک کلر</string>
     <string name="id_clean_gray">گرے</string>
     <string name="id_clean_bw">سیاہ و سفید</string>
     <string name="id_clean_ai">AI 4×</string>
@@ -603,4 +604,146 @@
     <string name="pdf_text_title">PDF سے متن</string>
     <string name="pdf_text_body">PDF کی متن پرت ایکسپورٹ کریں</string>
     <string name="pdf_text_empty">اس PDF میں متن نہیں ملا۔ اس کی بجائے متن نکالیں (OCR) استعمال کریں۔</string>
+
+    <!-- EditScan Pro -->
+    <string name="crop_mode_rect">مستطیل</string>
+    <string name="crop_mode_quad">4 کونے</string>
+    <string name="auto_crop">خودکار کراپ</string>
+    <string name="auto_crop_none">کراپ کے لیے دستاویز کے کنارے نہیں ملے</string>
+    <string name="perspective_hint">ترچھی تصویر سیدھی کرنے کے لیے ہر کونے کو الگ گھسیٹیں</string>
+    <string name="adjust_label">ایڈجسٹمنٹس</string>
+    <string name="adjust_brightness">روشنی</string>
+    <string name="adjust_contrast">کنٹراسٹ</string>
+    <string name="adjust_sharpness">شارپنس</string>
+    <string name="reset_adjust">ری سیٹ</string>
+
+    <!-- PDF extras & export -->
+    <string name="export_docx">ورڈ (.docx)</string>
+    <string name="export_long_image">لمبی تصویر (JPG)</string>
+    <string name="watermark_pdf">واٹر مارک PDF…</string>
+    <string name="watermark_text_hint">واٹر مارک متن (مثلاً CONFIDENTIAL)</string>
+    <string name="watermark_opacity">گہرا پن</string>
+    <string name="page_numbers_pdf">صفحہ نمبر…</string>
+    <string name="page_numbers_include_total">کل صفحات دکھائیں (مثلاً 1 / 5)</string>
+    <string name="page_numbers_left">بائیں</string>
+    <string name="page_numbers_center">درمیان</string>
+    <string name="page_numbers_right">دائیں</string>
+    <string name="book_split_title">کتاب کے دو صفحات الگ کریں…</string>
+    <string name="book_split_ratio">تقسیم لائن</string>
+    <string name="book_split_rtl">اردو / عربی ترتیب (دایاں صفحہ پہلے)</string>
+    <string name="book_split_done">%1$s محفوظ ہو گئی</string>
+
+    <!-- Trash / Recycle Bin -->
+    <string name="trash_title">ری سائیکل بن</string>
+    <string name="trash_body">حذف شدہ اسکینز مستقل ختم ہونے سے پہلے 30 دن یہاں رہتے ہیں۔</string>
+    <string name="trash_empty">ری سائیکل بن خالی ہے۔</string>
+    <string name="trash_restore">بحال کریں</string>
+    <string name="trash_restored">My scans میں بحال کر دی گئی</string>
+    <string name="trash_empty_action">بن خالی کریں</string>
+    <string name="trash_delete_forever">ہمیشہ کے لیے حذف کریں</string>
+    <string name="trash_moved">ری سائیکل بن میں منتقل کر دی گئی</string>
+    <string name="apply_action">لاگو کریں</string>
+
+    <!-- Smart Naming, CSV, Region OCR & Subfolders -->
+    <string name="smart_name_action">سمارٹ نام</string>
+    <string name="smart_name_none">سمارٹ نام تجویز کرنے کے لیے پہلے OCR چلائیں</string>
+    <string name="export_csv">CSV ایکسپورٹ کریں</string>
+    <string name="region_ocr_title">مخصوص حصے کا OCR</string>
+    <string name="region_ocr_hint">صفحے کے کسی بھی حصے پر باکس سیٹ کریں اور سکین دبائیں</string>
+    <string name="region_ocr_run">حصہ سکین کریں</string>
+    <string name="region_ocr_empty">منتخب حصے میں کوئی متن نہیں ملا</string>
+    <string name="subfolder_hint">سب فولڈر کے لیے / استعمال کریں (مثلاً Work/Invoices)</string>
+
+    <!-- رہنمائی، ایڈٹ مدد اور دھندلا متن -->
+    <string name="guide_title">استعمال کا طریقہ</string>
+    <string name="guide_open_body">پرنٹ اسکین پرو کے تمام فیچرز کی مکمل گائیڈ</string>
+    <string name="guide_intro">پرنٹ اسکین پرو کی مکمل اور آسان گائیڈ: ہر فیچر کیا کرتا ہے اور کب استعمال کرنا ہے۔ آپ کی اجازت کے بغیر اسکینز شیئر یا سنک نہیں ہوتے۔</string>
+    <string name="guide_scan_title">1. اسکین یا درآمد کریں</string>
+    <string name="guide_scan_body">اسکین دستاویز یا گول اسکین بٹن دبائیں اور کیمرا صفحے کی طرف رکھیں۔ کونے خودکار پہچان لیے جاتے ہیں؛ ضرورت ہو تو کراپ اسکرین پر گھسیٹ کر درست کریں۔ ہر نیا اسکین خودکار صاف ہوتا ہے: سرمئی سائے ختم، کاغذ خالص سفید، دھندلا یا نرم متن گہرا اور واضح، اور اسکین شدہ PDF کے صفحات بھی صاف۔ ہوم اسکرین پر درآمد سے PDF، تصاویر (PDF میں تبدیل) یا ٹیکسٹ فائل شامل کریں؛ ترچھی کاغذی تصاویر پہلے سیدھی پھر صاف کی جاتی ہیں۔ اصل تصویر سے شروع کرنے کے لیے سیٹنگز میں خودکار صفائی بند کریں۔ محفوظ اسکینز My scans میں رہتے ہیں۔</string>
+    <string name="guide_edit_title">2. محفوظ اسکین میں ترمیم (غلط کنارے درست کریں)</string>
+    <string name="guide_edit_body">My scans میں دستاویز کھولیں، پھر نیچے ایڈٹ (پنسل) آئیکن دبائیں۔ مستطیل یا 4 کونے چنیں، کونے گھسیٹیں (یا خودکار کراپ دبائیں)، بائیں/دائیں گھمائیں، یا کتاب کے صفحے کا خم سیٹ کریں۔ روشنی، کنٹراسٹ اور شارپنس سلائیڈر سے دستی اصلاح کریں۔ اَن ڈو/ری ڈو سے ایک ایک تبدیلی واپس ہوتی ہے۔ تبدیلیاں صرف Save changes دبانے پر محفوظ ہوتی ہیں۔ کئی صفحات والی دستاویز میں صفحہ بدلنے کے بٹن بھی ملتے ہیں۔ خودکار صفائی پہلے سے لگ چکی ہوتی ہے؛ مختلف شکل چاہیں تو اصل یا کوئی اور فلٹر چنیں۔</string>
+    <string name="guide_magic_title">3. میجک کلر اور دیگر فلٹرز</string>
+    <string name="guide_magic_body">میجک کلر ہر نئے اسکین اور درآمد پر خودکار لگتا ہے۔ کمرے کی روشنی یا سائے میں لی گئی کاغذ کی تصویر کے لیے اسے ایڈٹ اسکین میں دوبارہ چنیں: یہ سرمئی سائے ہٹاتا ہے، کاغذ کو بالکل سفید کرتا ہے، دھندلے متن کو گہرا اور واضح کرتا ہے، اور سرخ/نیلی پرنٹ لائنیں، مہریں اور دستخط رنگین رکھتا ہے۔\n\n• اصل: کوئی فلٹر نہیں۔\n• کلین: دھندلی تصویر روشن اور رنگ متوازن کرتا ہے۔\n• گرے / بلیک اینڈ وائٹ: سرمئی یا فوٹو کاپی جیسا خالص سیاہ سفید۔\n• دھندلا متن: پرانے، بہت ہلکے پنسل یا بال پوائنٹ متن کی زیادہ طاقتور بحالی (کاغذ کا شور تھوڑا گہرا ہو سکتا ہے)۔\n• AI 4x: دھندلے صفحات 4 گنا بڑے اور صاف کرتا ہے (سست؛ بعد میں تاریخیں اور نمبر چیک کریں)۔</string>
+    <string name="guide_faded_title">4. دھندلا یا دھندلی تصویر والا متن</string>
+    <string name="guide_faded_body">خودکار صفائی پہلے ہی بہت ہلکی، باریک لکھائی (پرانے پنسل یا بال پوائنٹ) پہچان کر صرف انہی نقاط کو گہرا کرتی ہے اور باقی کاغذ خالص سفید رہتا ہے۔ اگر لکھائی پھر بھی ہلکی ہو تو پورے صفحے کے لیے دھندلا متن چنیں اور ضرورت کے مطابق کنٹراسٹ اور شارپنس تھوڑی بڑھائیں۔ اگر پوری تصویر دھندلی ہو تو AI 4x استعمال کریں اور نمبر بعد میں چیک کریں۔ جو متن تصویر سے مکمل غائب یا مٹ چکا ہو اسے اندازے کے بغیر بحال نہیں کیا جا سکتا، اس لیے تاریخیں، رقوم اور نمبر ہمیشہ چیک کریں۔</string>
+    <string name="guide_print_title">5. صاف پرنٹنگ</string>
+    <string name="guide_print_body">کاغذ کی تصاویر خودکار صاف پرنٹ ہوتی ہیں: ترچھی تصاویر سیدھی، سائے ختم، کاغذ سفید اور دھندلا یا سرمئی متن پرنٹ سے پہلے واضح کیا جاتا ہے — Pictures سے PDF اور پرنٹ پری ویو میں بھی۔ PDF، تصاویر، ٹیکسٹ اور اسکین براہ راست یا واٹس ایپ، گیلری اور دیگر ایپس سے اینڈرائیڈ پرنٹ مینو کے ذریعے پرنٹ کریں۔ پرنٹر، کاغذ کا سائز، کاپیاں، رنگ یا بلیک اینڈ وائٹ، صفحہ رینج اور پری ویو دیکھ کر بھیجیں۔</string>
+    <string name="guide_idcard_title">6. شناختی کارڈ کاپیاں</string>
+    <string name="guide_idcard_body">ہوم اسکرین پر شناختی کارڈ دبائیں، آگے اسکین کریں، پھر پیچھے کے لیے + دبائیں۔ ایک کاپی ساتھ ساتھ، کئی کاپیاں، یا دو رخا لے آؤٹ چنیں؛ اصلی یا بڑا سائز چنیں۔ کارڈ شامل ہوتے ہی میجک کلر سے خودکار صاف ہوتا ہے؛ آپ اصل، کلین، دھندلا متن یا AI 4x بھی چن سکتے ہیں۔ کاٹنے کے نشان پرنٹ ہوتے ہیں؛ پرنٹ سے پہلے پری ویو دیکھیں۔</string>
+    <string name="guide_organize_title">7. My scans، فولڈرز، ٹیگز اور ری سائیکل بن</string>
+    <string name="guide_organize_body">My scans میں تمام دستاویزات رہتی ہیں۔ نام، فولڈر، ٹیگ یا OCR متن سے تلاش کریں۔ فہرست یا گرڈ دیکھیں، تاریخ، نام یا سائز سے ترتیب دیں، اور فولڈر/سب فولڈر اور ٹیگ استعمال کریں۔ کئی دستاویزات منتخب کر کے ایک ساتھ شیئر، پرنٹ، ضم، منتقل یا ڈیلیٹ کریں۔ حذف شدہ چیزیں 30 دن ری سائیکل بن میں رہتی ہیں اور واپس لائی جا سکتی ہیں۔ اہم دستاویزات انکرپٹڈ والٹ میں رکھی جا سکتی ہیں۔</string>
+    <string name="guide_ocr_title">8. OCR، ایکسپورٹ اور سمارٹ نام</string>
+    <string name="guide_ocr_body">دستاویز کھول کر آف لائن OCR چلائیں (انگریزی، اردو، عربی، ہندی، بنگالی) — پورے صفحے یا گھسیٹے گئے حصے کا۔ متن کاپی کریں یا .txt میں ایکسپورٹ کریں؛ تاریخ، رقم اور رابطے دستاویز کی معلومات میں دیکھیں۔ سمارٹ نام OCR سے فائل کا نام تجویز کرتا ہے۔ دستاویزات PDF، ورڈ (.docx)، CSV، JPG صفحہ، لمبی JPG تصویر یا ZIP میں ایکسپورٹ کریں، اور سرچ کے قابل PDF محفوظ کریں۔</string>
+    <string name="guide_markup_title">9. دستخط، نشانات اور PDF ٹولز</string>
+    <string name="guide_markup_body">دستاویز میں نشان زد کریں کھول کر پین یا ہائی لائٹر سے لکھیں، متن شامل کریں، اور اپنے محفوظ دستخط (سیاہ یا نیلے) لگائیں — اَن ڈو کے ساتھ۔ صفحہ ٹولز سے صفحات گھمائیں، آگے پیچھے کریں یا ڈیلیٹ کریں۔ PDF ٹولز سے واٹر مارک، صفحہ نمبر، کتاب کے دو صفحات الگ کریں (اردو/عربی دائیں سے بائیں ترتیب)، اور PDFs ضم، کمپریس، صفحات نکالیں یا تقسیم کریں۔ PDF سے متن اس کی متن پرت نکالتا ہے۔</string>
+    <string name="guide_printer_title">10. پرنٹرز اور پرنٹر اسکینر</string>
+    <string name="guide_printer_body">پرنٹر دستی طور پر شامل کریں یا آس پاس کے Wi-Fi/LAN پرنٹرز ڈھونڈنے کے لیے Quick add دبائیں؛ ڈیفالٹ سیٹ کریں اور بعد میں تفصیل بدلیں۔ USB OTG اور بلوٹوتھ پرنٹرز بھی کام کرتے ہیں۔ اگر پرنٹر میں اپنا اسکینر ہو تو Scan from printer (eSCL) استعمال کریں۔ دیگر ایپس سے پرنٹ کے لیے اینڈرائیڈ کی پرنٹ سیٹنگز میں PrintScan Pro آن کریں۔</string>
+    <string name="guide_backup_title">11. بیک اپ، سنک اور پرائیویسی</string>
+    <string name="guide_backup_body">سب کچھ آف لائن چلتا ہے۔ Google Drive بیک اپ آن کریں تاکہ نئے اسکینز کی کاپی آپ کی اپنی Drive میں رہے، یا اپنے فولڈر میں انکرپٹڈ سنک استعمال کریں — پاس فریز کبھی فون سے باہر نہیں جاتا۔ والٹ کی دستاویزات فون پر انکرپٹڈ رہتی ہیں۔ استعمال کا ڈیٹا آپ کی اجازت کے بغیر جمع نہیں ہوتا، اور سیٹنگز میں جمع شدہ ڈیٹا دیکھا یا حذف کیا جا سکتا ہے۔</string>
+    <string name="guide_settings_title">12. ظاہری شکل، زبان اور مدد</string>
+    <string name="guide_settings_body">سیٹنگز میں لائٹ/ڈارک/سسٹم تھیم چنیں، ایپ کی زبان بدلیں (انگریزی/اردو)، خودکار صفائی آن/آف کریں (پہلے سے آن؛ بند کریں تو اصل تصویر سے شروع ہو کر خود درست کریں)، اپ ڈیٹ چیک کریں، اور مسئلہ حل کرنے کے لیے ڈائیگناسٹکس ایکسپورٹ کریں۔ استعمال کا طریقہ ہوم اسکرین کے ? بٹن، ٹولز یا سیٹنگز سے کبھی بھی کھولیں۔ پرنٹ ہسٹری میں پرانے پرنٹ جابز دیکھیں۔</string>
+    <string name="guide_tips_title">فوری حل</string>
+    <string name="guide_tips_body">• کنارے کٹے یا ترچھے ہوں → اسکین کھولیں → ایڈٹ → 4 کونے یا خودکار کراپ۔\n• کاغذ سرمئی یا سائے میں ہو → نیا اسکین خودکار صاف ہوتا ہے؛ پرانے اسکین میں میجک کلر۔\n• متن دھندلا مگر نظر آ رہا ہو → خودکار صفائی پہلے ہی کوشش کرتی ہے؛ پھر بھی ہلکا ہو تو دھندلا متن۔\n• تصویر دھندلی ہو → AI 4x (نمبر چیک کریں)۔\n• پرنٹر نہ ملے → ایک ہی Wi-Fi چیک کریں، پرنٹر شامل کریں یا اسٹیٹس ریفریش کریں۔\n• فائل بہت بڑی ہو → ٹولز → PDF کا سائز کم کریں۔\n• اسکین سے متن چاہیے → دستاویز کھولیں → متن نکالیں (OCR)۔</string>
+    <string name="guide_tip">مشورہ: پرائیویسی پہلے — اسکینز اسی فون پر رہتے ہیں۔</string>
+    <string name="guide_close">بند کریں</string>
+    <string name="edit_help_title">ایڈٹ کی مدد</string>
+    <string name="edit_help_body">غلط کنارے درست کرنے کے لیے کراپ کونے گھسیٹیں یا خودکار کراپ دبائیں۔ ترچھی تصویر سیدھی کرنے کے لیے 4 کونے چنیں۔\n\nمیجک کلر: سائے ہٹاتا ہے، کاغذ سفید کرتا ہے اور دھندلے متن کو گہرا/واضح کرتا ہے۔ رنگین مہریں رنگین رہتی ہیں۔\nدھندلا متن: بہت ہلکے پرانے متن کو زیادہ طاقت سے گہرا کرتا ہے۔\nAI 4x: دھندلے صفحات بڑا کرتا ہے (سست)۔\n\nتبدیلیاں محفوظ کرنے کے لیے Save changes دبائیں۔</string>
+    <string name="filter_note_original">کوئی صفائی فلٹر نہیں۔</string>
+    <string name="filter_note_clean">دھندلی تصویر روشن اور رنگ متوازن کرتا ہے۔</string>
+    <string name="filter_note_magic">میجک کلر: سائے ہٹاتا ہے، کاغذ سفید کرتا ہے اور دھندلے متن کو گہرا/واضح کرتا ہے۔ رنگین مہریں رنگین رہتی ہیں۔</string>
+    <string name="filter_note_faded">دھندلا متن: پرانے، بہت ہلکے متن کے لیے زیادہ بحالی؛ کاغذ کا شور تھوڑا گہرا ہو سکتا ہے۔</string>
+    <string name="filter_note_gray">سرمئی، متوازن روشنی اور شارپنس کے ساتھ۔</string>
+    <string name="filter_note_bw">خالص بلیک اینڈ وائٹ، فوٹو کاپی کی طرح۔</string>
+    <string name="id_clean_faded">دھندلا متن</string>
+
+    <!-- آڈٹ بہتری: بیچ ایڈٹ، ایکسپورٹ شیٹ اور ٹولز -->
+    <string name="edit_apply_all">فلٹر اور ایڈجسٹمنٹس تمام صفحات پر لگائیں</string>
+    <string name="edit_applied_all">تمام صفحات پر لاگو ہو گیا</string>
+    <string name="export_section_files">ایکسپورٹ کریں</string>
+    <string name="export_section_tools">PDF ٹولز</string>
+    <string name="tool_spread_body">کتاب کے 2 صفحے والے اسکین کو الگ الگ صفحات میں تقسیم کریں (LTR یا اردو/عربی RTL)</string>
+    <string name="tool_watermark_body">ہر صفحے پر ترچھا ہلکا واٹر مارک متن لگائیں</string>
+    <string name="tool_pagenum_body">بغیر کوالٹی کم کیے صفحہ نمبر (مثلاً 1 / 5) لگائیں</string>
+    <string name="tool_long_image_body">تمام PDF صفحات کو جوڑ کر ایک لمبی JPG تصویر بنائیں</string>
+    <string name="tool_docx_title">PDF سے ورڈ (.docx)</string>
+    <string name="tool_docx_body">متن (یا صفحات کی تصاویر) ورڈ فائل میں ایکسپورٹ کریں</string>
+
+    <!-- ایڈٹ زوم اور میگنیفائر -->
+    <string name="zoom_in">زوم ان</string>
+    <string name="zoom_out">زوم آؤٹ</string>
+    <string name="zoom_reset">زوم ری سیٹ</string>
+    <string name="zoom_hint">زوم کے لیے دو انگلیوں سے چوٹکی کریں • میگنیفائر کے ساتھ کونے درست کریں</string>
+
+
+    <!-- خودکار صفائی -->
+    <string name="auto_clean_title">اسکین اور تصاویر کی خودکار صفائی</string>
+    <string name="auto_clean_body">پہلے سے آن: ہر نیا اسکین، درآمد شدہ تصویر اور پرنٹ خودکار صاف ہوتا ہے — سائے ختم، کاغذ خالص سفید، دھندلا متن گہرا، نرم صفحات زیادہ واضح، اور ترچھی درآمد شدہ تصاویر سیدھی۔ ایڈٹ اسکین میں فلٹر یا کراپ کبھی بھی بدلیں۔</string>
+    <string name="auto_clean_on">آن — اسکین اور تصاویر خودکار صاف ہوتی ہیں</string>
+    <string name="auto_clean_off">آف — اصل تصویر سے شروع کریں؛ ایڈٹ اسکین میں خود درست کریں</string>
+    <string name="scan_cleaning">اسکین صاف اور محفوظ ہو رہا ہے…</string>
+
+    <!-- شیئر مینو، اصل اسکین بحالی، کمپریس پری سیٹس، پیج سائز، QR اور ترجمہ -->
+    <string name="share_dialog_title">شیئر کردہ فائلیں</string>
+    <plurals name="share_dialog_count">
+        <item quantity="one">اس فائل کے ساتھ کیا کرنا ہے؟</item>
+        <item quantity="other">ان %1$d فائلوں کے ساتھ کیا کرنا ہے؟</item>
+    </plurals>
+    <string name="share_save_open">My scans میں محفوظ کریں</string>
+    <string name="share_save_edit">محفوظ کر کے ایڈٹ کریں (کراپ / صفائی)</string>
+    <string name="restore_original">اصل تصویر واپس لائیں</string>
+    <string name="restored_original">اصل اسکین بحال ہو گیا</string>
+    <string name="compress_preset_hint">کمپریشن کا درجہ منتخب کریں (چھوٹی فائلیں سرکاری / HEC فارمز کی حد میں آ جاتی ہیں)۔</string>
+    <string name="compress_balanced">متوازن</string>
+    <string name="compress_1mb">&lt; 1 MB</string>
+    <string name="compress_300kb">&lt; 300 KB</string>
+    <string name="normalize_size_title">صفحے کا سائز برابر کریں (A4 / Letter)</string>
+    <string name="normalize_size_body">تمام صفحات کو ایک جیسے A4، Letter یا Legal سائز میں بدلیں</string>
+    <string name="qr_tool_title">QR اور بارکوڈ اسکینر</string>
+    <string name="qr_tool_body">QR کوڈز اور بارکوڈز آف لائن اسکین کریں</string>
+    <string name="qr_result_title">اسکین شدہ کوڈ</string>
+    <string name="qr_open_link">لنک کھولیں</string>
+    <string name="qr_unavailable">QR اسکینر دستیاب نہیں: %1$s</string>
+    <string name="translate_title">آف لائن ترجمہ</string>
+    <string name="translate_action">ترجمہ کریں</string>
+    <string name="translate_running">ترجمہ ہو رہا ہے…</string>
 </resources>

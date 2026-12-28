@@ -8,6 +8,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Rule
@@ -38,12 +39,21 @@ class EditScanUiTest {
         try {
             rule.setContent { EditScanScreen(SavedScan(file, 1), onSaved = {}) }
             rule.onNodeWithTag("enhance_AI").assertExists()
+            rule.onNodeWithTag("enhance_MAGIC").assertExists()
+            rule.onNodeWithTag("enhance_FADED").assertExists()
+            rule.onNodeWithTag("auto_crop").assertExists()
+            rule.onNodeWithTag("edit_help").assertExists()
             rule.onNodeWithTag("save").assertIsNotEnabled()
-            rule.onNodeWithTag("rotate_right").performClick()
+            // The editor loads the PDF page count and preview asynchronously; auto crop is only
+            // enabled once that finished (and save needs the page count too).
+            rule.waitUntil(10_000) {
+                runCatching { rule.onNodeWithTag("auto_crop").assertIsEnabled(); true }.getOrDefault(false)
+            }
+            rule.onNodeWithTag("rotate_right").performScrollTo().performClick()
             rule.onNodeWithTag("save").assertIsEnabled()
-            rule.onNodeWithTag("undo").assertIsEnabled().performClick()
+            rule.onNodeWithTag("undo").performScrollTo().assertIsEnabled().performClick()
             rule.onNodeWithTag("save").assertIsNotEnabled()
-            rule.onNodeWithTag("redo").assertIsEnabled().performClick()
+            rule.onNodeWithTag("redo").performScrollTo().assertIsEnabled().performClick()
             rule.onNodeWithTag("save").assertIsEnabled()
             rule.waitForIdle()
         } finally {

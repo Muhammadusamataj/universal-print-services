@@ -1,6 +1,7 @@
 package app.uprint.android
 
 import android.app.Activity
+import android.app.KeyguardManager
 import android.content.Context
 import android.content.ContextWrapper
 import android.hardware.biometrics.BiometricManager
@@ -11,6 +12,7 @@ import androidx.annotation.RequiresApi
 import java.io.File
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -19,15 +21,24 @@ import kotlinx.coroutines.withContext
 /**
  * Auth-bound vault unlock: BiometricPrompt authorizes a Keystore cipher, which unwraps the data
  * key from [VaultKeyring] (first run migrates the entries with [VaultMigration]).
- *
- * Dormant ([ENABLED] = false) until the flow can be verified on a real device: the existing
- * keyguard-gated vault keeps working untouched.
  */
 internal object VaultAuth {
-    /** Flip after verifying the prompt and the migration on a device. */
-    const val ENABLED = false
+    /** Enabled: uses hardware-backed BiometricPrompt/device credential when the device is secured. */
+    const val ENABLED = true
 
-    fun launch(ctx: Context, scope: CoroutineScope, onUnlocked: () -> Unit, onMessage: (String) -> Unit) {
+    /** True if the device has a lock screen or strong biometric suitable for CryptoObject auth. */
+    fun canUseAuthPrompt(ctx: Context): Boolean = when {
+        Build.VERSION.SDK_INT >= 30 -> {
+            val bm = ctx.getSystemService(BiometricManager::class.java) ?: return false
+            bm.canAuthenticate(
+                BiometricManager.Authenticators.BIOMETRIC_STRONG or BiometricManager.Authenticators.DEVICE_CREDENTIAL,
+            ) == BiometricManager.BIOMETRIC_SUCCESS
+        }
+        Build.VERSION.SDK_INT >= 28 -> ctx.getSystemService(KeyguardManager::class.java)?.isDeviceSecure == true
+        else -> false
+    }
+
+    fun launch(ctx: Context, scope: CoroutineScope, onUnlocked: (SecretKey) -> Unit, onMessage: (String) -> Unit) {
         val activity = ctx.hostActivity() ?: return onMessage("No activity")
         if (Build.VERSION.SDK_INT < 28) return onMessage("Requires Android 9")
         val dir = File(ctx.filesDir, "vault")
@@ -44,7 +55,7 @@ internal object VaultAuth {
                     onSuccess = { authorized ->
                         scope.launch {
                             val r = withContext(Dispatchers.IO) { runCatching { VaultKeyring.unwrap(input, authorized) } }
-                            r.onSuccess { onUnlocked() }.onFailure { onMessage(it.message ?: "Unlock failed") }
+                            r.onSuccess { key -> onUnlocked(key) }.onFailure { onMessage(it.message ?: "Unlock failed") }
                         }
                     },
                     onError = { msg -> input.close(); onMessage(msg) })
@@ -61,9 +72,10 @@ internal object VaultAuth {
                                     val newKey = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
                                     VaultMigration.rekey(dir, VaultKey.get(), newKey)
                                     VaultKeyring.wrap(dir, newKey, authorized)
+                                    newKey
                                 }
                             }
-                            r.onSuccess { onUnlocked() }.onFailure { onMessage(it.message ?: "Setup failed") }
+                            r.onSuccess { key -> onUnlocked(key) }.onFailure { onMessage(it.message ?: "Setup failed") }
                         }
                     },
                     onError = { msg -> onMessage(msg) })

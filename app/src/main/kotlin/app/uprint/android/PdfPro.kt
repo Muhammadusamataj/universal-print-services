@@ -15,9 +15,30 @@ import com.tom_roush.pdfbox.pdmodel.graphics.image.JPEGFactory
 import com.tom_roush.pdfbox.pdmodel.graphics.image.PDImageXObject
 import com.tom_roush.pdfbox.text.PDFTextStripper
 import java.io.File
+import kotlin.math.min
+
+/** Preset target sizes for PDF compression (used for job/HEC/university portal upload limits). */
+enum class CompressPreset(val targetBytes: Long?) {
+    BALANCED(null),
+    SMALL_1MB(950L * 1024L),
+    ULTRA_300KB(290L * 1024L),
+}
+
+/** Standard paper sizes for normalizing mixed-dimension PDFs. */
+enum class NormalizePageSize(val widthPt: Float, val heightPt: Float) {
+    A4(595f, 842f),
+    LETTER(612f, 792f),
+    LEGAL(612f, 1008f),
+}
 
 /** PDF operations that work on the page objects directly (lossless, no re-rendering). */
 internal object PdfPro {
+    /** Progressive `(maxSidePx, jpegQuality)` steps for each [CompressPreset]. */
+    internal fun compressionSteps(preset: CompressPreset): List<Pair<Int, Float>> = when (preset) {
+        CompressPreset.BALANCED -> listOf(2200 to 0.65f)
+        CompressPreset.SMALL_1MB -> listOf(1800 to 0.55f, 1400 to 0.45f, 1100 to 0.35f, 900 to 0.25f)
+        CompressPreset.ULTRA_300KB -> listOf(1200 to 0.40f, 950 to 0.30f, 750 to 0.22f, 600 to 0.16f)
+    }
     /** Rotates one page by [degrees]; text stays text. Rewrites the file atomically. */
     fun rotatePage(ctx: Context, file: File, pageIndex: Int, degrees: Int = 90) {
         PDFBoxResourceLoader.init(ctx.applicationContext)
@@ -81,6 +102,76 @@ internal object PdfPro {
             doc.save(out)
         }
         if (out.length() >= source.length()) source.copyTo(out, overwrite = true)
+    }
+
+    /**
+     * Compresses [source] progressively according to [preset], stopping as soon as the output fits
+     * within `preset.targetBytes` (or keeping the smallest file achieved). Never grows the file.
+     */
+    fun compressPreset(
+        ctx: Context,
+        source: File,
+        out: File,
+        preset: CompressPreset,
+        onProgress: (Float) -> Unit = {},
+    ) {
+        val steps = compressionSteps(preset)
+        val tmp = File(out.parentFile ?: ctx.cacheDir, "cstep-${System.currentTimeMillis()}.pdf")
+        try {
+            var bestSize = source.length()
+            source.copyTo(out, overwrite = true)
+            steps.forEachIndexed { idx, (maxSide, quality) ->
+                compress(ctx, source, tmp, maxSide, quality)
+                val len = tmp.length()
+                if (len < bestSize) {
+                    tmp.copyTo(out, overwrite = true)
+                    bestSize = len
+                }
+                onProgress((idx + 1f) / steps.size)
+                val target = preset.targetBytes
+                if (target != null && bestSize <= target) return
+            }
+        } finally {
+            tmp.delete()
+        }
+    }
+
+    /**
+     * Renders each page of [source] scaled-to-fit centered on a uniform white [target] page size
+     * (A4 / Letter / Legal) so merged photos and scans share consistent dimensions.
+     */
+    fun normalizePageSize(
+        ctx: Context,
+        source: File,
+        out: File,
+        target: NormalizePageSize,
+        onProgress: (Float) -> Unit = {},
+    ) {
+        PDFBoxResourceLoader.init(ctx.applicationContext)
+        val pages = PdfTools.pageCount(source)
+        require(pages > 0) { "Empty document" }
+        PDDocument().use { doc ->
+            for (i in 0 until pages) {
+                val bmp = PdfTools.renderPage(source, i, 180)
+                try {
+                    val pw = target.widthPt
+                    val ph = target.heightPt
+                    val scale = min(pw / bmp.width.toFloat(), ph / bmp.height.toFloat())
+                    val dw = bmp.width * scale
+                    val dh = bmp.height * scale
+                    val dx = (pw - dw) / 2f
+                    val dy = (ph - dh) / 2f
+                    val page = PDPage(PDRectangle(pw, ph))
+                    doc.addPage(page)
+                    val img = JPEGFactory.createFromImage(doc, bmp, 0.85f)
+                    PDPageContentStream(doc, page).use { cs -> cs.drawImage(img, dx, dy, dw, dh) }
+                } finally {
+                    bmp.recycle()
+                }
+                onProgress((i + 1f) / pages)
+            }
+            doc.save(out)
+        }
     }
 
     /**

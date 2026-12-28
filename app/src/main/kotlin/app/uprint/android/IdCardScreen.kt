@@ -39,7 +39,7 @@ import kotlin.math.abs
  * the old template ([onEdited] is called afterwards).
  */
 @Composable
-fun IdCardScreen(onPrint: (Uri) -> Unit, editOf: SavedScan? = null, onEdited: (() -> Unit)? = null) {
+fun IdCardScreen(onPrint: (Uri) -> Unit, editOf: SavedScan? = null, onEdited: (() -> Unit)? = null, autoEnhance: Boolean = true) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val store = remember { ScanStore(ctx) }
@@ -48,7 +48,10 @@ fun IdCardScreen(onPrint: (Uri) -> Unit, editOf: SavedScan? = null, onEdited: ((
     var layout by rememberSaveable(editOf) { mutableStateOf(edit?.layout ?: Layout.MULTI) }
     var copies by rememberSaveable(editOf) { mutableIntStateOf(edit?.copies ?: 4) }
     var large by rememberSaveable(editOf) { mutableStateOf(edit?.large ?: false) }
-    var enhance by rememberSaveable(editOf) { mutableStateOf(edit?.enhance ?: Enhance.CLEAN) }
+    // Automatic Magic Color by default (manual chips below still override it any time).
+    var enhance by rememberSaveable(editOf, autoEnhance) {
+        mutableStateOf(edit?.enhance ?: if (autoEnhance) Enhance.MAGIC else Enhance.ORIGINAL)
+    }
     var front by remember { mutableStateOf<Bitmap?>(null) }
     var back by remember { mutableStateOf<Bitmap?>(null) }
     var busy by remember { mutableStateOf(false) }
@@ -83,13 +86,13 @@ fun IdCardScreen(onPrint: (Uri) -> Unit, editOf: SavedScan? = null, onEdited: ((
         try {
             val e = if (enhance == Enhance.AI) withContext(Dispatchers.Default) {
                 s.mapIndexed { i, bmp -> ai.upscale(bmp) { p -> aiProgress = (i + p) / s.size } }
-            } else s.map { IdCardSheet.enhance(it, enhance) }
+            } else withContext(Dispatchers.Default) { s.map { IdCardSheet.enhance(it, enhance) } }
             shown = enhance to e
         } catch (c: kotlinx.coroutines.CancellationException) {
             throw c
         } catch (t: Throwable) {
             aiError = true
-            enhance = Enhance.CLEAN // the normal clean-up takes over
+            enhance = Enhance.MAGIC // the normal clean-up takes over
         } finally {
             aiBusy = false
         }
@@ -207,6 +210,8 @@ private fun TemplateRow(title: String, desc: String, selected: Boolean, enabled:
 internal fun Enhance.label(): Int = when (this) {
     Enhance.ORIGINAL -> R.string.id_clean_original
     Enhance.CLEAN -> R.string.id_clean_clean
+    Enhance.MAGIC -> R.string.id_clean_magic
+    Enhance.FADED -> R.string.id_clean_faded
     Enhance.GRAY -> R.string.id_clean_gray
     Enhance.B_W -> R.string.id_clean_bw
     Enhance.AI -> R.string.id_clean_ai

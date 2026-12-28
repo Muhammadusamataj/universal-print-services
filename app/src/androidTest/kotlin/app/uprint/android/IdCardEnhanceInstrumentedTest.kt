@@ -54,7 +54,7 @@ class IdCardEnhanceInstrumentedTest {
         val src = card()
         assertSame(src, IdCardSheet.enhance(src, Enhance.ORIGINAL))
         assertSame(src, IdCardSheet.enhance(src, Enhance.AI))
-        for (mode in listOf(Enhance.CLEAN, Enhance.GRAY, Enhance.B_W)) {
+        for (mode in listOf(Enhance.CLEAN, Enhance.MAGIC, Enhance.FADED, Enhance.GRAY, Enhance.B_W)) {
             val out = IdCardSheet.enhance(src, mode)
             assertEquals(mode.name, src.width, out.width)
             assertEquals(mode.name, src.height, out.height)

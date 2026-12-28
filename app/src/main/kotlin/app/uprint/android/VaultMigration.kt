@@ -11,7 +11,11 @@ import javax.crypto.SecretKey
 internal object VaultMigration {
     /** Returns how many entries were moved. Safe to call with an empty vault. */
     fun rekey(dir: File, oldKey: SecretKey, newKey: SecretKey): Int {
-        require(!oldKey.encoded.contentEquals(newKey.encoded)) { "Keys are identical" }
+        val oldEnc = oldKey.encoded
+        val newEnc = newKey.encoded
+        if (oldEnc != null && newEnc != null) {
+            require(!oldEnc.contentEquals(newEnc)) { "Keys are identical" }
+        }
         val old = VaultStore(dir, oldKey)
         val new = VaultStore(dir, newKey)
         var moved = 0

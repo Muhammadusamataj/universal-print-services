@@ -11,6 +11,7 @@ import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.pdf.PdfDocument
 import android.net.Uri
+import app.uprint.core.DocumentCleaner
 import java.io.File
 import kotlin.math.abs
 import kotlin.math.ceil
@@ -66,10 +67,12 @@ object IdCardSheet {
     enum class Layout { SINGLE, MULTI, DUPLEX }
 
     /**
-     * Clean-up presets for the card photo, applied on the phone after the scan so the copy prints clear. AI is the
-     * Real-ESRGAN upscale done by [AiUpscaler] (see IdCardScreen); [enhance] leaves it untouched.
+     * Clean-up presets for the card photo, applied on the phone after the scan so the copy prints clear. MAGIC is
+     * the CamScanner-style "Magic Color" paper clean-up (shadow removal, pure white paper, coloured stamps kept).
+     * FADED is the stronger recovery for old, very faint pencil/ballpoint text; AI is the Real-ESRGAN upscale done
+     * by [AiUpscaler] (see IdCardScreen); [enhance] leaves it untouched.
      */
-    enum class Enhance { ORIGINAL, CLEAN, GRAY, B_W, AI }
+    enum class Enhance { ORIGINAL, CLEAN, MAGIC, FADED, GRAY, B_W, AI }
 
     fun copiesPerSheet(sides: Int, large: Boolean, layout: Layout): Int = when (layout) {
         Layout.SINGLE -> 1
@@ -247,6 +250,15 @@ object IdCardSheet {
         val w = src.width; val h = src.height
         val px = IntArray(w * h)
         src.getPixels(px, 0, w, 0, 0, w, h)
+        if (mode == Enhance.MAGIC || mode == Enhance.FADED) {
+            // Document/card Magic Color: remove shadows, turn tinted paper pure white, keep ink and stamps.
+            // MAGIC is fully automatic (also strengthens faint old ink and softens less); FADED always uses
+            // the stronger tone curve.
+            val ok = if (mode == Enhance.FADED) DocumentCleaner.recoverFadedInPlace(px, w, h)
+            else DocumentCleaner.autoCleanInPlace(px, w, h)
+            if (!ok) return src
+            return Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).apply { setPixels(px, 0, w, 0, 0, w, h) }
+        }
         // Brightness levels from the 2%..98% range, so a dim or grey photo comes out bright and even.
         val hist = IntArray(256)
         for (p in px) hist[grey(p)]++

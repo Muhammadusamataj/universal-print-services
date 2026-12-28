@@ -14,16 +14,18 @@ PrintScan Pro is a document scanner and printer app in one. Scan paper documents
 Made for office and shop laser printers that many phone apps don't support, such as older HP LaserJet models that speak PCL or PostScript.
 
 SCAN
-• Automatic edge detection: corners are found and the page is straightened
-• Crop, rotate, and clean-up filters (black-and-white, grayscale, colour)
+• Automatic clean-up on every scan and import (on by default): shadows removed, paper pure white, faint text darkened, soft pages sharpened, angled photos straightened — switch it off in Settings any time
+• Auto crop, 4-corner straighten, rotate, and manual clean-up filters (Magic Color, faded ink recovery, black-and-white, grayscale, colour)
+• In-app How to use guide (English & Urdu): scanning, auto clean, fixing wrong edges, Magic Color, faded text, printing, ID cards, OCR, PDF tools and backup
 • Many pages in one PDF; import photos from your gallery
-• Document manager: search (also inside scanned text), folders, tags, grid or list, and batch share, print, merge, move or delete
-• PDF page tools: reorder, delete, append, merge, and export as PDF, JPG or ZIP
-• Offline OCR: extract the text of a scan, copy it or export it as .txt
-• Your scans stay on your phone: print, share, save or rename them in "My scans"
+• Document manager: search (also inside scanned text), folders and subfolders, tags, grid or list, and batch share, print, merge, move or delete
+• PDF tools: reorder, delete, append, merge, split book spreads, watermark, page numbers; export as PDF, JPG, long image or ZIP
+• Offline OCR incl. area OCR and smart file names; export text, Word (.docx) or CSV
+• Your scans stay on your phone: print, share, save or rename them in "My scans"; deleted scans stay 30 days in the Recycle bin
 • Optional Google Drive backup: new scans are copied to a "PrintScan Pro" folder in your own Drive, and restored on a new phone
 
 PRINT
+• Automatic print clean-up: removes shadows, makes paper pure white and darkens/sharpen faint or grey text; coloured stamps stay coloured — no extra steps
 • Print PDF files, photos, text and your scans
 • Preview exactly what will print before sending
 • Redesigned print screen: full preview, page filmstrip, and live job progress with retry
@@ -48,7 +50,26 @@ Your documents go only from your phone to your printer. Scans are kept on your p
 PrintScan Pro is free with no ads. If it helps you, you can support it with an optional tip in Settings.
 ```
 
-**Release notes (What's new)** for 1.9.1 (use this):
+**Release notes (What's new)** for 1.9.6 (use this):
+```
+• Share single or multiple photos/PDFs from WhatsApp or Gallery: Save to My scans, Save & edit, or Print
+• Scan opens your document right away; Import PDF lets you save to My scans; Home search auto-focuses
+• Restore original photo in Edit scan to undo auto-clean anytime + system camera fallback
+• Compress PDF presets (Balanced, < 1 MB, < 300 KB) & Resize pages (A4 / Letter / Legal)
+• QR & barcode scanner in Tools + Offline translation (EN↔UR/AR/HI/BN) inside OCR
+```
+
+**Release notes (What's new)** for 1.9.5 (use this):
+```
+• Automatic clean-up on every scan, import, ID card and print (Magic Color, faded ink recovery, soft-page sharpening, auto-straighten) — on by default, switch off in Settings
+• Smarter Auto crop (table & 4-corner detection), pinch-to-zoom, corner magnifier & Apply to all pages
+• Lossless PDF tools: watermark, page numbers, book split, protect, merge/split + Tools tab for any PDF
+• Word (.docx), CSV, long image & accurate searchable PDF export
+• Area OCR, smart names, subfolders, 30-day Recycle bin, biometric Vault & EN/UR guide
+• Much smaller app (~30 MB Play bundle)
+```
+
+**Release notes (What's new)** for 1.9.1:
 ```
 • New AMOLED-black dark theme, off-white light mode and a System/Light/Dark switch
 • Redesigned home with quick actions, printer status and a smarter recent list
@@ -138,6 +159,25 @@ Release notes for 1.3.0 (GitHub history):
 
 ## Urdu (ur) — add as a translation
 
+**Release notes (ur) for 1.9.6 (use this):**
+```
+• واٹس ایپ یا گیلری سے ایک یا کئی تصاویر/PDF شیئر کریں: My scans میں محفوظ کریں، ایڈٹ کریں یا پرنٹ کریں
+• اسکین کے بعد دستاویز فوراً کھلتی ہے؛ PDF امپورٹ پر محفوظ کرنے کا انتخاب؛ ہوم سرچ خودکار فوکس
+• ایڈٹ اسکین میں اصل تصویر واپس لانے کا بٹن + کیمرا فال بیک
+• PDF کمپریس پری سیٹس (Balanced، < 1 MB، < 300 KB) اور صفحہ سائز (A4 / Letter / Legal)
+• ٹولز میں QR اور بارکوڈ اسکینر + OCR میں آف لائن ترجمہ (EN↔UR/AR/HI/BN)
+```
+
+**Release notes (ur) for 1.9.5 (use this):**
+```
+• ہر اسکین، درآمد، شناختی کارڈ اور پرنٹ پر خودکار صفائی (میجک کلر، دھندلے متن کی بحالی، نرم صفحات کی وضاحت، ترچھی تصویر سیدھی) — پہلے سے آن، سیٹنگز سے بند کریں
+• بہتر خودکار کراپ (4 کونے اور میز سے صفحہ پہچان)، پنچ زوم، کارنر میگنیفائر اور تمام صفحات پر فلٹر
+• بغیر کوالٹی کم کیے PDF ٹولز: واٹر مارک، صفحہ نمبر، کتاب تقسیم، پاس ورڈ، ضم/الگ
+• ورڈ (.docx)، CSV، لمبی تصویر اور درست سرچ ایبل PDF ایکسپورٹ
+• ایریا OCR، سمارٹ نام، سب فولڈر، 30 دن ری سائیکل بن، بایومیٹرک والٹ اور گائیڈ
+• بہت کم ایپ سائز
+```
+
 **Release notes (ur) for 1.9.0:**
 ```
 • ایک ساتھ کئی تصاویر درآمد کریں اور ایک PDF حاصل کریں: ہر تصویر کا ایک A4 صفحہ (بینک اسکرین شاٹس، رسیدیں، دستاویزات کی تصاویر)
@@ -194,15 +234,16 @@ Release notes for 1.3.0 (GitHub history):
 پرنٹ اسکین پرو ایک ہی ایپ میں دستاویز اسکینر اور پرنٹر ہے۔ کاغذ کی دستاویزات اسکین کر کے صاف PDF بنائیں، پھر انہیں — یا کوئی بھی PDF، تصویر یا ٹیکسٹ — اپنے وائی فائی، آفس نیٹ ورک یا USB والے پرنٹر پر پرنٹ کریں۔ مفت، کوئی اشتہار نہیں، کسی اکاؤنٹ کی ضرورت نہیں؛ چاہیں تو اسکین اپنی گوگل ڈرائیو میں بیک اپ کریں۔
 
 اسکین
-• کونے خود بخود پہچان کر صفحہ سیدھا کیا جاتا ہے
-• کراپ، گھمائیں، اور صفائی کے فلٹر (بلیک اینڈ وائٹ، گرے، رنگین)
+• خودکار کراپ، 4 کونوں سے سیدھ، گھمائیں، اور صفائی کے فلٹر (میجک کلر، دھندلا متن کی بحالی، بلیک اینڈ وائٹ، گرے، رنگین)
+• ایپ میں «استعمال کا طریقہ» گائیڈ (اردو اور انگریزی): اسکین، غلط کنارے، میجک کلر، دھندلا متن، پرنٹنگ، شناختی کارڈ، OCR اور PDF ٹولز
 • کئی صفحات ایک PDF میں؛ گیلری سے تصاویر بھی
-• اسکین صرف آپ کے فون پر رہتے ہیں: "میرے اسکین" میں پرنٹ، شیئر، محفوظ یا نام تبدیل کریں
-• ڈاکومنٹ مینیجر: تلاش، فولڈر، ٹیگ، گرڈ/فہرست، اور ایک ساتھ شیئر/پرنٹ/ضم/منتقل/ڈیلیٹ
-• PDF صفحہ ٹولز: ترتیب، ڈیلیٹ، شامل، ضم، اور PDF/JPG/ZIP ایکسپورٹ
-• آف لائن OCR: اسکین کا متن نکالیں، کاپی کریں یا .txt ایکسپورٹ کریں
+• اسکین صرف آپ کے فون پر رہتے ہیں: "میرے اسکین" میں پرنٹ، شیئر، محفوظ یا نام تبدیل کریں؛ حذف شدہ اسکین 30 دن ری سائیکل بن میں رہتے ہیں
+• ڈاکومنٹ مینیجر: تلاش، فولڈر اور ذیلی فولڈر، ٹیگ، گرڈ/فہرست، اور ایک ساتھ شیئر/پرنٹ/ضم/منتقل/ڈیلیٹ
+• PDF ٹولز: ترتیب، ڈیلیٹ، شامل، ضم، کتاب کے دو صفحات کی تقسیم، واٹر مارک، صفحہ نمبر؛ PDF/JPG/لمبی تصویر/ZIP ایکسپورٹ
+• آف لائن OCR (ایریا OCR سمیت) اور ہوشیار فائل نام؛ متن، ورڈ (.docx) یا CSV ایکسپورٹ
 
 پرنٹ
+• پرنٹ سے پہلے خودکار صفائی: سائے ختم، کاغذ خالص سفید، سیاہی نمایاں اور رنگین مہر برقرار — کوئی اضافی مرحلہ نہیں
 • PDF، تصاویر، ٹیکسٹ اور اسکین پرنٹ کریں
 • بھیجنے سے پہلے پیش نظارہ
 • صفحات، کاپیاں، کاغذ کا سائز، فٹ / اصل سائز / پورا صفحہ، ایک شیٹ پر 2 یا 4 صفحات

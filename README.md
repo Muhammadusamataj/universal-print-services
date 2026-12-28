@@ -1,6 +1,24 @@
-# PrintScan Pro 1.9.1 (project: UniversalPrint)
+# PrintScan Pro 1.9.6 (project: UniversalPrint)
 
 Ad-free document scanner + printer: ML Kit document scanner (Google Play services), offline-first in-app printing (Wi-Fi/LAN, Wi-Fi Direct, USB OTG, Bluetooth SPP) aur real Android PrintService. App ka naam 1.3.0 se "PrintScan Pro" hai; package id `app.uprint.android` wahi hai taake purani installs update ho sakein, aur GitHub release asset ka naam `UniversalPrint-<ver>-github.apk` hi rehta hai (updater isi naam ko dhoondta hai). **Debug APK build ho chuka hai. Kisi physical printer ki compatibility abhi verified nahin hai.**
+
+## 1.9.6 mein naya
+
+- **Share-to-App chooser (`ACTION_SEND` + `ACTION_SEND_MULTIPLE`):** WhatsApp/Gallery se 1 ya kai photos/PDFs share karne par ab **Save to My scans**, **Save & edit (crop / clean)**, ya **Print** ka choice milta hai.
+- **Better Scan & Import flow:** scan complete hone par seedha Document Detail khulta hai; Home → Import se PDF pick karne par bhi Save / Edit / Print choice milta hai; Home search pill tap karne par search field auto-focus hota hai.
+- **Restore original photo + system camera fallback:** auto-clean se pehle ki untouched scan PDF mehfooz rehti hai aur **Edit scan → Restore original photo** se kabhi bhi wapis aa sakti hai; Play services scanner unavailable ho to system camera fallback.
+- **Compress PDF presets & page resize:** `Balanced`, `< 1 MB`, aur `< 300 KB` (HEC/job portal limits ke liye) + **Resize pages** (`A4` / `Letter` / `Legal`), dono Document Detail aur Tools tab mein.
+- **QR & barcode scanner + Offline translation:** Tools tab mein Play Services QR/barcode scanner (no camera permission) aur OCR bottom sheet ke andar on-device translation (`EN ↔ UR / AR / HI / BN`).
+- **Audit fixes & polish:** lossless PDFBox page/watermark/page-number ops, bounding-box searchable PDF, smooth background EditScan preview + **Apply to all pages**, SyncEngine v2 (content digest + sidecars + path safety), hardware-backed `BiometricPrompt` Vault unlock, PrinterStrip status dot fix, sectioned Export bottom sheet, aur stronger Auto crop (table/4-corner) + `1×–5×` pinch zoom & corner magnifier loupe.
+
+## 1.9.5 mein naya
+
+- **Automatic clean-up on every scan, import and print (on by default):** every new camera scan (including ML Kit scanned PDFs, cleaned page by page at 220 DPI), imported paper photo, ID card copy and printed photo is cleaned with no extra step — angled paper photos are straightened first, shadows/uneven light removed, tinted paper becomes pure white (#FFFFFF), faint text darkened and soft pages sharpened, while coloured stamps/signatures keep their colour. Colourful (non-paper) photos are left untouched and failed clean-up leaves the original file intact. Manual Magic Color / Original / Clean / Gray / B&amp;W / Faded ink / AI 4x still work in Edit scan, and Settings → **Auto clean scans &amp; photos** turns automatic cleaning off (starts from the original photo). Works for direct image printing, Pictures → PDF and the print preview.
+- **Magic Color filter + Auto crop** in Edit scan, plus 4-corner perspective correction and live sliders.
+- **Faded ink recovery:** automatic mode detects thin, isolated faint pencil/ballpoint strokes and strengthens only those pixels (the rest of the page stays bright white); Faded ink remains available as a whole-page manual filter in Edit scan and ID card. Missing text is never invented; verify dates and amounts.
+- **In-app "How to use" guide (English & Urdu):** complete guide to every feature — scanning with auto clean, fixing wrong edges in Edit, Magic Color / Faded ink / AI 4x, clean printing, ID card, folders, OCR/export, markup and PDF tools, printers, backup/privacy, quick fixes. Open from the `?` button on Home, Tools or Settings; Edit scan also has a short help dialog and live filter explanation.
+- **Export & PDF tools:** Word (.docx) and CSV export, PDF watermark, page numbers, book-spread split, extract/split pages, long-image JPG; area OCR and smart file names; subfolders and a 30-day Recycle bin.
+- **Much smaller app:** removed the OpenCV native library, arm64-v8a only — release APK is about 42 MB instead of 246 MB.
 
 ## 1.9.0 mein naya
 

@@ -10,6 +10,8 @@ import android.graphics.pdf.PdfDocument
 import android.graphics.pdf.PdfRenderer
 import android.net.Uri
 import android.os.ParcelFileDescriptor
+import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
+import com.tom_roush.pdfbox.pdmodel.PDDocument
 import java.io.File
 import java.util.Locale
 import java.util.zip.ZipEntry
@@ -147,6 +149,11 @@ internal object PdfTools {
         onProgress: (Float) -> Unit,
         transform: ((Int, Bitmap) -> Unit)? = null,
     ) {
+        if (transform == null && PDFBoxResourceLoader.isReady()) {
+            val lossless = runCatching { writePdfLossless(out, groups, onProgress) }
+            if (lossless.isSuccess) return
+            out.delete()
+        }
         val total = groups.sumOf { it.second.size }
         var done = 0
         val doc = PdfDocument()
@@ -182,6 +189,39 @@ internal object PdfTools {
             out.outputStream().use { doc.writeTo(it) }
         } finally {
             doc.close()
+        }
+    }
+
+    /**
+     * Lossless page assembly via PDFBox `importPage`: keeps vector graphics, fonts, embedded text
+     * layers, and original image compression intact without re-rendering pages to bitmaps.
+     * All source `PDDocument`s stay open until `dst.save(out)` completes so imported streams remain valid.
+     */
+    private fun writePdfLossless(
+        out: File,
+        groups: List<Pair<File, List<Int>>>,
+        onProgress: (Float) -> Unit,
+    ) {
+        val total = groups.sumOf { it.second.size }
+        if (total == 0) return
+        val opened = LinkedHashMap<String, PDDocument>()
+        val dst = PDDocument()
+        try {
+            var done = 0
+            groups.forEach { (file, indexes) ->
+                val srcDoc = opened.getOrPut(file.absolutePath) { PDDocument.load(file) }
+                val count = srcDoc.numberOfPages
+                require(count > 0) { "Empty PDF: ${file.name}" }
+                indexes.forEach { index ->
+                    dst.importPage(srcDoc.getPage(index.coerceIn(0, count - 1)))
+                    done++
+                    onProgress(done.toFloat() / total)
+                }
+            }
+            dst.save(out)
+        } finally {
+            runCatching { dst.close() }
+            opened.values.forEach { runCatching { it.close() } }
         }
     }
 

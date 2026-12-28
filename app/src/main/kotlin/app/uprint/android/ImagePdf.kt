@@ -29,13 +29,24 @@ internal object ImagePdf {
     /** Longest side kept per picture: about 270 dpi or more on A4, enough for a scanned sheet. */
     private const val MAX_PX = 3000
 
-    fun write(ctx: Context, images: List<Uri>, out: File, onProgress: (Float) -> Unit = {}) {
+    fun write(ctx: Context, images: List<Uri>, out: File, autoEnhance: Boolean = true, onProgress: (Float) -> Unit = {}) {
         require(images.isNotEmpty()) { "No pictures" }
         val doc = PdfDocument()
         try {
             images.forEachIndexed { i, uri ->
-                val bmp = load(ctx, uri)
+                val loaded = load(ctx, uri)
+                var bmp = loaded
                 try {
+                    // Photographed documents get the fully automatic CamScanner-style clean-up:
+                    // straighten an angled page, remove shadows, white paper, strengthen/sharpen
+                    // faint text (auto faded ink) — colourful photos are left untouched.
+                    if (autoEnhance) {
+                        val cleaned = DocumentPrintCleaner.autoEnhanceImportedPhoto(bmp)
+                        if (cleaned !== bmp) {
+                            bmp.recycle()
+                            bmp = cleaned
+                        }
+                    }
                     val landscape = bmp.width > bmp.height
                     val pageW = if (landscape) PAGE_H else PAGE_W
                     val pageH = if (landscape) PAGE_W else PAGE_H
@@ -54,7 +65,7 @@ internal object ImagePdf {
                     )
                     doc.finishPage(page)
                 } finally {
-                    bmp.recycle()
+                    if (!bmp.isRecycled) bmp.recycle()
                 }
                 onProgress((i + 1f) / images.size)
             }

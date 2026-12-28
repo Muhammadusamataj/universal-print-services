@@ -3,6 +3,7 @@ package app.uprint.android
 import android.app.Activity
 import android.app.KeyguardManager
 import android.net.Uri
+import android.os.Build
 import android.text.format.DateUtils
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -32,6 +33,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
@@ -66,6 +68,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -93,12 +97,17 @@ fun DocumentManagerScreen(
     onIdCard: () -> Unit,
     onOpenDocument: (SavedScan) -> Unit,
     vm: DocumentManagerViewModel = viewModel(),
+    focusSearchTrigger: Int = 0,
 ) {
     val ctx = LocalContext.current
     val store = remember { ScanStore(ctx) }
     val scope = rememberCoroutineScope()
     val state by vm.state.collectAsState()
+    val searchFocus = remember { FocusRequester() }
     LaunchedEffect(Unit) { vm.refresh() }
+    LaunchedEffect(focusSearchTrigger) {
+        if (focusSearchTrigger > 0) runCatching { searchFocus.requestFocus() }
+    }
 
     var message by remember { mutableStateOf<String?>(null) }
     var messageError by remember { mutableStateOf(false) }
@@ -109,6 +118,7 @@ fun DocumentManagerScreen(
     var sortMenu by remember { mutableStateOf(false) }
     var vaultOpen by remember { mutableStateOf(false) }
     var vaultUnlocked by remember { mutableStateOf(false) }
+    var trashOpen by remember { mutableStateOf(false) }
 
     val unavailable = stringResource(R.string.scanner_unavailable)
     val scan = rememberDocumentScanner(
@@ -126,10 +136,16 @@ fun DocumentManagerScreen(
     }
     fun openVault() {
         if (vaultUnlocked) { vaultOpen = true; return }
-        if (VaultAuth.ENABLED) {
-            VaultAuth.launch(ctx, scope, onUnlocked = { vaultUnlocked = true; vaultOpen = true }, onMessage = { message = it; messageError = true })
+        if (VaultAuth.ENABLED && Build.VERSION.SDK_INT >= 28 && VaultAuth.canUseAuthPrompt(ctx)) {
+            VaultAuth.launch(
+                ctx,
+                scope,
+                onUnlocked = { key -> vm.setVaultKey(key); vaultUnlocked = true; vaultOpen = true },
+                onMessage = { message = it; messageError = true },
+            )
             return
         }
+        @Suppress("DEPRECATION")
         val intent = keyguard?.createConfirmDeviceCredentialIntent(
             ctx.getString(R.string.vault_title),
             ctx.getString(R.string.vault_unlock_body),
@@ -180,7 +196,7 @@ fun DocumentManagerScreen(
             OutlinedTextField(
                 value = state.query,
                 onValueChange = vm::setQuery,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().focusRequester(searchFocus),
                 placeholder = { Text(stringResource(R.string.search_scans)) },
                 leadingIcon = { Icon(Icons.Filled.Search, null) },
                 trailingIcon = {
@@ -222,6 +238,7 @@ fun DocumentManagerScreen(
                     if (state.grid) Icon(Icons.AutoMirrored.Filled.List, stringResource(R.string.view_list))
                     else Icon(painterResource(R.drawable.ic_grid), stringResource(R.string.view_grid))
                 }
+                IconButton(onClick = { trashOpen = true }) { Icon(Icons.Filled.Delete, stringResource(R.string.trash_title)) }
                 IconButton(onClick = { openVault() }) { Icon(Icons.Filled.Lock, stringResource(R.string.vault_title)) }
             }
             if (state.selecting) {
@@ -296,10 +313,65 @@ fun DocumentManagerScreen(
                     TextButton(onClick = { runCatching { ctx.startActivity(store.shareIntent(vm.selectedScans())) } }) { Text(stringResource(R.string.share)) }
                     TextButton(onClick = { printSelected() }) { Text(stringResource(R.string.print_action)) }
                     TextButton(enabled = state.selection.size >= 2, onClick = { mergeSelected() }) { Text(stringResource(R.string.batch_merge)) }
-                    TextButton(onClick = { vm.moveSelectedToVault { message = ctx.getString(R.string.vault_moved); messageError = false } }) { Text(stringResource(R.string.vault_move)) }
+                    TextButton(onClick = {
+                        if (VaultKeyring.exists(File(ctx.filesDir, "vault")) && !vaultUnlocked && VaultAuth.ENABLED && Build.VERSION.SDK_INT >= 28 && VaultAuth.canUseAuthPrompt(ctx)) {
+                            VaultAuth.launch(
+                                ctx,
+                                scope,
+                                onUnlocked = { key ->
+                                    vm.setVaultKey(key)
+                                    vaultUnlocked = true
+                                    vm.moveSelectedToVault { message = ctx.getString(R.string.vault_moved); messageError = false }
+                                },
+                                onMessage = { message = it; messageError = true },
+                            )
+                        } else {
+                            vm.moveSelectedToVault { message = ctx.getString(R.string.vault_moved); messageError = false }
+                        }
+                    }) { Text(stringResource(R.string.vault_move)) }
                     TextButton(onClick = { moving = true }) { Text(stringResource(R.string.batch_move)) }
                     TextButton(onClick = { deleting = true }) {
                         Text(stringResource(R.string.batch_delete), color = MaterialTheme.colorScheme.error)
+                    }
+                }
+            }
+        }
+    }
+
+    if (trashOpen) ModalBottomSheet(
+        onDismissRequest = { trashOpen = false },
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+    ) {
+        val entries = state.trash.orEmpty()
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.trash_title), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                if (entries.isNotEmpty()) TextButton(onClick = { vm.emptyTrash() }) {
+                    Text(stringResource(R.string.trash_empty_action), color = MaterialTheme.colorScheme.error)
+                }
+            }
+            Text(stringResource(R.string.trash_body), style = MaterialTheme.typography.bodySmall)
+            if (entries.isEmpty()) Text(stringResource(R.string.trash_empty), style = MaterialTheme.typography.bodyMedium)
+            entries.forEach { e ->
+                Card(Modifier.fillMaxWidth(), border = hairlineBorder()) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(e.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(
+                            sizeLabel(e.sizeBytes) + " • " + DateUtils.getRelativeTimeSpanString(e.deletedAt),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            TextButton(onClick = {
+                                vm.restoreTrashEntry(e) { message = ctx.getString(R.string.trash_restored); messageError = false }
+                            }) { Text(stringResource(R.string.trash_restore)) }
+                            TextButton(onClick = { vm.deleteTrashEntryForever(e) }) {
+                                Text(stringResource(R.string.trash_delete_forever), color = MaterialTheme.colorScheme.error)
+                            }
+                        }
                     }
                 }
             }
@@ -316,7 +388,7 @@ fun DocumentManagerScreen(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.vault_title), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-                IconButton(onClick = { vaultOpen = false; vaultUnlocked = false }) {
+                IconButton(onClick = { vaultOpen = false; vaultUnlocked = false; vm.lockVault() }) {
                     Icon(Icons.Filled.Lock, stringResource(R.string.vault_lock))
                 }
             }
@@ -353,10 +425,17 @@ fun DocumentManagerScreen(
             onDismissRequest = { renaming = null },
             title = { Text(stringResource(R.string.rename)) },
             text = {
-                OutlinedTextField(
-                    text, { text = it; err = false }, singleLine = true, isError = err,
-                    supportingText = if (err) ({ Text(stringResource(R.string.rename_failed)) }) else null,
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        text, { text = it; err = false }, singleLine = true, isError = err,
+                        supportingText = if (err) ({ Text(stringResource(R.string.rename_failed)) }) else null,
+                    )
+                    val ocr = state.ocr[s.file.name]
+                    if (!ocr.isNullOrBlank()) TextButton(onClick = {
+                        text = SmartNaming.suggestName(ocr, s.name)
+                        err = false
+                    }) { Text(stringResource(R.string.smart_name_action)) }
+                }
             },
             confirmButton = {
                 TextButton(onClick = {
@@ -371,7 +450,10 @@ fun DocumentManagerScreen(
         title = { Text(stringResource(R.string.delete_scan_title)) },
         text = { Text(stringResource(R.string.delete_selected_body, state.selection.size)) },
         confirmButton = {
-            TextButton(onClick = { deleting = false; vm.deleteSelected() }) {
+            TextButton(onClick = {
+                deleting = false
+                vm.deleteSelected { message = ctx.getString(R.string.trash_moved); messageError = false }
+            }) {
                 Text(stringResource(R.string.remove), color = MaterialTheme.colorScheme.error)
             }
         },
@@ -384,7 +466,11 @@ fun DocumentManagerScreen(
             title = { Text(stringResource(R.string.move_to_folder)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(text, { text = it }, singleLine = true, label = { Text(stringResource(R.string.new_folder)) })
+                    OutlinedTextField(
+                        text, { text = it }, singleLine = true,
+                        label = { Text(stringResource(R.string.new_folder)) },
+                        supportingText = { Text(stringResource(R.string.subfolder_hint)) },
+                    )
                     if (state.folders.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         state.folders.forEach { f -> FilterChip(text == f, { text = f }, { Text(f) }) }
                     }

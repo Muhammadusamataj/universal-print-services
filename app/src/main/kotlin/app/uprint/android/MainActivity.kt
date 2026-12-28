@@ -75,6 +75,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -88,17 +90,18 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 class MainActivity : ComponentActivity() {
-    private var shared by mutableStateOf<Uri?>(null)
+    private var sharedUris by mutableStateOf<List<Uri>>(emptyList())
     private lateinit var playUpdates: PlayUpdates
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        com.tom_roush.pdfbox.android.PDFBoxResourceLoader.init(applicationContext)
         playUpdates = PlayUpdates(this)
         // DriveBackup.schedule() now runs after the first frame (see App), not on the startup path.
         initSupport(this) // Play build: connects Google Play Billing for optional tips; nothing in the GitHub build
         initProBilling(this) // Dormant while PRO_ENABLED is false: no BillingClient, no product query
-        shared = sharedUri(intent)
+        sharedUris = extractSharedUris(intent)
         val store = PrinterStore(applicationContext)
         setContent {
             val appearance = remember { AppearanceStore(this) }
@@ -109,7 +112,7 @@ class MainActivity : ComponentActivity() {
                 ThemeMode.DARK -> true
             }
             AppTheme(darkTheme = dark) {
-                App(store, shared, appearance, themeMode, onSharedConsumed = { shared = null })
+                App(store, sharedUris, appearance, themeMode, onSharedConsumed = { sharedUris = emptyList() })
             }
         }
     }
@@ -117,7 +120,8 @@ class MainActivity : ComponentActivity() {
     // launchMode=singleTop: sharing a file while the app is open arrives here instead of being lost.
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        sharedUri(intent)?.let { shared = it }
+        val uris = extractSharedUris(intent)
+        if (uris.isNotEmpty()) sharedUris = uris
     }
 
     override fun onResume() { super.onResume(); playUpdates.check() }
@@ -127,10 +131,19 @@ class MainActivity : ComponentActivity() {
         super.onDestroy()
     }
 
-    private fun sharedUri(i: Intent?): Uri? = if (i?.action == Intent.ACTION_SEND) {
-        if (Build.VERSION.SDK_INT >= 33) i.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
-        else @Suppress("DEPRECATION") i.getParcelableExtra(Intent.EXTRA_STREAM)
-    } else null
+    private fun extractSharedUris(i: Intent?): List<Uri> = when (i?.action) {
+        Intent.ACTION_SEND -> {
+            val u = if (Build.VERSION.SDK_INT >= 33) i.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
+            else @Suppress("DEPRECATION") i.getParcelableExtra(Intent.EXTRA_STREAM)
+            listOfNotNull(u)
+        }
+        Intent.ACTION_SEND_MULTIPLE -> {
+            val list = if (Build.VERSION.SDK_INT >= 33) i.getParcelableArrayListExtra(Intent.EXTRA_STREAM, Uri::class.java)
+            else @Suppress("DEPRECATION") i.getParcelableArrayListExtra(Intent.EXTRA_STREAM)
+            list.orEmpty().filterNotNull()
+        }
+        else -> emptyList()
+    }
 }
 
 /** Every destination of the app. Top-level routes are the four bottom-bar tabs. */
@@ -149,6 +162,7 @@ private object Routes {
     const val DOCUMENT = "document"
     const val DOCUMENT_PATTERN = "document/{path}"
     const val ANNOTATE = "annotate"
+    const val GUIDE = "guide"
 }
 
 private fun documentRoute(path: String) = Routes.DOCUMENT + "/" + Uri.encode(path)
@@ -164,7 +178,7 @@ private val appTabs = listOf(
 private val topLevelRoutes = appTabs.map { it.route }.toSet()
 
 @Composable
-private fun App(store: PrinterStore, sharedUri: Uri?, appearance: AppearanceStore, themeMode: ThemeMode, onSharedConsumed: () -> Unit) {
+private fun App(store: PrinterStore, sharedUris: List<Uri>, appearance: AppearanceStore, themeMode: ThemeMode, onSharedConsumed: () -> Unit) {
     val ctx = LocalContext.current
     val appSettings = remember { AppSettings(ctx) }
     val analytics = remember { Analytics(ctx) }
@@ -263,35 +277,43 @@ private fun App(store: PrinterStore, sharedUri: Uri?, appearance: AppearanceStor
         }
     }
 
-    // Scanning from the Scan tab saves the scan, then opens Files; an ID card opens its copies screen.
+    // Scanning from the Scan tab saves the scan, then opens it directly; an ID card opens its copies screen.
     val scanNow = rememberDocumentScanner(
-        onScanned = { navigateTop(Routes.FILES) },
-        onUnavailable = { navigateTop(Routes.FILES) },
+        onScanned = { saved -> nav.navigate(documentRoute(saved.file.path)) },
+        onUnavailable = { Toast.makeText(ctx, R.string.scanner_unavailable, Toast.LENGTH_LONG).show() },
+        autoClean = settings?.autoEnhance ?: true,
     )
     val scanIdCard = rememberDocumentScanner(
         onScanned = { editTemplatePath = null; nav.navigate(Routes.ID_CARD) },
-        onUnavailable = { navigateTop(Routes.FILES) },
+        onUnavailable = { Toast.makeText(ctx, R.string.scanner_unavailable, Toast.LENGTH_LONG).show() },
         idCard = true,
+        autoClean = settings?.autoEnhance ?: true,
     )
-    // Pictures picked on the Scan tab become one PDF in My scans; a single PDF / text file still goes to print.
+    var pendingShared by remember { mutableStateOf<List<Uri>>(emptyList()) }
+    var searchFocusTrigger by remember { mutableIntStateOf(0) }
+    // Pictures picked on the Scan tab become one PDF in My scans; a single PDF offers Save/Edit/Print.
     var importBusy by remember { mutableIntStateOf(0) } // number of pictures being turned into a PDF, 0 = idle
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         if (uris.isEmpty()) return@rememberLauncherForActivityResult
         val pictures = uris.all { ctx.contentResolver.getType(it)?.startsWith("image/") == true }
+        val singlePdf = uris.size == 1 && ctx.contentResolver.getType(uris.first()) == "application/pdf"
         when {
             pictures -> {
                 importBusy = uris.size
                 scope.launch {
-                    val made = withContext(Dispatchers.IO) { runCatching { ScanStore(ctx).saveImagesAsPdf(uris) } }
+                    val made = withContext(Dispatchers.IO) {
+                        runCatching { ScanStore(ctx).saveImagesAsPdf(uris, autoEnhance = settings?.autoEnhance ?: true) }
+                    }
                     importBusy = 0
                     made.onSuccess { s ->
                         Toast.makeText(ctx, ctx.getString(R.string.photos_pdf_saved, s.name), Toast.LENGTH_LONG).show()
-                        navigateTop(Routes.FILES)
+                        nav.navigate(documentRoute(s.file.path))
                     }.onFailure {
                         Toast.makeText(ctx, ctx.getString(R.string.export_failed, it.message ?: it.javaClass.simpleName), Toast.LENGTH_LONG).show()
                     }
                 }
             }
+            singlePdf -> pendingShared = uris
             uris.size == 1 -> openPrint(uris.first())
             else -> Toast.makeText(ctx, R.string.import_one_file, Toast.LENGTH_LONG).show()
         }
@@ -303,8 +325,8 @@ private fun App(store: PrinterStore, sharedUri: Uri?, appearance: AppearanceStor
         return
     }
     GithubUpdatePrompt()
-    // After onboarding: navigating needs the NavHost's graph, which only exists below this point.
-    LaunchedEffect(sharedUri) { if (sharedUri != null) { openPrint(sharedUri); onSharedConsumed() } }
+    // After onboarding: show a chooser dialog for shared / imported files instead of forcing print.
+    LaunchedEffect(sharedUris) { if (sharedUris.isNotEmpty()) { pendingShared = sharedUris; onSharedConsumed() } }
     // Non-critical startup work runs after the first frame, and marks the startup as fully drawn.
     LaunchedEffect(Unit) {
         DriveBackup.schedule(ctx.applicationContext)
@@ -319,6 +341,7 @@ private fun App(store: PrinterStore, sharedUri: Uri?, appearance: AppearanceStor
                 documentTitle = documentTitle,
                 onBack = { nav.navigateUp() },
                 onSettings = { nav.navigate(Routes.SETTINGS) },
+                onGuide = { nav.navigate(Routes.GUIDE) },
             )
         },
         bottomBar = {
@@ -347,7 +370,7 @@ private fun App(store: PrinterStore, sharedUri: Uri?, appearance: AppearanceStor
                     onOpenScan = { scan -> nav.navigate(documentRoute(scan.file.path)) },
                     onPrintScan = { scan -> openPrint(ScanStore(ctx).uri(scan)) },
                     onViewAll = { navigateTop(Routes.FILES) },
-                    onSearch = { navigateTop(Routes.FILES) },
+                    onSearch = { searchFocusTrigger++; navigateTop(Routes.FILES) },
                 )
             }
             composable(Routes.FILES) {
@@ -355,6 +378,7 @@ private fun App(store: PrinterStore, sharedUri: Uri?, appearance: AppearanceStor
                     onPrint = { openPrint(it) },
                     onIdCard = { editTemplatePath = null; nav.navigate(Routes.ID_CARD) },
                     onOpenDocument = { scan -> nav.navigate(documentRoute(scan.file.path)) },
+                    focusSearchTrigger = searchFocusTrigger,
                 )
             }
             composable(Routes.PRINT_HOME) {
@@ -391,8 +415,16 @@ private fun App(store: PrinterStore, sharedUri: Uri?, appearance: AppearanceStor
                     onDismissService = { PrintServiceState.dismiss(ctx); serviceOn = true },
                 )
             }
-            composable(Routes.TOOLS) { ToolsScreen(onHistory = { nav.navigate(Routes.HISTORY) }) }
-            composable(Routes.SETTINGS) { SettingsScreen(s, appearance, themeMode) }
+            composable(Routes.TOOLS) {
+                ToolsScreen(
+                    onHistory = { nav.navigate(Routes.HISTORY) },
+                    onGuide = { nav.navigate(Routes.GUIDE) },
+                )
+            }
+            composable(Routes.SETTINGS) {
+                SettingsScreen(s, appearance, themeMode, onGuide = { nav.navigate(Routes.GUIDE) })
+            }
+            composable(Routes.GUIDE) { GuideScreen() }
             composable(Routes.PRINT_DOC) {
                 PrintScreen(selected, file, onPick = { file = it })
             }
@@ -430,6 +462,7 @@ private fun App(store: PrinterStore, sharedUri: Uri?, appearance: AppearanceStor
                     },
                     editOf = editTemplate,
                     onEdited = { editTemplatePath = null; nav.popBackStack() },
+                    autoEnhance = s.autoEnhance,
                 )
             }
             composable(Routes.EDIT_SCAN) {
@@ -450,6 +483,110 @@ private fun App(store: PrinterStore, sharedUri: Uri?, appearance: AppearanceStor
                 ) else LaunchedEffect(Unit) { nav.popBackStack() }
             }
         }
+    }
+
+    if (pendingShared.isNotEmpty()) {
+        val urisToHandle = pendingShared
+        fun saveShared(thenEdit: Boolean) {
+            pendingShared = emptyList()
+            importBusy = urisToHandle.size
+            scope.launch {
+                val res = withContext(Dispatchers.IO) {
+                    runCatching {
+                        val scanStore = ScanStore(ctx)
+                        val allImages = urisToHandle.all { ctx.contentResolver.getType(it)?.startsWith("image/") == true }
+                        when {
+                            allImages -> scanStore.saveImagesAsPdf(urisToHandle, autoEnhance = s.autoEnhance)
+                            urisToHandle.size == 1 -> scanStore.importPdfUri(urisToHandle.first())
+                            else -> {
+                                val inputs = urisToHandle.mapIndexed { idx, u ->
+                                    val tmp = File(ctx.cacheDir, "shared-in-${System.currentTimeMillis()}-$idx.pdf")
+                                    ctx.contentResolver.openInputStream(u)?.use { i -> tmp.outputStream().use { o -> i.copyTo(o) } }
+                                        ?: error("Cannot read shared file")
+                                    tmp
+                                }
+                                val merged = File(ctx.cacheDir, "shared-merged-${System.currentTimeMillis()}.pdf")
+                                try {
+                                    PdfTools.merge(inputs, merged)
+                                    scanStore.importPdf(merged, "Shared " + java.text.SimpleDateFormat("yyyy-MM-dd HH.mm", java.util.Locale.US).format(java.util.Date()))
+                                } finally {
+                                    inputs.forEach { it.delete() }
+                                    merged.delete()
+                                }
+                            }
+                        }
+                    }
+                }
+                importBusy = 0
+                res.onSuccess { saved ->
+                    if (thenEdit) {
+                        editScanPath = saved.file.path
+                        nav.navigate(Routes.EDIT_SCAN)
+                    } else {
+                        nav.navigate(documentRoute(saved.file.path))
+                    }
+                }.onFailure {
+                    Toast.makeText(ctx, ctx.getString(R.string.export_failed, it.message ?: it.javaClass.simpleName), Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+        val canSaveAsScan = urisToHandle.all { u ->
+            val mime = ctx.contentResolver.getType(u).orEmpty()
+            mime.startsWith("image/") || mime == "application/pdf"
+        }
+        AlertDialog(
+            onDismissRequest = { pendingShared = emptyList() },
+            title = { Text(stringResource(R.string.share_dialog_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(pluralStringResource(R.plurals.share_dialog_count, urisToHandle.size, urisToHandle.size), style = MaterialTheme.typography.bodyMedium)
+                    if (canSaveAsScan) {
+                        Button(onClick = { saveShared(thenEdit = false) }, modifier = Modifier.fillMaxWidth()) {
+                            Text(stringResource(R.string.share_save_open))
+                        }
+                        OutlinedButton(onClick = { saveShared(thenEdit = true) }, modifier = Modifier.fillMaxWidth()) {
+                            Text(stringResource(R.string.share_save_edit))
+                        }
+                    }
+                    OutlinedButton(onClick = {
+                        pendingShared = emptyList()
+                        if (urisToHandle.size == 1) {
+                            openPrint(urisToHandle.first())
+                        } else {
+                            importBusy = urisToHandle.size
+                            scope.launch {
+                                val outUri = withContext(Dispatchers.IO) {
+                                    runCatching {
+                                        val dir = File(ctx.cacheDir, "scans").apply { mkdirs() }
+                                        val outPdf = File(dir, "shared-print-${System.currentTimeMillis()}.pdf")
+                                        val allImages = urisToHandle.all { ctx.contentResolver.getType(it)?.startsWith("image/") == true }
+                                        if (allImages) {
+                                            ImagePdf.write(ctx, urisToHandle, outPdf, autoEnhance = s.autoEnhance)
+                                        } else {
+                                            val inputs = urisToHandle.mapIndexed { idx, u ->
+                                                val tmp = File(ctx.cacheDir, "sp-$idx-${System.currentTimeMillis()}.pdf")
+                                                ctx.contentResolver.openInputStream(u)?.use { i -> tmp.outputStream().use { o -> i.copyTo(o) } }
+                                                    ?: error("Cannot read file")
+                                                tmp
+                                            }
+                                            try { PdfTools.merge(inputs, outPdf) } finally { inputs.forEach { it.delete() } }
+                                        }
+                                        androidx.core.content.FileProvider.getUriForFile(ctx, "${ctx.packageName}.exports", outPdf)
+                                    }
+                                }
+                                importBusy = 0
+                                outUri.onSuccess { openPrint(it) }
+                                    .onFailure { Toast.makeText(ctx, ctx.getString(R.string.export_failed, it.message ?: it.javaClass.simpleName), Toast.LENGTH_LONG).show() }
+                            }
+                        }
+                    }, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.print_action))
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = { TextButton(onClick = { pendingShared = emptyList() }) { Text(stringResource(R.string.cancel)) } },
+        )
     }
 
     if (importBusy > 0) AlertDialog(
@@ -481,7 +618,7 @@ private fun App(store: PrinterStore, sharedUri: Uri?, appearance: AppearanceStor
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun AppTopBar(route: String?, editingPrinter: Boolean, documentTitle: String?, onBack: () -> Unit, onSettings: () -> Unit) {
+private fun AppTopBar(route: String?, editingPrinter: Boolean, documentTitle: String?, onBack: () -> Unit, onSettings: () -> Unit, onGuide: () -> Unit) {
     val titleRes = when (route) {
         Routes.SCAN -> R.string.app_name
         Routes.FILES -> R.string.my_scans
@@ -495,9 +632,11 @@ private fun AppTopBar(route: String?, editingPrinter: Boolean, documentTitle: St
         Routes.ESCL_SCAN -> R.string.escl_title
         Routes.ANNOTATE -> R.string.annotate_title
         Routes.DOCUMENT_PATTERN -> R.string.document_detail
+        Routes.GUIDE -> R.string.guide_title
         else -> R.string.app_name
     }
     val baseTitle = stringResource(titleRes)
+    val guideTitle = stringResource(R.string.guide_title)
     val title = if (route == Routes.DOCUMENT_PATTERN && documentTitle != null) documentTitle else baseTitle
     val isTop = route == null || route in topLevelRoutes
     Column {
@@ -509,8 +648,17 @@ private fun AppTopBar(route: String?, editingPrinter: Boolean, documentTitle: St
                 }
             },
             actions = {
-                if (route == Routes.SCAN) IconButton(onClick = onSettings) {
-                    Icon(Icons.Filled.Settings, stringResource(R.string.settings))
+                if (route == Routes.SCAN) {
+                    IconButton(onClick = onGuide) {
+                        Text(
+                            "?",
+                            style = MaterialTheme.typography.titleLarge,
+                            modifier = Modifier.semantics { contentDescription = guideTitle },
+                        )
+                    }
+                    IconButton(onClick = onSettings) {
+                        Icon(Icons.Filled.Settings, stringResource(R.string.settings))
+                    }
                 }
             },
             colors = TopAppBarDefaults.topAppBarColors(

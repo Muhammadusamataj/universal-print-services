@@ -9,8 +9,10 @@ import android.graphics.pdf.PdfRenderer
 import android.os.ParcelFileDescriptor
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import app.uprint.core.DocumentCleaner
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -96,6 +98,67 @@ class EditScanInstrumentedTest {
             rotated.recycle()
         } finally {
             bmp.recycle()
+        }
+    }
+
+    @Test fun applyEditMagicColorWhitensDimPaperAndKeepsStampBlue() {
+        val w = 220
+        val h = 260
+        val src = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val px = IntArray(w * h)
+        for (y in 0 until h) for (x in 0 until w) {
+            val g = 118 + x * 55 / w // uneven room light
+            var c = Color.rgb((g + 12).coerceAtMost(255), (g + 3).coerceAtMost(255), (g - 10).coerceAtLeast(0))
+            if (y in 50..54 || y in 120..124) c = Color.rgb(22, 22, 22)
+            px[y * w + x] = c
+        }
+        src.setPixels(px, 0, w, 0, 0, w, h)
+        val canvas = android.graphics.Canvas(src)
+        canvas.drawRect(130f, 160f, 190f, 205f, Paint().apply { color = Color.rgb(25, 65, 215) })
+        val out = try {
+            applyEdit(src, PageEdit(enhance = IdCardSheet.Enhance.MAGIC))
+        } finally {
+            src.recycle()
+        }
+        try {
+            assertTrue("Magic Color returned the untouched source", out !== src)
+            val paper = out.getPixel(20, 20)
+            assertEquals("paper red", 255, Color.red(paper))
+            assertEquals("paper green", 255, Color.green(paper))
+            assertEquals("paper blue", 255, Color.blue(paper))
+            val ink = out.getPixel(80, 52)
+            assertTrue("ink faded: ${Color.red(ink)}", Color.red(ink) < 100)
+            val stamp = out.getPixel(155, 180)
+            assertTrue("stamp lost blue: $stamp", Color.blue(stamp) > Color.red(stamp) + 80)
+        } finally {
+            out.recycle()
+        }
+    }
+
+    @Test fun autoCropFindsDocumentContentAndApplyEditCropsToBox() {
+        val w = 240
+        val h = 300
+        val src = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        src.eraseColor(Color.WHITE)
+        val canvas = android.graphics.Canvas(src)
+        canvas.drawRect(70f, 90f, 170f, 210f, Paint().apply { color = Color.rgb(25, 25, 25) })
+        val px = IntArray(w * h)
+        src.getPixels(px, 0, w, 0, 0, w, h)
+        val box = DocumentCleaner.autoCrop(px, w, h)
+        assertNotNull("auto crop found no content", box)
+        val crop = android.graphics.RectF(
+            box!![0] / w.toFloat(), box[1] / h.toFloat(),
+            box[2] / w.toFloat(), box[3] / h.toFloat(),
+        )
+        val out = applyEdit(src, PageEdit(crop = crop))
+        try {
+            assertTrue("crop did not shrink width: ${out.width}", out.width < w)
+            assertTrue("crop did not shrink height: ${out.height}", out.height < h)
+            val center = out.getPixel(out.width / 2, out.height / 2)
+            assertTrue("cropped page lost the dark block: $center", Color.red(center) < 80)
+        } finally {
+            src.recycle()
+            out.recycle()
         }
     }
 }

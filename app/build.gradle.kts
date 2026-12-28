@@ -40,8 +40,11 @@ android {
     defaultConfig {
         applicationId = "app.uprint.android"
         minSdk = 26; targetSdk = 36
-        versionCode = 20; versionName = "1.9.2"
+        versionCode = 24; versionName = "1.9.6"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // Modern phones are 64-bit; shipping only arm64-v8a keeps the sideloaded APK small
+        // (no unused x86/32-bit copies of the OCR, AI and PDF native libraries).
+        ndk { abiFilters.add("arm64-v8a") }
         // Ship only the languages the app is actually translated into (libraries bring 80+).
         resourceConfigurations += listOf("en", "ur")
         buildConfigField("String", "ANALYTICS_URL", "\"$analyticsUrl\"")
@@ -134,6 +137,10 @@ dependencies {
     implementation("com.google.ai.edge.litert:litert:2.4.2")
     // Offline OCR of scanned pages (bundled Latin model, no Play services download at runtime).
     implementation("com.google.mlkit:text-recognition:16.0.1")
+    // Play Services QR / barcode scanner (no CAMERA permission, minimal APK impact).
+    implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
+    // On-device offline translation (models download on demand only when used).
+    implementation("com.google.mlkit:translate:17.0.3")
     // Offline Urdu OCR (Tesseract, LSTM model in assets); ML Kit has no Urdu/Arabic-script recognizer.
     implementation("com.github.adaptech-cz.Tesseract4Android:tesseract4android:4.7.0")
     // Invisible Unicode text layer for searchable PDFs (and future lossless page operations).

@@ -274,6 +274,7 @@
     <string name="id_clean_label">Image clean-up</string>
     <string name="id_clean_original">Original</string>
     <string name="id_clean_clean">Clean</string>
+    <string name="id_clean_magic">Magic Color</string>
     <string name="id_clean_gray">Gray</string>
     <string name="id_clean_bw">B&amp;W</string>
     <string name="id_clean_ai">AI 4×</string>
@@ -604,4 +605,146 @@
     <string name="pdf_text_title">PDF to text</string>
     <string name="pdf_text_body">Export the text layer of a PDF</string>
     <string name="pdf_text_empty">No text layer in this PDF. Use Extract text (OCR) instead.</string>
+
+    <!-- EditScan Pro -->
+    <string name="crop_mode_rect">Rectangle</string>
+    <string name="crop_mode_quad">4-corner</string>
+    <string name="auto_crop">Auto crop</string>
+    <string name="auto_crop_none">No document edges found to crop</string>
+    <string name="perspective_hint">Drag each corner independently to flatten an angled photo</string>
+    <string name="adjust_label">Adjustments</string>
+    <string name="adjust_brightness">Light</string>
+    <string name="adjust_contrast">Contrast</string>
+    <string name="adjust_sharpness">Sharp</string>
+    <string name="reset_adjust">Reset</string>
+
+    <!-- PDF extras & export -->
+    <string name="export_docx">Word (.docx)</string>
+    <string name="export_long_image">Long image (JPG)</string>
+    <string name="watermark_pdf">Watermark PDF…</string>
+    <string name="watermark_text_hint">Watermark text (e.g. CONFIDENTIAL)</string>
+    <string name="watermark_opacity">Opacity</string>
+    <string name="page_numbers_pdf">Page numbers…</string>
+    <string name="page_numbers_include_total">Show total (e.g. 1 / 5)</string>
+    <string name="page_numbers_left">Left</string>
+    <string name="page_numbers_center">Center</string>
+    <string name="page_numbers_right">Right</string>
+    <string name="book_split_title">Split book spreads…</string>
+    <string name="book_split_ratio">Split line</string>
+    <string name="book_split_rtl">Urdu / Arabic order (right page first)</string>
+    <string name="book_split_done">Saved %1$s</string>
+
+    <!-- Trash / Recycle Bin -->
+    <string name="trash_title">Recycle bin</string>
+    <string name="trash_body">Deleted scans stay here for 30 days before permanent removal.</string>
+    <string name="trash_empty">Recycle bin is empty.</string>
+    <string name="trash_restore">Restore</string>
+    <string name="trash_restored">Restored to My scans</string>
+    <string name="trash_empty_action">Empty bin</string>
+    <string name="trash_delete_forever">Delete forever</string>
+    <string name="trash_moved">Moved to Recycle bin</string>
+    <string name="apply_action">Apply</string>
+
+    <!-- Smart Naming, CSV, Region OCR & Subfolders -->
+    <string name="smart_name_action">Smart name</string>
+    <string name="smart_name_none">Run OCR first to suggest a smart name</string>
+    <string name="export_csv">Export CSV</string>
+    <string name="region_ocr_title">Area OCR</string>
+    <string name="region_ocr_hint">Drag the box over any part of this page, then tap Scan area</string>
+    <string name="region_ocr_run">Scan area</string>
+    <string name="region_ocr_empty">No text found in selected area</string>
+    <string name="subfolder_hint">Use / for subfolders (e.g. Work/Invoices)</string>
+
+    <!-- Guide, editing help and faded ink -->
+    <string name="guide_title">How to use</string>
+    <string name="guide_open_body">Complete guide to every feature of PrintScan Pro</string>
+    <string name="guide_intro">A complete, practical guide to PrintScan Pro: what every feature does and when to use it. Scans stay on your phone unless you choose to share or sync them.</string>
+    <string name="guide_scan_title">1. Scan or import</string>
+    <string name="guide_scan_body">Tap Scan document (or the round scan button) and point the camera at the page. Corners are detected automatically; drag them on the crop screen if needed. Every new scan is cleaned automatically: grey shadows are removed, paper becomes pure white, faint or soft text is darkened and sharpened, and scanned PDF pages are cleaned too. Import on the home screen adds PDFs, images (converted to PDF) or text files; angled paper photos are straightened and cleaned first. Turn off Auto clean scans &amp; photos in Settings to start from the original. Saved scans stay in My scans.</string>
+    <string name="guide_edit_title">2. Edit any saved scan (fix wrong edges)</string>
+    <string name="guide_edit_body">Open the document in My scans, then tap the Edit (pencil) icon at the bottom. Choose Rectangle or 4-corner, drag the corners (or tap Auto crop), rotate left/right, or bend the page with Book page curve. Use Light, Contrast and Sharp sliders for manual fixes. Undo/Redo steps back one change. Nothing changes until you tap Save changes. Multi-page documents show page navigation and Prev/Next. Auto clean is already applied by default; choose Original or another filter for a different look.</string>
+    <string name="guide_magic_title">3. Magic Color and other filters</string>
+    <string name="guide_magic_body">Magic Color is applied automatically to every new scan and import. Choose it again in Edit scan for photos of paper taken in room light or shadow: it removes grey shadows, makes paper pure white, darkens and sharpens faint text, and keeps red/blue printed lines, stamps and signatures in colour.\n\n• Original: no filter.\n• Clean: brightens dim photos and balances colours.\n• Gray / B&amp;W: grayscale or photocopy-style pure black and white.\n• Faded ink: stronger recovery for old, very faint pencil or ballpoint text (paper noise may darken a little).\n• AI 4x: upscales blurry pages 4 times (slow; check dates and numbers afterwards).</string>
+    <string name="guide_faded_title">4. Faded or blurry text</string>
+    <string name="guide_faded_body">Auto clean already detects very faint, thin strokes (old pencil or ballpoint) and strengthens just those pixels, keeping the rest of the page pure white. If writing is still pale, choose Faded ink for the whole page and raise Contrast and Sharp a little if needed. If the whole photo is blurry, use AI 4x and check numbers afterwards. Text that is completely missing or erased cannot be restored without guessing, so always verify dates, amounts and numbers.</string>
+    <string name="guide_print_title">5. Clean printing</string>
+    <string name="guide_print_body">Photos of paper print cleanly automatically: angled photos are straightened, shadows are removed, paper turns white and faint or grey text is sharpened before printing — also from Pictures → PDF and the print preview. Print PDFs, photos, text and scans directly or from WhatsApp, Gallery and other apps using Android\'s print menu. Choose the printer, page size, copies, colour or black-and-white, page range and preview before sending.</string>
+    <string name="guide_idcard_title">6. ID card copies</string>
+    <string name="guide_idcard_body">Tap ID card on the home screen, scan the front, then tap + to scan the back. Choose one copy side by side, many copies, or two-sided layout; pick real size or large. Each card is cleaned automatically with Magic Color when added; you can switch to Original, Clean, Faded ink or AI 4x. Cut marks are printed; check the preview before printing.</string>
+    <string name="guide_organize_title">7. My scans, folders, tags and recycle bin</string>
+    <string name="guide_organize_body">My scans holds all documents. Search by name, folder, tag or text inside OCR scans. Switch between list and grid, sort by date, name or size, and use folders/subfolders and tags. Select several documents to share, print, merge, move or delete together. Deleted items stay in the recycle bin for 30 days and can be restored. Sensitive documents can be moved to the encrypted vault.</string>
+    <string name="guide_ocr_title">8. OCR, export and smart names</string>
+    <string name="guide_ocr_body">Open a document and run offline OCR (English, Urdu, Arabic, Hindi, Bengali) for the whole page or just a dragged area. Copy or export text as .txt; see detected dates, amounts and contacts in Document info. Smart name suggests a filename from OCR. Export documents as PDF, Word (.docx), CSV, JPG page, long JPG image or ZIP, and save a searchable PDF.</string>
+    <string name="guide_markup_title">9. Signatures, markup and PDF tools</string>
+    <string name="guide_markup_body">In a document, open annotate to draw with pen or highlighter, add text, and place your saved signature (black or blue) — with undo. Page tools rotate, move or delete pages. PDF tools add a watermark, page numbers, split book spreads (Urdu/Arabic right-to-left order), and merge, compress, extract or split PDFs. PDF to text exports a PDF\'s text layer.</string>
+    <string name="guide_printer_title">10. Printers and printer scanner</string>
+    <string name="guide_printer_body">Add a printer manually or tap Quick add to discover nearby printers on Wi-Fi/LAN; set a default and edit details later. USB OTG and Bluetooth printers are also supported. If your printer has its own scanner, use Scan from printer (eSCL). For printing from other apps, turn on PrintScan Pro in Android\'s printing settings.</string>
+    <string name="guide_backup_title">11. Backup, sync and privacy</string>
+    <string name="guide_backup_body">Everything works offline. Turn on Google Drive backup to keep copies of new scans in your own Drive, or use encrypted sync to a folder you own — the passphrase never leaves the phone. Vault documents stay encrypted on the phone. Usage data collection is off unless you allow it, and you can export or delete collected data in Settings.</string>
+    <string name="guide_settings_title">12. Appearance, language and help</string>
+    <string name="guide_settings_body">In Settings choose Light/Dark/System theme, switch app language (English/Urdu), turn Auto clean scans &amp; photos on or off (on by default; switch off to start from the original and edit manually), check for updates, and export diagnostics for troubleshooting. Open How to use any time from the ? button on the home screen, Tools or Settings. Print history shows past print jobs.</string>
+    <string name="guide_tips_title">Quick fixes</string>
+    <string name="guide_tips_body">• Edges cut or crooked → open the scan → Edit → 4-corner or Auto crop.\n• Paper grey or shadowed → new scans are cleaned automatically; in an older scan choose Magic Color.\n• Text faded but visible → Auto clean already strengthens faint strokes; if still pale choose Faded ink.\n• Blurry photo → AI 4x (check numbers).\n• Printer not found → check same Wi-Fi, add printer, or refresh status.\n• File too big → Tools → Compress PDF.\n• Need text from a scan → open document → Extract text (OCR).</string>
+    <string name="guide_tip">Tip: Private by default — scans stay on this phone.</string>
+    <string name="guide_close">Close</string>
+    <string name="edit_help_title">Editing help</string>
+    <string name="edit_help_body">Drag the crop corners to fix wrong edges, or use the Auto crop button. Choose 4-corner to straighten an angled photo.\n\nMagic Color: removes shadows, makes paper white and darkens/sharpen faint text. Coloured stamps stay coloured.\nFaded ink: stronger boost for very faint old text.\nAI 4x: upscales blurry pages (slow).\n\nTap Save changes to keep the edits.</string>
+    <string name="filter_note_original">No clean-up filter.</string>
+    <string name="filter_note_clean">Brightens dim photos and balances colours.</string>
+    <string name="filter_note_magic">Magic Color: removes shadows, makes paper white and darkens/sharpen faint text. Coloured stamps stay coloured.</string>
+    <string name="filter_note_faded">Faded ink: stronger recovery for old, very faint text; paper noise may darken a little.</string>
+    <string name="filter_note_gray">Grayscale with balanced brightness and sharpening.</string>
+    <string name="filter_note_bw">Pure black and white, like a photocopy.</string>
+    <string name="id_clean_faded">Faded ink</string>
+
+    <!-- Audit polish: batch edit, export sheet & tools -->
+    <string name="edit_apply_all">Apply filter &amp; adjustments to all pages</string>
+    <string name="edit_applied_all">Applied to all pages</string>
+    <string name="export_section_files">Export as</string>
+    <string name="export_section_tools">PDF tools</string>
+    <string name="tool_spread_body">Split wide 2-page book scans into single pages (LTR or Urdu/Arabic RTL)</string>
+    <string name="tool_watermark_body">Stamp a diagonal translucent text watermark on every page</string>
+    <string name="tool_pagenum_body">Add footer page numbers (e.g. 1 / 5) without re-rendering</string>
+    <string name="tool_long_image_body">Stitch all PDF pages vertically into one shareable JPG</string>
+    <string name="tool_docx_title">PDF to Word (.docx)</string>
+    <string name="tool_docx_body">Export text (or page images) as an editable Word file</string>
+
+    <!-- EditScan zoom & magnifier -->
+    <string name="zoom_in">Zoom in</string>
+    <string name="zoom_out">Zoom out</string>
+    <string name="zoom_reset">Reset zoom</string>
+    <string name="zoom_hint">Pinch to zoom • drag corners with magnifier</string>
+
+    <!-- Auto clean by default -->
+    <string name="auto_clean_title">Auto clean scans &amp; photos</string>
+    <string name="auto_clean_body">On by default: every new scan, imported photo and print is cleaned automatically - shadows removed, paper pure white, faint text strengthened, soft pages sharpened, angled imported photos straightened. Change filters or crop any time in Edit scan.</string>
+    <string name="auto_clean_on">On - scans and photos are cleaned automatically</string>
+    <string name="auto_clean_off">Off - start from the original photo; fix it manually in Edit scan</string>
+    <string name="scan_cleaning">Cleaning &amp; saving scan…</string>
+
+    <!-- Share chooser, camera revert, compress presets, page resize, QR & translation -->
+    <string name="share_dialog_title">Shared files</string>
+    <plurals name="share_dialog_count">
+        <item quantity="one">Choose what to do with this file</item>
+        <item quantity="other">Choose what to do with these %1$d files</item>
+    </plurals>
+    <string name="share_save_open">Save to My scans</string>
+    <string name="share_save_edit">Save &amp; edit (crop / clean)</string>
+    <string name="restore_original">Restore original photo</string>
+    <string name="restored_original">Original scan restored</string>
+    <string name="compress_preset_hint">Choose compression strength (smaller files fit portal limits like HEC or job forms).</string>
+    <string name="compress_balanced">Balanced</string>
+    <string name="compress_1mb">&lt; 1 MB</string>
+    <string name="compress_300kb">&lt; 300 KB</string>
+    <string name="normalize_size_title">Resize pages (A4 / Letter)</string>
+    <string name="normalize_size_body">Make all pages a uniform A4, Letter or Legal size</string>
+    <string name="qr_tool_title">QR &amp; barcode scanner</string>
+    <string name="qr_tool_body">Scan QR codes and barcodes offline</string>
+    <string name="qr_result_title">Scanned code</string>
+    <string name="qr_open_link">Open link</string>
+    <string name="qr_unavailable">QR scanner unavailable: %1$s</string>
+    <string name="translate_title">Translate (on-device)</string>
+    <string name="translate_action">Translate</string>
+    <string name="translate_running">Translating…</string>
+
 </resources>

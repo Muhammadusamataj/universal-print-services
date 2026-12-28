@@ -1,10 +1,14 @@
 package app.uprint.android
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,21 +17,28 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material3.Card
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -39,15 +50,16 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** Utilities that work on any PDF: merge, compress and the print history. */
+/** Utilities that work on any PDF: merge, compress, the guide and the print history. */
 @Composable
-fun ToolsScreen(onHistory: () -> Unit) {
+fun ToolsScreen(onHistory: () -> Unit, onGuide: () -> Unit = {}) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
@@ -62,6 +74,34 @@ fun ToolsScreen(onHistory: () -> Unit) {
     var splitCount by remember { mutableIntStateOf(0) }
     var splitAt by remember { mutableStateOf("") }
     var splitDialog by remember { mutableStateOf(false) }
+    var wmFile by remember { mutableStateOf<File?>(null) }
+    var wmDialog by remember { mutableStateOf(false) }
+    var wmText by remember { mutableStateOf("CONFIDENTIAL") }
+    var wmAlpha by remember { mutableFloatStateOf(55f) }
+    var pnumFile by remember { mutableStateOf<File?>(null) }
+    var pnumDialog by remember { mutableStateOf(false) }
+    var pnumPos by remember { mutableStateOf(PageNumberPosition.BOTTOM_CENTER) }
+    var pnumTotal by remember { mutableStateOf(true) }
+    var spreadFile by remember { mutableStateOf<File?>(null) }
+    var spreadDialog by remember { mutableStateOf(false) }
+    var spreadRatio by remember { mutableFloatStateOf(0.5f) }
+    var spreadRtl by remember { mutableStateOf(false) }
+    var protectFile by remember { mutableStateOf<File?>(null) }
+    var protectDialog by remember { mutableStateOf(false) }
+    var protectPassword by remember { mutableStateOf("") }
+    var pendingLongImage by remember { mutableStateOf<Uri?>(null) }
+    var pendingDocx by remember { mutableStateOf<Uri?>(null) }
+    var compressFile by remember { mutableStateOf<File?>(null) }
+    var compressDialog by remember { mutableStateOf(false) }
+    var compressPreset by remember { mutableStateOf(CompressPreset.BALANCED) }
+    var normalizeFile by remember { mutableStateOf<File?>(null) }
+    var normalizeDialog by remember { mutableStateOf(false) }
+    var normalizeSize by remember { mutableStateOf(NormalizePageSize.A4) }
+    var qrResult by remember { mutableStateOf<String?>(null) }
+    val scanQr = rememberQrScanner(
+        onResult = { value -> qrResult = value },
+        onError = { msg -> status = ctx.getString(R.string.qr_unavailable, msg) },
+    )
 
     fun copyIn(uri: Uri): File {
         val f = File(ctx.cacheDir, "tool-${System.currentTimeMillis()}-${uri.hashCode()}.pdf")
@@ -107,7 +147,62 @@ fun ToolsScreen(onHistory: () -> Unit) {
         if (uris.isNotEmpty()) { pendingMerge = uris; save.launch("merged.pdf") }
     }
     val pickCompress = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) { pendingCompress = uri; save.launch("compressed.pdf") }
+        if (uri != null) scope.launch {
+            busy = true
+            val f = withContext(Dispatchers.IO) { runCatching { copyIn(uri) } }
+            busy = false
+            f.onSuccess { compressFile = it; compressDialog = true }
+                .onFailure { status = ctx.getString(R.string.export_failed, it.message ?: it.javaClass.simpleName) }
+        }
+    }
+    val saveCompress = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { target ->
+        val file = compressFile; compressFile = null
+        if (target == null || file == null) { file?.delete(); return@rememberLauncherForActivityResult }
+        busy = true
+        scope.launch {
+            val r = withContext(Dispatchers.IO) {
+                runCatching {
+                    val out = File(ctx.cacheDir, "compress-tool-${System.currentTimeMillis()}.pdf")
+                    try {
+                        PdfPro.compressPreset(ctx, file, out, compressPreset)
+                        PdfTools.copyTo(ctx.contentResolver, out, target)
+                    } finally {
+                        out.delete(); file.delete()
+                    }
+                }
+            }
+            busy = false
+            status = r.fold({ ctx.getString(R.string.export_done) }, { ctx.getString(R.string.export_failed, it.message ?: it.javaClass.simpleName) })
+        }
+    }
+    val pickNormalize = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) scope.launch {
+            busy = true
+            val f = withContext(Dispatchers.IO) { runCatching { copyIn(uri) } }
+            busy = false
+            f.onSuccess { normalizeFile = it; normalizeDialog = true }
+                .onFailure { status = ctx.getString(R.string.export_failed, it.message ?: it.javaClass.simpleName) }
+        }
+    }
+    val saveNormalize = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { target ->
+        val file = normalizeFile; normalizeFile = null
+        if (target == null || file == null) { file?.delete(); return@rememberLauncherForActivityResult }
+        busy = true
+        scope.launch {
+            val r = withContext(Dispatchers.IO) {
+                runCatching {
+                    val out = File(ctx.cacheDir, "resize-tool-${System.currentTimeMillis()}.pdf")
+                    try {
+                        PdfPro.normalizePageSize(ctx, file, out, normalizeSize)
+                        PdfTools.copyTo(ctx.contentResolver, out, target)
+                    } finally {
+                        out.delete(); file.delete()
+                    }
+                }
+            }
+            busy = false
+            status = r.fold({ ctx.getString(R.string.export_done) }, { ctx.getString(R.string.export_failed, it.message ?: it.javaClass.simpleName) })
+        }
     }
     val pickExtract = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -230,7 +325,194 @@ fun ToolsScreen(onHistory: () -> Unit) {
         }
     }
 
-    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    val saveWm = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { target ->
+        val file = wmFile; wmFile = null
+        val txt = wmText.trim()
+        if (target == null || file == null || txt.isEmpty()) { file?.delete(); return@rememberLauncherForActivityResult }
+        busy = true
+        scope.launch {
+            val r = withContext(Dispatchers.IO) {
+                runCatching {
+                    val out = File(ctx.cacheDir, "wm-tool-${System.currentTimeMillis()}.pdf")
+                    try {
+                        PdfExtras.addWatermark(file, out, txt, alpha = wmAlpha.toInt(), ctx = ctx)
+                        PdfTools.copyTo(ctx.contentResolver, out, target)
+                    } finally {
+                        out.delete(); file.delete()
+                    }
+                }
+            }
+            busy = false
+            status = r.fold({ ctx.getString(R.string.export_done) }, { ctx.getString(R.string.export_failed, it.message ?: it.javaClass.simpleName) })
+        }
+    }
+    val pickWm = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) scope.launch {
+            busy = true
+            val f = withContext(Dispatchers.IO) { runCatching { copyIn(uri) } }
+            busy = false
+            f.onSuccess { wmFile = it; wmDialog = true }
+                .onFailure { status = ctx.getString(R.string.export_failed, it.message ?: it.javaClass.simpleName) }
+        }
+    }
+
+    val savePnum = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { target ->
+        val file = pnumFile; pnumFile = null
+        if (target == null || file == null) { file?.delete(); return@rememberLauncherForActivityResult }
+        busy = true
+        scope.launch {
+            val r = withContext(Dispatchers.IO) {
+                runCatching {
+                    val out = File(ctx.cacheDir, "pnum-tool-${System.currentTimeMillis()}.pdf")
+                    try {
+                        PdfExtras.addPageNumbers(file, out, pnumPos, pnumTotal, ctx = ctx)
+                        PdfTools.copyTo(ctx.contentResolver, out, target)
+                    } finally {
+                        out.delete(); file.delete()
+                    }
+                }
+            }
+            busy = false
+            status = r.fold({ ctx.getString(R.string.export_done) }, { ctx.getString(R.string.export_failed, it.message ?: it.javaClass.simpleName) })
+        }
+    }
+    val pickPnum = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) scope.launch {
+            busy = true
+            val f = withContext(Dispatchers.IO) { runCatching { copyIn(uri) } }
+            busy = false
+            f.onSuccess { pnumFile = it; pnumDialog = true }
+                .onFailure { status = ctx.getString(R.string.export_failed, it.message ?: it.javaClass.simpleName) }
+        }
+    }
+
+    val saveSpread = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { target ->
+        val file = spreadFile; spreadFile = null
+        if (target == null || file == null) { file?.delete(); return@rememberLauncherForActivityResult }
+        busy = true
+        scope.launch {
+            val r = withContext(Dispatchers.IO) {
+                runCatching {
+                    val out = File(ctx.cacheDir, "spread-tool-${System.currentTimeMillis()}.pdf")
+                    try {
+                        PdfExtras.splitSpreads(file, out, spreadRatio, spreadRtl)
+                        PdfTools.copyTo(ctx.contentResolver, out, target)
+                    } finally {
+                        out.delete(); file.delete()
+                    }
+                }
+            }
+            busy = false
+            status = r.fold({ ctx.getString(R.string.export_done) }, { ctx.getString(R.string.export_failed, it.message ?: it.javaClass.simpleName) })
+        }
+    }
+    val pickSpread = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) scope.launch {
+            busy = true
+            val f = withContext(Dispatchers.IO) { runCatching { copyIn(uri) } }
+            busy = false
+            f.onSuccess { spreadFile = it; spreadDialog = true }
+                .onFailure { status = ctx.getString(R.string.export_failed, it.message ?: it.javaClass.simpleName) }
+        }
+    }
+
+    val saveLongImage = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/jpeg")) { target ->
+        val srcUri = pendingLongImage; pendingLongImage = null
+        if (target == null || srcUri == null) return@rememberLauncherForActivityResult
+        busy = true
+        scope.launch {
+            val r = withContext(Dispatchers.IO) {
+                runCatching {
+                    val f = copyIn(srcUri)
+                    try {
+                        ctx.contentResolver.openOutputStream(target)?.use { out -> PdfExtras.exportLongImage(f, out) }
+                            ?: error("Cannot write the file")
+                    } finally {
+                        f.delete()
+                    }
+                }
+            }
+            busy = false
+            status = r.fold({ ctx.getString(R.string.export_done) }, { ctx.getString(R.string.export_failed, it.message ?: it.javaClass.simpleName) })
+        }
+    }
+    val pickLongImage = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) { pendingLongImage = uri; saveLongImage.launch("long-image.jpg") }
+    }
+
+    val saveDocx = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/vnd.openxmlformats-officedocument.wordprocessingml.document"),
+    ) { target ->
+        val srcUri = pendingDocx; pendingDocx = null
+        if (target == null || srcUri == null) return@rememberLauncherForActivityResult
+        busy = true
+        scope.launch {
+            val r = withContext(Dispatchers.IO) {
+                runCatching {
+                    val f = copyIn(srcUri)
+                    try {
+                        val embeddedText = runCatching { PdfPro.extractText(ctx, f) }.getOrNull()
+                        val textPages = if (!embeddedText.isNullOrBlank()) listOf(embeddedText) else emptyList()
+                        ctx.contentResolver.openOutputStream(target)?.use { out ->
+                            DocxExporter.writeFromPdf(f, "Document", textPages, out)
+                        } ?: error("Cannot write the file")
+                    } finally {
+                        f.delete()
+                    }
+                }
+            }
+            busy = false
+            status = r.fold({ ctx.getString(R.string.export_done) }, { ctx.getString(R.string.export_failed, it.message ?: it.javaClass.simpleName) })
+        }
+    }
+    val pickDocx = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) { pendingDocx = uri; saveDocx.launch("document.docx") }
+    }
+
+    val saveProtect = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { target ->
+        val file = protectFile; protectFile = null
+        val pw = protectPassword; protectPassword = ""
+        if (target == null || file == null || pw.isBlank()) { file?.delete(); return@rememberLauncherForActivityResult }
+        busy = true
+        scope.launch {
+            val r = withContext(Dispatchers.IO) {
+                runCatching {
+                    val out = File(ctx.cacheDir, "protect-tool-${System.currentTimeMillis()}.pdf")
+                    try {
+                        PdfPro.protect(ctx, file, pw, out)
+                        PdfTools.copyTo(ctx.contentResolver, out, target)
+                    } finally {
+                        out.delete(); file.delete()
+                    }
+                }
+            }
+            busy = false
+            status = r.fold({ ctx.getString(R.string.export_done) }, { ctx.getString(R.string.export_failed, it.message ?: it.javaClass.simpleName) })
+        }
+    }
+    val pickProtect = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) scope.launch {
+            busy = true
+            val f = withContext(Dispatchers.IO) { runCatching { copyIn(uri) } }
+            busy = false
+            f.onSuccess { protectFile = it; protectPassword = ""; protectDialog = true }
+                .onFailure { status = ctx.getString(R.string.export_failed, it.message ?: it.javaClass.simpleName) }
+        }
+    }
+
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        ToolCard(
+            { Icon(Icons.AutoMirrored.Filled.List, null, Modifier.size(22.dp)) },
+            stringResource(R.string.guide_title),
+            stringResource(R.string.guide_open_body),
+            onGuide,
+        )
+        ToolCard(
+            { Icon(painterResource(R.drawable.ic_scan), null, Modifier.size(22.dp)) },
+            stringResource(R.string.qr_tool_title),
+            stringResource(R.string.qr_tool_body),
+            scanQr,
+        )
         ToolCard(
             { Icon(painterResource(R.drawable.ic_folder), null, Modifier.size(22.dp)) },
             stringResource(R.string.tool_merge_title),
@@ -243,6 +525,11 @@ fun ToolsScreen(onHistory: () -> Unit) {
         ) { pickCompress.launch(arrayOf("application/pdf")) }
         ToolCard(
             { Icon(painterResource(R.drawable.ic_grid), null, Modifier.size(22.dp)) },
+            stringResource(R.string.normalize_size_title),
+            stringResource(R.string.normalize_size_body),
+        ) { pickNormalize.launch(arrayOf("application/pdf")) }
+        ToolCard(
+            { Icon(painterResource(R.drawable.ic_grid), null, Modifier.size(22.dp)) },
             stringResource(R.string.extract_pages_title),
             stringResource(R.string.extract_pages_body),
         ) { pickExtract.launch(arrayOf("application/pdf")) }
@@ -251,6 +538,36 @@ fun ToolsScreen(onHistory: () -> Unit) {
             stringResource(R.string.split_title),
             stringResource(R.string.split_body),
         ) { pickSplit.launch(arrayOf("application/pdf")) }
+        ToolCard(
+            { Icon(painterResource(R.drawable.ic_import), null, Modifier.size(22.dp)) },
+            stringResource(R.string.book_split_title),
+            stringResource(R.string.tool_spread_body),
+        ) { pickSpread.launch(arrayOf("application/pdf")) }
+        ToolCard(
+            { Icon(painterResource(R.drawable.ic_scan), null, Modifier.size(22.dp)) },
+            stringResource(R.string.watermark_pdf),
+            stringResource(R.string.tool_watermark_body),
+        ) { pickWm.launch(arrayOf("application/pdf")) }
+        ToolCard(
+            { Icon(painterResource(R.drawable.ic_grid), null, Modifier.size(22.dp)) },
+            stringResource(R.string.page_numbers_pdf),
+            stringResource(R.string.tool_pagenum_body),
+        ) { pickPnum.launch(arrayOf("application/pdf")) }
+        ToolCard(
+            { Icon(painterResource(R.drawable.ic_import), null, Modifier.size(22.dp)) },
+            stringResource(R.string.export_long_image),
+            stringResource(R.string.tool_long_image_body),
+        ) { pickLongImage.launch(arrayOf("application/pdf")) }
+        ToolCard(
+            { Icon(painterResource(R.drawable.ic_folder), null, Modifier.size(22.dp)) },
+            stringResource(R.string.tool_docx_title),
+            stringResource(R.string.tool_docx_body),
+        ) { pickDocx.launch(arrayOf("application/pdf")) }
+        ToolCard(
+            { Icon(painterResource(R.drawable.ic_import), null, Modifier.size(22.dp)) },
+            stringResource(R.string.protect_pdf),
+            stringResource(R.string.protect_pdf_body),
+        ) { pickProtect.launch(arrayOf("application/pdf")) }
         ToolCard(
             { Icon(painterResource(R.drawable.ic_import), null, Modifier.size(22.dp)) },
             stringResource(R.string.pdf_text_title),
@@ -265,6 +582,172 @@ fun ToolsScreen(onHistory: () -> Unit) {
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         status?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
     }
+
+    if (compressDialog) AlertDialog(
+        onDismissRequest = { compressDialog = false; compressFile?.delete(); compressFile = null },
+        title = { Text(stringResource(R.string.compress_pdf)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(R.string.compress_preset_hint), style = MaterialTheme.typography.bodySmall)
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FilterChip(compressPreset == CompressPreset.BALANCED, { compressPreset = CompressPreset.BALANCED }, { Text(stringResource(R.string.compress_balanced)) })
+                    FilterChip(compressPreset == CompressPreset.SMALL_1MB, { compressPreset = CompressPreset.SMALL_1MB }, { Text(stringResource(R.string.compress_1mb)) })
+                    FilterChip(compressPreset == CompressPreset.ULTRA_300KB, { compressPreset = CompressPreset.ULTRA_300KB }, { Text(stringResource(R.string.compress_300kb)) })
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { compressDialog = false; saveCompress.launch("compressed.pdf") }) {
+                Text(stringResource(R.string.apply_action))
+            }
+        },
+        dismissButton = { TextButton(onClick = { compressDialog = false; compressFile?.delete(); compressFile = null }) { Text(stringResource(R.string.cancel)) } },
+    )
+
+    if (normalizeDialog) AlertDialog(
+        onDismissRequest = { normalizeDialog = false; normalizeFile?.delete(); normalizeFile = null },
+        title = { Text(stringResource(R.string.normalize_size_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(R.string.normalize_size_body), style = MaterialTheme.typography.bodySmall)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FilterChip(normalizeSize == NormalizePageSize.A4, { normalizeSize = NormalizePageSize.A4 }, { Text("A4") })
+                    FilterChip(normalizeSize == NormalizePageSize.LETTER, { normalizeSize = NormalizePageSize.LETTER }, { Text("Letter") })
+                    FilterChip(normalizeSize == NormalizePageSize.LEGAL, { normalizeSize = NormalizePageSize.LEGAL }, { Text("Legal") })
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { normalizeDialog = false; saveNormalize.launch("resized-${normalizeSize.name.lowercase()}.pdf") }) {
+                Text(stringResource(R.string.apply_action))
+            }
+        },
+        dismissButton = { TextButton(onClick = { normalizeDialog = false; normalizeFile?.delete(); normalizeFile = null }) { Text(stringResource(R.string.cancel)) } },
+    )
+
+    qrResult?.let { value ->
+        AlertDialog(
+            onDismissRequest = { qrResult = null },
+            title = { Text(stringResource(R.string.qr_result_title)) },
+            text = {
+                SelectionContainer {
+                    Text(value, style = MaterialTheme.typography.bodyMedium)
+                }
+            },
+            confirmButton = {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (QrScannerHelpers.isWebUrl(value)) TextButton(onClick = {
+                        runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(value.trim()))) }
+                        qrResult = null
+                    }) { Text(stringResource(R.string.qr_open_link)) }
+                    TextButton(onClick = {
+                        ctx.getSystemService(ClipboardManager::class.java)
+                            ?.setPrimaryClip(ClipData.newPlainText("QR code", value))
+                        status = ctx.getString(R.string.ocr_copied)
+                        qrResult = null
+                    }) { Text(stringResource(R.string.ocr_copy)) }
+                }
+            },
+            dismissButton = {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    TextButton(onClick = {
+                        runCatching {
+                            ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(Intent.EXTRA_TEXT, value)
+                            }, null))
+                        }
+                    }) { Text(stringResource(R.string.share)) }
+                    TextButton(onClick = { qrResult = null }) { Text(stringResource(R.string.close)) }
+                }
+            },
+        )
+    }
+
+    if (wmDialog) AlertDialog(
+        onDismissRequest = { wmDialog = false; wmFile?.delete(); wmFile = null },
+        title = { Text(stringResource(R.string.watermark_pdf)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(wmText, { wmText = it }, label = { Text(stringResource(R.string.watermark_text_hint)) }, singleLine = true)
+                Text("${stringResource(R.string.watermark_opacity)}: ${(wmAlpha / 255f * 100).toInt()}%", style = MaterialTheme.typography.bodySmall)
+                Slider(wmAlpha, { wmAlpha = it }, valueRange = 20f..180f)
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = wmText.isNotBlank(), onClick = { wmDialog = false; saveWm.launch("watermarked.pdf") }) {
+                Text(stringResource(R.string.apply_action))
+            }
+        },
+        dismissButton = { TextButton(onClick = { wmDialog = false; wmFile?.delete(); wmFile = null }) { Text(stringResource(R.string.cancel)) } },
+    )
+
+    if (pnumDialog) AlertDialog(
+        onDismissRequest = { pnumDialog = false; pnumFile?.delete(); pnumFile = null },
+        title = { Text(stringResource(R.string.page_numbers_pdf)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FilterChip(pnumPos == PageNumberPosition.BOTTOM_LEFT, { pnumPos = PageNumberPosition.BOTTOM_LEFT }, { Text(stringResource(R.string.page_numbers_left)) })
+                    FilterChip(pnumPos == PageNumberPosition.BOTTOM_CENTER, { pnumPos = PageNumberPosition.BOTTOM_CENTER }, { Text(stringResource(R.string.page_numbers_center)) })
+                    FilterChip(pnumPos == PageNumberPosition.BOTTOM_RIGHT, { pnumPos = PageNumberPosition.BOTTOM_RIGHT }, { Text(stringResource(R.string.page_numbers_right)) })
+                }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.page_numbers_include_total), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    Switch(pnumTotal, { pnumTotal = it })
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { pnumDialog = false; savePnum.launch("numbered.pdf") }) {
+                Text(stringResource(R.string.apply_action))
+            }
+        },
+        dismissButton = { TextButton(onClick = { pnumDialog = false; pnumFile?.delete(); pnumFile = null }) { Text(stringResource(R.string.cancel)) } },
+    )
+
+    if (spreadDialog) AlertDialog(
+        onDismissRequest = { spreadDialog = false; spreadFile?.delete(); spreadFile = null },
+        title = { Text(stringResource(R.string.book_split_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("${stringResource(R.string.book_split_ratio)}: ${(spreadRatio * 100).toInt()}%", style = MaterialTheme.typography.bodySmall)
+                Slider(spreadRatio, { spreadRatio = it }, valueRange = 0.25f..0.75f)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.book_split_rtl), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    Switch(spreadRtl, { spreadRtl = it })
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { spreadDialog = false; saveSpread.launch("split-book.pdf") }) {
+                Text(stringResource(R.string.apply_action))
+            }
+        },
+        dismissButton = { TextButton(onClick = { spreadDialog = false; spreadFile?.delete(); spreadFile = null }) { Text(stringResource(R.string.cancel)) } },
+    )
+
+    if (protectDialog) AlertDialog(
+        onDismissRequest = { protectDialog = false; protectFile?.delete(); protectFile = null },
+        title = { Text(stringResource(R.string.protect_pdf)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(R.string.protect_pdf_body), style = MaterialTheme.typography.bodySmall)
+                OutlinedTextField(
+                    protectPassword, { protectPassword = it },
+                    label = { Text(stringResource(R.string.password_label)) },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = protectPassword.isNotBlank(), onClick = { protectDialog = false; saveProtect.launch("protected.pdf") }) {
+                Text(stringResource(R.string.export_pdf))
+            }
+        },
+        dismissButton = { TextButton(onClick = { protectDialog = false; protectFile?.delete(); protectFile = null }) { Text(stringResource(R.string.cancel)) } },
+    )
 
     if (extractDialog) {
         val valid = extractPageIndexes(extractRange, extractCount) != null

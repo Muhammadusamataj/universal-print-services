@@ -192,11 +192,12 @@ private fun QuickTile(icon: Int, label: String, primary: Boolean, modifier: Modi
 @Composable
 private fun PrinterStrip(printer: SavedPrinter?, status: String?, onChange: () -> Unit) {
     val idle = stringResource(R.string.printer_state_idle)
+    val processing = stringResource(R.string.printer_state_processing)
     val dot = when {
-        printer == null -> MaterialTheme.colorScheme.outline
+        printer == null || status == null -> MaterialTheme.colorScheme.outline
         status == idle -> MaterialTheme.colorScheme.tertiary
-        status == null -> MaterialTheme.colorScheme.outline
-        else -> MaterialTheme.colorScheme.tertiary
+        status == processing -> MaterialTheme.colorScheme.primary
+        else -> MaterialTheme.colorScheme.error
     }
     Card(Modifier.fillMaxWidth(), border = hairlineBorder()) {
         Row(

@@ -5,18 +5,20 @@ import android.content.ClipboardManager
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -48,6 +50,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -64,12 +68,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -78,6 +85,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import java.io.File
 import kotlinx.coroutines.CancellationException
@@ -117,6 +125,19 @@ fun DocumentDetailScreen(
     var exportMenu by remember { mutableStateOf(false) }
     var protectDialog by remember { mutableStateOf(false) }
     var protectPassword by remember { mutableStateOf("") }
+    var watermarkDialog by remember { mutableStateOf(false) }
+    var watermarkText by remember { mutableStateOf("CONFIDENTIAL") }
+    var watermarkAlpha by remember { mutableFloatStateOf(55f) }
+    var pageNumDialog by remember { mutableStateOf(false) }
+    var pageNumPos by remember { mutableStateOf(PageNumberPosition.BOTTOM_CENTER) }
+    var pageNumTotal by remember { mutableStateOf(true) }
+    var splitDialog by remember { mutableStateOf(false) }
+    var splitRatio by remember { mutableFloatStateOf(0.5f) }
+    var splitRtl by remember { mutableStateOf(false) }
+    var regionOcrOpen by remember { mutableStateOf(false) }
+    var regionRect by remember { mutableStateOf(android.graphics.RectF(0.15f, 0.2f, 0.85f, 0.65f)) }
+    var regionText by remember { mutableStateOf<String?>(null) }
+    var regionRunning by remember { mutableStateOf(false) }
     var ocrSheet by remember { mutableStateOf(false) }
     var ocrText by remember { mutableStateOf<String?>(null) }
     var ocrRunning by remember { mutableStateOf(false) }
@@ -127,6 +148,15 @@ fun DocumentDetailScreen(
     var infoText by remember { mutableStateOf<String?>(null) }
     var ocrLang by remember { mutableStateOf(OcrLanguage.LATIN) }
     var ocrPages by remember { mutableStateOf<List<String>?>(null) }
+    var ocrBoxPages by remember { mutableStateOf<List<OcrPageResult>?>(null) }
+    var translateTarget by remember { mutableStateOf(TranslateLang.URDU) }
+    var translateBusy by remember { mutableStateOf(false) }
+    var translatedText by remember { mutableStateOf<String?>(null) }
+    var translateError by remember { mutableStateOf<String?>(null) }
+    var compressDialog by remember { mutableStateOf(false) }
+    var compressPreset by remember { mutableStateOf(CompressPreset.BALANCED) }
+    var normalizeDialog by remember { mutableStateOf(false) }
+    var normalizeSize by remember { mutableStateOf(NormalizePageSize.A4) }
 
     LaunchedEffect(scan.file.path, reload) {
         pageCount = withContext(Dispatchers.IO) { runCatching { PdfTools.pageCount(scan.file) }.getOrDefault(0) }
@@ -164,9 +194,11 @@ fun DocumentDetailScreen(
         ocrRunning = true; ocrError = null; ocrProgress = 0f; ocrCopied = false
         scope.launch {
             try {
-                val pages = OcrEngine.recognizePages(ctx, scan.file, ocrLang) { p -> ocrProgress = p }
+                val results = OcrEngine.recognizePagesWithBoxes(ctx, scan.file, ocrLang) { p -> ocrProgress = p }
+                val pages = results.map { it.text }
                 val text = pages.filter { it.isNotBlank() }.joinToString("\n\n")
                 withContext(Dispatchers.IO) { store.setOcrText(scan, text) }
+                ocrBoxPages = results
                 ocrPages = pages
                 ocrText = text.ifBlank { null }
                 reload++
@@ -185,6 +217,10 @@ fun DocumentDetailScreen(
         val cached = store.ocrTextOf(scan)
         ocrText = cached
         ocrPages = null // page boundaries of a cached run are not stored
+        ocrBoxPages = null
+        translatedText = null
+        translateError = null
+        translateTarget = if (ocrLang == OcrLanguage.LATIN) TranslateLang.URDU else TranslateLang.ENGLISH
         if (cached == null) runOcr()
     }
 
@@ -220,6 +256,15 @@ fun DocumentDetailScreen(
             message = ctx.getString(R.string.export_done); messageError = false
         }
     }
+    val csvExport = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { u ->
+        val text = ocrText
+        if (u != null && text != null) scope.launch {
+            withContext(Dispatchers.IO) {
+                ctx.contentResolver.openOutputStream(u)?.use { CsvExporter.writeCsv(text, it) }
+            }
+            message = ctx.getString(R.string.export_done); messageError = false
+        }
+    }
     val protectExport = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { u ->
         if (u != null) {
             val pw = protectPassword
@@ -239,7 +284,18 @@ fun DocumentDetailScreen(
         if (u != null) runOperation(ctx.getString(R.string.processing), success = ctx.getString(R.string.export_done)) {
             val out = File(ctx.cacheDir, "compressed-${System.currentTimeMillis()}.pdf")
             try {
-                PdfPro.compress(ctx, scan.file, out)
+                PdfPro.compressPreset(ctx, scan.file, out, compressPreset) { p -> progress = p }
+                PdfTools.copyTo(ctx.contentResolver, out, u)
+            } finally {
+                out.delete()
+            }
+        }
+    }
+    val normalizeExport = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { u ->
+        if (u != null) runOperation(ctx.getString(R.string.processing), success = ctx.getString(R.string.export_done)) {
+            val out = File(ctx.cacheDir, "resized-${System.currentTimeMillis()}.pdf")
+            try {
+                PdfPro.normalizePageSize(ctx, scan.file, out, normalizeSize) { p -> progress = p }
                 PdfTools.copyTo(ctx.contentResolver, out, u)
             } finally {
                 out.delete()
@@ -257,20 +313,70 @@ fun DocumentDetailScreen(
             }
         }
     }
-    val searchableExport = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { u ->        if (u != null) scope.launch {
-            val pages = ocrPages ?: runCatching {
-                OcrEngine.recognizePages(ctx, scan.file, ocrLang) { p -> ocrProgress = p }
+    val longImageExport = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/jpeg")) { u ->
+        if (u != null) runOperation(ctx.getString(R.string.processing), success = ctx.getString(R.string.export_done)) {
+            ctx.contentResolver.openOutputStream(u)?.use { out ->
+                PdfExtras.exportLongImage(scan.file, out) { p -> progress = p }
+            } ?: error("Cannot write output")
+        }
+    }
+    val docxExport = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/vnd.openxmlformats-officedocument.wordprocessingml.document"),
+    ) { u ->
+        if (u != null) runOperation(ctx.getString(R.string.processing), success = ctx.getString(R.string.export_done)) {
+            val cachedText = store.ocrTextOf(scan)
+            val embeddedText = runCatching { PdfPro.extractText(ctx, scan.file) }.getOrNull()
+            val textPages = when {
+                !cachedText.isNullOrBlank() -> listOf(cachedText)
+                !embeddedText.isNullOrBlank() -> listOf(embeddedText)
+                else -> emptyList()
+            }
+            ctx.contentResolver.openOutputStream(u)?.use { out ->
+                DocxExporter.writeFromPdf(scan.file, scan.name, textPages, out)
+            } ?: error("Cannot write output")
+        }
+    }
+    val watermarkExport = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { u ->
+        val txt = watermarkText.trim()
+        if (u != null && txt.isNotEmpty()) runOperation(ctx.getString(R.string.processing), success = ctx.getString(R.string.export_done)) {
+            val out = File(ctx.cacheDir, "wm-${System.currentTimeMillis()}.pdf")
+            try {
+                PdfExtras.addWatermark(scan.file, out, txt, alpha = watermarkAlpha.toInt(), onProgress = { p -> progress = p }, ctx = ctx)
+                PdfTools.copyTo(ctx.contentResolver, out, u)
+            } finally {
+                out.delete()
+            }
+        }
+    }
+    val pageNumExport = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { u ->
+        if (u != null) runOperation(ctx.getString(R.string.processing), success = ctx.getString(R.string.export_done)) {
+            val out = File(ctx.cacheDir, "pnum-${System.currentTimeMillis()}.pdf")
+            try {
+                PdfExtras.addPageNumbers(scan.file, out, pageNumPos, pageNumTotal, onProgress = { p -> progress = p }, ctx = ctx)
+                PdfTools.copyTo(ctx.contentResolver, out, u)
+            } finally {
+                out.delete()
+            }
+        }
+    }
+    val searchableExport = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { u ->
+        if (u != null) scope.launch {
+            val boxed = ocrBoxPages ?: runCatching {
+                OcrEngine.recognizePagesWithBoxes(ctx, scan.file, ocrLang) { p -> ocrProgress = p }
             }.getOrNull()
-            if (pages == null) {
+            if (boxed == null) {
                 message = ctx.getString(R.string.export_failed, "OCR"); messageError = true
                 return@launch
             }
             withContext(Dispatchers.IO) {
                 runCatching {
                     val out = File(ctx.cacheDir, "searchable-${System.currentTimeMillis()}.pdf")
-                    SearchablePdf.write(ctx, scan.file, pages, out)
-                    PdfTools.copyTo(ctx.contentResolver, out, u)
-                    out.delete()
+                    try {
+                        SearchablePdf.writeWithBoxes(ctx, scan.file, boxed, out)
+                        PdfTools.copyTo(ctx.contentResolver, out, u)
+                    } finally {
+                        out.delete()
+                    }
                 }
             }.onSuccess { message = ctx.getString(R.string.export_done); messageError = false }
                 .onFailure { message = ctx.getString(R.string.export_failed, it.message ?: it.javaClass.simpleName); messageError = true }
@@ -406,17 +512,7 @@ fun DocumentDetailScreen(
             ) {
                 Button(onClick = { onPrint(store.uri(scan)) }) { Text(stringResource(R.string.print_action)) }
                 OutlinedButton(onClick = { runCatching { ctx.startActivity(store.shareIntent(scan)) } }) { Text(stringResource(R.string.share)) }
-                Box {
-                    OutlinedButton(onClick = { exportMenu = true }) { Text(stringResource(R.string.export)) }
-                    DropdownMenu(exportMenu, onDismissRequest = { exportMenu = false }) {
-                        DropdownMenuItem(text = { Text(stringResource(R.string.export_pdf)) }, onClick = { exportMenu = false; pdfExport.launch(scan.name + ".pdf") })
-                        DropdownMenuItem(text = { Text(stringResource(R.string.export_jpg)) }, onClick = { exportMenu = false; jpgExport.launch(scan.name + "-p" + (page + 1) + ".jpg") })
-                        DropdownMenuItem(text = { Text(stringResource(R.string.export_zip)) }, onClick = { exportMenu = false; zipExport.launch(scan.name + ".zip") })
-                        DropdownMenuItem(text = { Text(stringResource(R.string.protect_pdf)) }, onClick = { exportMenu = false; protectDialog = true })
-                        DropdownMenuItem(text = { Text(stringResource(R.string.compress_pdf)) }, onClick = { exportMenu = false; compressExport.launch(scan.name + "-compressed.pdf") })
-                        DropdownMenuItem(text = { Text(stringResource(R.string.export_pdfa)) }, onClick = { exportMenu = false; pdfaExport.launch(scan.name + "-archive.pdf") })
-                    }
-                }
+                OutlinedButton(onClick = { exportMenu = true }) { Text(stringResource(R.string.export)) }
             }
             Row(
                 Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
@@ -425,12 +521,50 @@ fun DocumentDetailScreen(
                 OutlinedButton(enabled = busy == null, onClick = { appendScan() }) { Text(stringResource(R.string.append_scan)) }
                 OutlinedButton(enabled = busy == null, onClick = { mergePicker.launch(arrayOf("application/pdf")) }) { Text(stringResource(R.string.merge_pdf)) }
                 OutlinedButton(enabled = busy == null, onClick = { openOcr() }) { Text(stringResource(R.string.ocr_title)) }
+                OutlinedButton(enabled = busy == null, onClick = { regionText = null; regionOcrOpen = true }) { Text(stringResource(R.string.region_ocr_title)) }
                 OutlinedButton(enabled = busy == null, onClick = { onAnnotate(scan, page) }) { Text(stringResource(R.string.annotate_title)) }
                 OutlinedButton(enabled = busy == null, onClick = {
                     infoText = runCatching { store.ocrTextOf(scan) }.getOrNull()
                     infoOpen = true
                 }) { Text(stringResource(R.string.insights_title)) }
             }
+        }
+    }
+
+    if (exportMenu) ModalBottomSheet(
+        onDismissRequest = { exportMenu = false },
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+    ) {
+        Column(
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Text(stringResource(R.string.export), style = MaterialTheme.typography.titleLarge)
+            Text(
+                stringResource(R.string.export_section_files),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+            ExportSheetRow(stringResource(R.string.export_pdf)) { exportMenu = false; pdfExport.launch(scan.name + ".pdf") }
+            ExportSheetRow(stringResource(R.string.export_docx)) { exportMenu = false; docxExport.launch(scan.name + ".docx") }
+            ExportSheetRow(stringResource(R.string.export_long_image)) { exportMenu = false; longImageExport.launch(scan.name + "-long.jpg") }
+            ExportSheetRow(stringResource(R.string.export_jpg)) { exportMenu = false; jpgExport.launch(scan.name + "-p" + (page + 1) + ".jpg") }
+            ExportSheetRow(stringResource(R.string.export_zip)) { exportMenu = false; zipExport.launch(scan.name + ".zip") }
+            ExportSheetRow(stringResource(R.string.export_pdfa)) { exportMenu = false; pdfaExport.launch(scan.name + "-archive.pdf") }
+
+            Text(
+                stringResource(R.string.export_section_tools),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(top = 12.dp),
+            )
+            ExportSheetRow(stringResource(R.string.watermark_pdf)) { exportMenu = false; watermarkDialog = true }
+            ExportSheetRow(stringResource(R.string.page_numbers_pdf)) { exportMenu = false; pageNumDialog = true }
+            ExportSheetRow(stringResource(R.string.book_split_title)) { exportMenu = false; splitDialog = true }
+            ExportSheetRow(stringResource(R.string.protect_pdf)) { exportMenu = false; protectDialog = true }
+            ExportSheetRow(stringResource(R.string.compress_pdf)) { exportMenu = false; compressDialog = true }
+            ExportSheetRow(stringResource(R.string.normalize_size_title)) { exportMenu = false; normalizeDialog = true }
         }
     }
 
@@ -479,14 +613,63 @@ fun DocumentDetailScreen(
                     OutlinedButton(onClick = { txtExport.launch(scan.name + ".txt") }) { Text(stringResource(R.string.ocr_export)) }
                     TextButton(enabled = !ocrRunning, onClick = { runOcr() }) { Text(stringResource(R.string.ocr_rerun)) }
                 }
-                OutlinedButton(onClick = { searchableExport.launch(scan.name + "-searchable.pdf") }) {
-                    Text(stringResource(R.string.ocr_searchable_pdf))
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { searchableExport.launch(scan.name + "-searchable.pdf") }) {
+                        Text(stringResource(R.string.ocr_searchable_pdf))
+                    }
+                    OutlinedButton(onClick = { csvExport.launch(scan.name + ".csv") }) {
+                        Text(stringResource(R.string.export_csv))
+                    }
                 }
                 if (ocrCopied) Text(
                     stringResource(R.string.ocr_copied),
                     color = MaterialTheme.colorScheme.primary,
                     style = MaterialTheme.typography.bodySmall,
                 )
+                androidx.compose.material3.HorizontalDivider()
+                Text(stringResource(R.string.translate_title), style = MaterialTheme.typography.labelLarge)
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    TranslateLang.entries.forEach { lang ->
+                        FilterChip(
+                            selected = translateTarget == lang,
+                            onClick = { translateTarget = lang },
+                            label = { Text(lang.shortLabel) },
+                            enabled = !translateBusy,
+                        )
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedButton(enabled = !translateBusy, onClick = {
+                        translateBusy = true
+                        translateError = null
+                        val src = OfflineTranslate.sourceLangFor(ocrLang)
+                        val dst = translateTarget
+                        scope.launch {
+                            val r = withContext(Dispatchers.IO) {
+                                runCatching { OfflineTranslate.translate(text, src, dst) }
+                            }
+                            translateBusy = false
+                            r.onSuccess { translatedText = it }
+                                .onFailure { translateError = it.message ?: it.javaClass.simpleName }
+                        }
+                    }) { Text(stringResource(if (translateBusy) R.string.translate_running else R.string.translate_action)) }
+                    if (!translatedText.isNullOrBlank()) TextButton(onClick = {
+                        ctx.getSystemService(ClipboardManager::class.java)
+                            ?.setPrimaryClip(ClipData.newPlainText("Translated OCR", translatedText))
+                        ocrCopied = true
+                    }) { Text(stringResource(R.string.ocr_copy)) }
+                }
+                if (translateBusy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                translateError?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+                translatedText?.let { tr ->
+                    SelectionContainer {
+                        Text(
+                            tr,
+                            Modifier.fillMaxWidth().heightIn(max = 220.dp).verticalScroll(rememberScrollState()),
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
+                }
             } else if (!ocrRunning && ocrError == null) {
                 Text(stringResource(R.string.ocr_empty), style = MaterialTheme.typography.bodyMedium)
                 Button(onClick = { runOcr() }) { Text(stringResource(R.string.ocr_run)) }
@@ -539,6 +722,239 @@ fun DocumentDetailScreen(
             }) { Text(stringResource(R.string.ocr_copy)) } else TextButton(onClick = { infoOpen = false }) { Text(stringResource(R.string.close)) }
         },
         dismissButton = { TextButton(onClick = { infoOpen = false }) { Text(stringResource(R.string.close)) } },
+    )
+
+    if (watermarkDialog) AlertDialog(
+        onDismissRequest = { watermarkDialog = false },
+        title = { Text(stringResource(R.string.watermark_pdf)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(
+                    watermarkText, { watermarkText = it },
+                    label = { Text(stringResource(R.string.watermark_text_hint)) },
+                    singleLine = true,
+                )
+                Text("${stringResource(R.string.watermark_opacity)}: ${(watermarkAlpha / 255f * 100).toInt()}%", style = MaterialTheme.typography.bodySmall)
+                Slider(watermarkAlpha, { watermarkAlpha = it }, valueRange = 20f..180f)
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = watermarkText.isNotBlank(), onClick = {
+                watermarkDialog = false
+                watermarkExport.launch(scan.name + "-watermarked.pdf")
+            }) { Text(stringResource(R.string.apply_action)) }
+        },
+        dismissButton = { TextButton(onClick = { watermarkDialog = false }) { Text(stringResource(R.string.cancel)) } },
+    )
+
+    if (pageNumDialog) AlertDialog(
+        onDismissRequest = { pageNumDialog = false },
+        title = { Text(stringResource(R.string.page_numbers_pdf)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FilterChip(pageNumPos == PageNumberPosition.BOTTOM_LEFT, { pageNumPos = PageNumberPosition.BOTTOM_LEFT }, { Text(stringResource(R.string.page_numbers_left)) })
+                    FilterChip(pageNumPos == PageNumberPosition.BOTTOM_CENTER, { pageNumPos = PageNumberPosition.BOTTOM_CENTER }, { Text(stringResource(R.string.page_numbers_center)) })
+                    FilterChip(pageNumPos == PageNumberPosition.BOTTOM_RIGHT, { pageNumPos = PageNumberPosition.BOTTOM_RIGHT }, { Text(stringResource(R.string.page_numbers_right)) })
+                }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.page_numbers_include_total), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    Switch(pageNumTotal, { pageNumTotal = it })
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                pageNumDialog = false
+                pageNumExport.launch(scan.name + "-numbered.pdf")
+            }) { Text(stringResource(R.string.apply_action)) }
+        },
+        dismissButton = { TextButton(onClick = { pageNumDialog = false }) { Text(stringResource(R.string.cancel)) } },
+    )
+
+    if (splitDialog) AlertDialog(
+        onDismissRequest = { splitDialog = false },
+        title = { Text(stringResource(R.string.book_split_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("${stringResource(R.string.book_split_ratio)}: ${(splitRatio * 100).toInt()}%", style = MaterialTheme.typography.bodySmall)
+                Slider(splitRatio, { splitRatio = it }, valueRange = 0.25f..0.75f)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.book_split_rtl), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    Switch(splitRtl, { splitRtl = it })
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                splitDialog = false
+                val ratio = splitRatio
+                val rtl = splitRtl
+                runOperation(ctx.getString(R.string.processing)) {
+                    val out = File(ctx.cacheDir, "split-${System.currentTimeMillis()}.pdf")
+                    try {
+                        PdfExtras.splitSpreads(scan.file, out, ratio, rtl) { p -> progress = p }
+                        val saved = store.importPdf(out, "${scan.name} (split)")
+                        message = ctx.getString(R.string.book_split_done, saved.name)
+                        messageError = false
+                    } finally {
+                        out.delete()
+                    }
+                }
+            }) { Text(stringResource(R.string.apply_action)) }
+        },
+        dismissButton = { TextButton(onClick = { splitDialog = false }) { Text(stringResource(R.string.cancel)) } },
+    )
+
+    if (regionOcrOpen) AlertDialog(
+        onDismissRequest = { regionOcrOpen = false },
+        title = { Text(stringResource(R.string.region_ocr_title)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(R.string.region_ocr_hint), style = MaterialTheme.typography.bodySmall)
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    OcrLanguage.entries.forEach { lang ->
+                        FilterChip(ocrLang == lang, { ocrLang = lang }, { Text(stringResource(ocrLangLabel(lang))) })
+                    }
+                }
+                val img = preview
+                if (img != null) {
+                    var box by remember { mutableStateOf(IntSize.Zero) }
+                    var activeCorner by remember { mutableIntStateOf(-1) }
+                    Box(Modifier.fillMaxWidth().aspectRatio(img.width.toFloat() / img.height)) {
+                        Image(img, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+                        Canvas(
+                            Modifier.fillMaxSize()
+                                .onSizeChanged { box = it }
+                                .pointerInput(Unit) {
+                                    detectDragGestures(
+                                        onDragStart = { pos ->
+                                            if (box.width > 0 && box.height > 0) {
+                                                val nx = pos.x / box.width
+                                                val ny = pos.y / box.height
+                                                val corners = listOf(
+                                                    Offset(regionRect.left, regionRect.top),
+                                                    Offset(regionRect.right, regionRect.top),
+                                                    Offset(regionRect.left, regionRect.bottom),
+                                                    Offset(regionRect.right, regionRect.bottom),
+                                                )
+                                                val idx = corners.indices.minByOrNull { (corners[it] - Offset(nx, ny)).getDistance() } ?: 0
+                                                activeCorner = if ((corners[idx] - Offset(nx, ny)).getDistance() < 0.25f) idx else -1
+                                            }
+                                        },
+                                        onDrag = { change, drag ->
+                                            change.consume()
+                                            if (activeCorner < 0 || box.width == 0 || box.height == 0) return@detectDragGestures
+                                            val dx = drag.x / box.width
+                                            val dy = drag.y / box.height
+                                            val r = android.graphics.RectF(regionRect)
+                                            val minS = 0.08f
+                                            when (activeCorner) {
+                                                0 -> { r.left = (r.left + dx).coerceIn(0f, r.right - minS); r.top = (r.top + dy).coerceIn(0f, r.bottom - minS) }
+                                                1 -> { r.right = (r.right + dx).coerceIn(r.left + minS, 1f); r.top = (r.top + dy).coerceIn(0f, r.bottom - minS) }
+                                                2 -> { r.left = (r.left + dx).coerceIn(0f, r.right - minS); r.bottom = (r.bottom + dy).coerceIn(r.top + minS, 1f) }
+                                                else -> { r.right = (r.right + dx).coerceIn(r.left + minS, 1f); r.bottom = (r.bottom + dy).coerceIn(r.top + minS, 1f) }
+                                            }
+                                            regionRect = r
+                                        },
+                                        onDragEnd = { activeCorner = -1 },
+                                        onDragCancel = { activeCorner = -1 },
+                                    )
+                                },
+                        ) {
+                            val l = regionRect.left * size.width
+                            val t = regionRect.top * size.height
+                            val r = regionRect.right * size.width
+                            val b = regionRect.bottom * size.height
+                            drawRect(Color.Black.copy(alpha = 0.45f), Offset.Zero, Size(size.width, t))
+                            drawRect(Color.Black.copy(alpha = 0.45f), Offset(0f, b), Size(size.width, size.height - b))
+                            drawRect(Color.Black.copy(alpha = 0.45f), Offset(0f, t), Size(l, b - t))
+                            drawRect(Color.Black.copy(alpha = 0.45f), Offset(r, t), Size(size.width - r, b - t))
+                            drawRect(Color.Cyan, Offset(l, t), Size(r - l, b - t), style = Stroke(3f))
+                            listOf(Offset(l, t), Offset(r, t), Offset(l, b), Offset(r, b)).forEach { o ->
+                                drawCircle(Color.White, 10f, o)
+                                drawCircle(Color.Black, 10f, o, style = Stroke(2f))
+                            }
+                        }
+                    }
+                }
+                if (regionRunning) LinearProgressIndicator(Modifier.fillMaxWidth())
+                val rt = regionText
+                if (rt != null) {
+                    if (rt.isBlank()) {
+                        Text(stringResource(R.string.region_ocr_empty), style = MaterialTheme.typography.bodySmall)
+                    } else {
+                        SelectionContainer {
+                            Text(rt, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (!regionText.isNullOrBlank()) TextButton(onClick = {
+                    ctx.getSystemService(ClipboardManager::class.java)
+                        ?.setPrimaryClip(ClipData.newPlainText("Area OCR", regionText))
+                    message = ctx.getString(R.string.ocr_copied); messageError = false
+                    regionOcrOpen = false
+                }) { Text(stringResource(R.string.ocr_copy)) }
+                TextButton(enabled = !regionRunning, onClick = {
+                    regionRunning = true
+                    scope.launch {
+                        regionText = runCatching {
+                            OcrEngine.recognizeRegion(ctx, scan.file, page, regionRect, ocrLang)
+                        }.getOrElse { it.message ?: it.javaClass.simpleName }
+                        regionRunning = false
+                    }
+                }) { Text(stringResource(R.string.region_ocr_run)) }
+            }
+        },
+        dismissButton = { TextButton(onClick = { regionOcrOpen = false }) { Text(stringResource(R.string.close)) } },
+    )
+
+    if (compressDialog) AlertDialog(
+        onDismissRequest = { compressDialog = false },
+        title = { Text(stringResource(R.string.compress_pdf)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(R.string.compress_preset_hint), style = MaterialTheme.typography.bodySmall)
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FilterChip(compressPreset == CompressPreset.BALANCED, { compressPreset = CompressPreset.BALANCED }, { Text(stringResource(R.string.compress_balanced)) })
+                    FilterChip(compressPreset == CompressPreset.SMALL_1MB, { compressPreset = CompressPreset.SMALL_1MB }, { Text(stringResource(R.string.compress_1mb)) })
+                    FilterChip(compressPreset == CompressPreset.ULTRA_300KB, { compressPreset = CompressPreset.ULTRA_300KB }, { Text(stringResource(R.string.compress_300kb)) })
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                compressDialog = false
+                compressExport.launch(scan.name + "-compressed.pdf")
+            }) { Text(stringResource(R.string.apply_action)) }
+        },
+        dismissButton = { TextButton(onClick = { compressDialog = false }) { Text(stringResource(R.string.cancel)) } },
+    )
+
+    if (normalizeDialog) AlertDialog(
+        onDismissRequest = { normalizeDialog = false },
+        title = { Text(stringResource(R.string.normalize_size_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(R.string.normalize_size_body), style = MaterialTheme.typography.bodySmall)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FilterChip(normalizeSize == NormalizePageSize.A4, { normalizeSize = NormalizePageSize.A4 }, { Text("A4") })
+                    FilterChip(normalizeSize == NormalizePageSize.LETTER, { normalizeSize = NormalizePageSize.LETTER }, { Text("Letter") })
+                    FilterChip(normalizeSize == NormalizePageSize.LEGAL, { normalizeSize = NormalizePageSize.LEGAL }, { Text("Legal") })
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                normalizeDialog = false
+                normalizeExport.launch(scan.name + "-${normalizeSize.name.lowercase()}.pdf")
+            }) { Text(stringResource(R.string.apply_action)) }
+        },
+        dismissButton = { TextButton(onClick = { normalizeDialog = false }) { Text(stringResource(R.string.cancel)) } },
     )
 
     if (protectDialog) AlertDialog(
@@ -596,6 +1012,17 @@ private fun ocrLangLabel(l: OcrLanguage): Int = when (l) {
     OcrLanguage.ARABIC -> R.string.ocr_lang_arabic
     OcrLanguage.HINDI -> R.string.ocr_lang_hindi
     OcrLanguage.BENGALI -> R.string.ocr_lang_bengali
+}
+
+@Composable
+private fun ExportSheetRow(label: String, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 12.dp, horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+        Text("›", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
 }
 
 @Composable

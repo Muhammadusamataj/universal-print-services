@@ -10,6 +10,7 @@ import android.graphics.BitmapFactory
 import android.graphics.pdf.PdfRenderer
 import android.net.Uri
 import android.os.ParcelFileDescriptor
+import android.provider.OpenableColumns
 import android.text.format.DateUtils
 import android.util.Log
 import android.widget.Toast
@@ -99,14 +100,33 @@ class ScanStore(private val ctx: Context) {
         ParcelFileDescriptor.open(f, ParcelFileDescriptor.MODE_READ_ONLY).use { PdfRenderer(it).use { r -> r.pageCount } }
     }.getOrDefault(0)
 
+    /** Pre-auto-clean original PDFs live here so users can always revert to the scanner's raw page. */
+    private val origDir: File get() = File(dir, ".orig").apply { mkdirs() }
+    private fun origFile(scan: SavedScan) = File(origDir, scan.file.name)
+    fun hasOriginal(scan: SavedScan): Boolean = origFile(scan).isFile
+
+    /** Restores the raw pre-auto-clean PDF saved for [scan]; returns true if restored. */
+    fun restoreOriginal(scan: SavedScan): Boolean {
+        val orig = origFile(scan)
+        if (!orig.isFile) return false
+        orig.copyTo(scan.file, overwrite = true)
+        orig.delete()
+        refresh(scan)
+        return true
+    }
+
     /** Copies the scanner's PDF (and a thumbnail from its first page image) into app storage. */
-    fun save(pdf: Uri, firstPage: Uri?): SavedScan {
+    fun save(pdf: Uri, firstPage: Uri?, autoClean: Boolean = true): SavedScan {
         val name = uniqueName("Scan " + stamp(System.currentTimeMillis()))
         val out = File(dir, "$name.pdf")
         val input = ctx.contentResolver.openInputStream(pdf) ?: error("Cannot read the scanned PDF")
         input.use { i -> out.outputStream().use { o -> i.copyTo(o) } }
+        // Keep a copy of the untouched scanner PDF before running auto-clean so EditScan can revert.
+        val origBackup = if (autoClean) File(origDir, out.name).also { runCatching { out.copyTo(it, overwrite = true) } } else null
+        val cleaned = autoClean && runCatching { ScanAutoClean.enhanceInPlace(out) }.getOrDefault(false)
+        if (!cleaned) origBackup?.delete()
         val scan = SavedScan(out, pageCount(out))
-        val thumbOk = firstPage?.let { u -> runCatching { writeThumb(u, scan.thumb) }.isSuccess } ?: false
+        val thumbOk = if (!cleaned) firstPage?.let { u -> runCatching { writeThumb(u, scan.thumb) }.isSuccess } ?: false else false
         if (!thumbOk) runCatching { writeThumbFromPdf(out, scan.thumb) }
         // The scanner's own copies are no longer needed.
         listOfNotNull(pdf, firstPage).forEach { u -> if (u.scheme == "file") u.path?.let { File(it) }?.takeIf { it.parentFile == scannerCache }?.delete() }
@@ -115,18 +135,45 @@ class ScanStore(private val ctx: Context) {
         return scan
     }
 
+    /** Imports an external PDF content [uri] into My scans using its display name when available. */
+    fun importPdfUri(uri: Uri, fallbackName: String = "Imported"): SavedScan {
+        val rawName = runCatching {
+            ctx.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+                if (c.moveToFirst()) c.getString(0) else null
+            }
+        }.getOrNull()
+        val baseName = rawName?.removeSuffix(".pdf")?.removeSuffix(".PDF")
+            ?.replace(Regex("""[\\/:*?"<>|\n\r]"""), "_")
+            ?.trim()
+            ?.take(60)
+            ?.takeIf { it.isNotEmpty() && !it.startsWith(".") }
+            ?: "$fallbackName ${stamp(System.currentTimeMillis())}"
+        val tmp = File(ctx.cacheDir, "import-pdf-${System.currentTimeMillis()}.pdf")
+        try {
+            ctx.contentResolver.openInputStream(uri)?.use { i -> tmp.outputStream().use { o -> i.copyTo(o) } }
+                ?: error("Cannot read the PDF")
+            return importPdf(tmp, baseName)
+        } finally {
+            tmp.delete()
+        }
+    }
+
     /**
      * Keeps the card sides of an ID card scan (for laying out copies, see IdCardScreen) and saves a one-copy ID card
      * PDF in My scans.
      */
-    fun saveIdCard(pages: List<Uri>): SavedScan {
+    fun saveIdCard(pages: List<Uri>, autoClean: Boolean = true): SavedScan {
         val out = File(dir, uniqueName(ID_CARD_PREFIX + stamp(System.currentTimeMillis())) + ".pdf")
         val sides = IdCardSheet.saveSides(ctx, pages)
-        try { IdCardSheet.write(sides, 1, false, IdCardSheet.Layout.SINGLE, out) }
+        val enhance = if (autoClean) IdCardSheet.Enhance.MAGIC else IdCardSheet.Enhance.ORIGINAL
+        val cleaned = if (enhance != IdCardSheet.Enhance.ORIGINAL) runCatching { sides.map { IdCardSheet.enhance(it, enhance) } }.getOrNull() else null
+        try { IdCardSheet.write(cleaned ?: sides, 1, false, IdCardSheet.Layout.SINGLE, out) }
         catch (t: Throwable) { out.delete(); sides.forEach { it.recycle() }; throw t }
+        finally { cleaned?.forEachIndexed { i, b -> if (b !== sides[i]) runCatching { b.recycle() } } }
         markIdCard(out, IdCardSheet.Layout.SINGLE)
-        // Keep the sides and settings beside this PDF too, so it can be edited from My scans instead of rescanning.
-        runCatching { writeTemplateDetails(out, sides, 1, false, IdCardSheet.Layout.SINGLE, IdCardSheet.Enhance.ORIGINAL) }
+        // Keep the raw sides and settings beside this PDF too, so it can be edited from My scans instead of rescanning.
+        // The saved preset is MAGIC by default, so opening the template starts from the auto-cleaned view.
+        runCatching { writeTemplateDetails(out, sides, 1, false, IdCardSheet.Layout.SINGLE, enhance) }
             .onFailure { Log.w(TAG, "template details not saved", it) }
         sides.forEach { it.recycle() }
         val scan = SavedScan(out, pageCount(out))
@@ -216,9 +263,9 @@ class ScanStore(private val ctx: Context) {
     }
 
     /** Combines pictures into one PDF (one page per picture) and saves it in My scans. */
-    fun saveImagesAsPdf(images: List<Uri>): SavedScan {
+    fun saveImagesAsPdf(images: List<Uri>, autoEnhance: Boolean = true): SavedScan {
         val out = File(dir, uniqueName("Photos " + stamp(System.currentTimeMillis())) + ".pdf")
-        try { ImagePdf.write(ctx, images, out) } catch (t: Throwable) { out.delete(); throw t }
+        try { ImagePdf.write(ctx, images, out, autoEnhance) } catch (t: Throwable) { out.delete(); throw t }
         val scan = SavedScan(out, pageCount(out))
         runCatching { writeThumbFromPdf(out, scan.thumb) }
         Log.i(TAG, "saved ${images.size} picture(s) as ${out.name}")
@@ -296,7 +343,102 @@ class ScanStore(private val ctx: Context) {
         idMarks.listFiles { f -> f.name.startsWith("$oldName.") }?.forEach { it.renameTo(File(idMarks, target.name + it.name.removePrefix(oldName))) }
         File(metaDir, "$oldName.json").takeIf { it.isFile }?.renameTo(File(metaDir, target.name + ".json"))
         File(ocrDir, "$oldName.txt").takeIf { it.isFile }?.renameTo(File(ocrDir, target.name + ".txt"))
+        File(origDir, oldName).takeIf { it.isFile }?.renameTo(File(origDir, target.name))
         return true
+    }
+
+    /** A soft-deleted scan sitting in the Recycle Bin (can be restored or deleted forever). */
+    data class TrashEntry(val id: String, val name: String, val pdf: File, val deletedAt: Long, val sizeBytes: Long)
+
+    private val trashDir: File get() = File(dir, ".trash").apply { mkdirs() }
+
+    /**
+     * Soft-deletes a scan by moving its PDF, thumbnail, metadata, OCR text and ID card markers
+     * into `.trash/<id>/` so the user can recover it later.
+     */
+    fun moveToTrash(scan: SavedScan) {
+        val id = "${System.currentTimeMillis()}-${scan.file.name.hashCode().toUInt()}"
+        val slot = File(trashDir, id).apply { mkdirs() }
+        val dstPdf = File(slot, "doc.pdf")
+        if (!scan.file.renameTo(dstPdf)) {
+            scan.file.copyTo(dstPdf, overwrite = true)
+            scan.file.delete()
+        }
+        if (scan.thumb.isFile) scan.thumb.renameTo(File(slot, "thumb.jpg"))
+        val mf = metaFile(scan)
+        if (mf.isFile) mf.renameTo(File(slot, "meta.json"))
+        val of = ocrFile(scan)
+        if (of.isFile) of.renameTo(File(slot, "ocr.txt"))
+        val orig = origFile(scan)
+        if (orig.isFile) orig.renameTo(File(slot, "orig.pdf"))
+        idMarks.listFiles { f -> f.name.startsWith(scan.file.name + ".") }?.forEach { m ->
+            val suffix = m.name.removePrefix(scan.file.name + ".")
+            m.renameTo(File(slot, "id.$suffix"))
+        }
+        File(slot, "entry.json").writeText(
+            JSONObject()
+                .put("name", scan.name)
+                .put("fileName", scan.file.name)
+                .put("deletedAt", System.currentTimeMillis())
+                .toString(),
+        )
+    }
+
+    /** Lists all items currently in the Recycle Bin, newest deleted first, purging items older than 30 days. */
+    fun listTrash(maxAgeDays: Long = 30): List<TrashEntry> {
+        val cutoff = System.currentTimeMillis() - maxAgeDays * 86_400_000L
+        return trashDir.listFiles { f -> f.isDirectory }.orEmpty().mapNotNull { slot ->
+            val info = File(slot, "entry.json")
+            val pdf = File(slot, "doc.pdf")
+            if (!pdf.isFile || !info.isFile) { slot.deleteRecursively(); return@mapNotNull null }
+            val o = runCatching { JSONObject(info.readText()) }.getOrNull() ?: return@mapNotNull null
+            val deletedAt = o.optLong("deletedAt", slot.lastModified())
+            if (deletedAt < cutoff) { slot.deleteRecursively(); return@mapNotNull null }
+            TrashEntry(
+                id = slot.name,
+                name = o.optString("name", "Scan"),
+                pdf = pdf,
+                deletedAt = deletedAt,
+                sizeBytes = pdf.length(),
+            )
+        }.sortedByDescending { it.deletedAt }
+    }
+
+    /** Restores a [TrashEntry] back into My scans (with a unique name if one already exists). */
+    fun restoreFromTrash(entry: TrashEntry): SavedScan {
+        val slot = File(trashDir, entry.id)
+        val restoredName = uniqueName(entry.name)
+        val targetPdf = File(dir, "$restoredName.pdf")
+        if (!entry.pdf.renameTo(targetPdf)) {
+            entry.pdf.copyTo(targetPdf, overwrite = true)
+            entry.pdf.delete()
+        }
+        val scan = SavedScan(targetPdf, pageCount(targetPdf))
+        val thumb = File(slot, "thumb.jpg")
+        if (thumb.isFile) thumb.renameTo(scan.thumb) else runCatching { writeThumbFromPdf(targetPdf, scan.thumb) }
+        val meta = File(slot, "meta.json")
+        if (meta.isFile) meta.renameTo(metaFile(scan))
+        val ocr = File(slot, "ocr.txt")
+        if (ocr.isFile) ocr.renameTo(ocrFile(scan))
+        val orig = File(slot, "orig.pdf")
+        if (orig.isFile) orig.renameTo(origFile(scan))
+        slot.listFiles { f -> f.name.startsWith("id.") }?.forEach { m ->
+            val suffix = m.name.removePrefix("id.")
+            m.renameTo(File(idMarks, "${targetPdf.name}.$suffix"))
+        }
+        slot.deleteRecursively()
+        DriveBackup.schedule(ctx)
+        return scan
+    }
+
+    /** Permanently deletes one item from the Recycle Bin. */
+    fun deleteTrashForever(entry: TrashEntry) {
+        File(trashDir, entry.id).deleteRecursively()
+    }
+
+    /** Permanently empties the Recycle Bin. */
+    fun emptyTrash() {
+        trashDir.listFiles()?.forEach { it.deleteRecursively() }
     }
 
     fun delete(scan: SavedScan) {
@@ -304,6 +446,7 @@ class ScanStore(private val ctx: Context) {
         idMarks.listFiles { f -> f.name.startsWith(scan.file.name + ".") }?.forEach { it.delete() }
         metaFile(scan).delete()
         ocrFile(scan).delete()
+        origFile(scan).delete()
     }
 
     /** After the PDF was edited in place: new thumbnail, and the backup picks the new file up. */
@@ -372,10 +515,31 @@ private fun Context.findActivity(): Activity? {
  * scanner module could not be installed, so the caller can fall back to the plain camera.
  */
 @Composable
-fun rememberDocumentScanner(onScanned: (SavedScan) -> Unit, onUnavailable: (String) -> Unit, idCard: Boolean = false): () -> Unit {
+fun rememberDocumentScanner(onScanned: (SavedScan) -> Unit, onUnavailable: (String) -> Unit, idCard: Boolean = false, autoClean: Boolean = true): () -> Unit {
     val ctx = LocalContext.current
     val store = remember { ScanStore(ctx) }
     val scope = rememberCoroutineScope()
+    var fallbackPhoto by remember { mutableStateOf<File?>(null) }
+    val cameraFallback = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
+        val photo = fallbackPhoto
+        fallbackPhoto = null
+        if (!ok || photo == null || !photo.isFile) { photo?.delete(); return@rememberLauncherForActivityResult }
+        val photoUri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.exports", photo)
+        scope.launch {
+            val saved = withContext(Dispatchers.IO) {
+                runCatching {
+                    if (idCard) store.saveIdCard(listOf(photoUri), autoClean)
+                    else store.saveImagesAsPdf(listOf(photoUri), autoEnhance = autoClean)
+                }.also { photo.delete() }
+            }
+            saved.onSuccess { s ->
+                Analytics(ctx).log(if (idCard) "id_card_saved" else "scan_saved", mapOf("pages" to s.pages, "fallback" to 1))
+                onScanned(s)
+            }.onFailure {
+                onUnavailable(it.message ?: it.javaClass.simpleName)
+            }
+        }
+    }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { res ->
         Log.i(TAG, "scanner result ${res.resultCode}")
         if (res.resultCode != Activity.RESULT_OK) return@rememberLauncherForActivityResult
@@ -387,7 +551,7 @@ fun rememberDocumentScanner(onScanned: (SavedScan) -> Unit, onUnavailable: (Stri
         }
         scope.launch {
             val saved = withContext(Dispatchers.IO) {
-                runCatching { if (idCard) store.saveIdCard(images) else store.save(pdf!!, images.firstOrNull()) }
+                runCatching { if (idCard) store.saveIdCard(images, autoClean) else store.save(pdf!!, images.firstOrNull(), autoClean) }
             }
             saved.onSuccess { s -> Analytics(ctx).log(if (idCard) "id_card_saved" else "scan_saved", mapOf("pages" to if (idCard) images.size else s.pages)); onScanned(s) }
                 .onFailure {
@@ -412,7 +576,21 @@ fun rememberDocumentScanner(onScanned: (SavedScan) -> Unit, onUnavailable: (Stri
                 val options = builder.build()
                 GmsDocumentScanning.getClient(options).getStartScanIntent(activity)
                     .addOnSuccessListener { sender -> launcher.launch(IntentSenderRequest.Builder(sender).build()) }
-                    .addOnFailureListener { e -> onUnavailable(e.message ?: e.javaClass.simpleName) }
+                    .addOnFailureListener { e ->
+                        // Fallback to the system camera app on non-GMS or offline first-run phones.
+                        val launched = runCatching {
+                            val dir = File(ctx.cacheDir, "scans").apply { mkdirs() }
+                            val photo = File(dir, "cam-${System.currentTimeMillis()}.jpg")
+                            fallbackPhoto = photo
+                            val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.exports", photo)
+                            cameraFallback.launch(uri)
+                        }.isSuccess
+                        if (!launched) {
+                            fallbackPhoto?.delete()
+                            fallbackPhoto = null
+                            onUnavailable(e.message ?: e.javaClass.simpleName)
+                        }
+                    }
             }
         }
     }

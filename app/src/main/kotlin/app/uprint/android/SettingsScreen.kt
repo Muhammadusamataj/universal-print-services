@@ -52,7 +52,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 @Composable
-fun SettingsScreen(s: Settings, appearance: AppearanceStore, themeMode: ThemeMode) {
+fun SettingsScreen(s: Settings, appearance: AppearanceStore, themeMode: ThemeMode, onGuide: () -> Unit = {}) {
     val ctx = LocalContext.current
     val appSettings = remember { AppSettings(ctx) }
     val analytics = remember { Analytics(ctx) }
@@ -68,6 +68,22 @@ fun SettingsScreen(s: Settings, appearance: AppearanceStore, themeMode: ThemeMod
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        Text(stringResource(R.string.guide_title), style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.guide_open_body), style = MaterialTheme.typography.bodySmall)
+        OutlinedButton(onClick = onGuide) { Text(stringResource(R.string.guide_title)) }
+
+        HorizontalDivider()
+        Text(stringResource(R.string.auto_clean_title), style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.auto_clean_body), style = MaterialTheme.typography.bodySmall)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Switch(
+                checked = s.autoEnhance,
+                onCheckedChange = { on -> scope.launch { appSettings.setAutoEnhance(on) } },
+            )
+            Text(stringResource(if (s.autoEnhance) R.string.auto_clean_on else R.string.auto_clean_off), style = MaterialTheme.typography.bodyMedium)
+        }
+
+        HorizontalDivider()
         Text(stringResource(R.string.updates_title), style = MaterialTheme.typography.titleMedium)
         when {
             !BuildConfig.UPDATES_ENABLED -> Text(stringResource(R.string.updates_play), style = MaterialTheme.typography.bodySmall)

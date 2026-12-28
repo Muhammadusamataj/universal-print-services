@@ -23,7 +23,8 @@ enum class InvertMode { AUTO, ON, OFF }
 /**
  * User layout choices applied while rasterising.
  * [pages]: 0-based original pages to print (null = all); [nUp]: 1, 2 or 4 pages per sheet;
- * [docMode]: high-contrast black-and-white for scanned documents and camera photos of paper;
+ * [docMode]: force document clean-up (white paper, dark ink) on camera photos of paper; paper
+ * photos are also recognised and cleaned automatically, so [docMode] is only needed to force it;
  * [invert]: dark pages (dark-mode screenshots, receipts) are turned around, so they print as dark
  * text on white paper instead of a wall of ink; AUTO looks at each page, ON always, OFF never;
  * [quality]: mono rendering style for anything that is not plain text.
@@ -101,22 +102,9 @@ abstract class BandPageSource(protected val paper: PaperSize, protected val dpi:
             if (m == Dither.Mode.ERROR_DIFFUSION) diffusion.band(gray, w, rows, y0, out) else Dither.band(gray, w, rows, y0, out, m)
         }
         fun luminance(p: Int) = ((p shr 16 and 0xFF) * 299 + (p shr 8 and 0xFF) * 587 + (p and 0xFF) * 114) / 1000
-        if (options.invert != InvertMode.AUTO) {
-            val invert = options.invert == InvertMode.ON
-            render(index, w, h, dpi, cancel) { bmp, y0, rows ->
-                bmp.getPixels(px, 0, w, 0, 0, w, rows)
-                for (i in 0 until w * rows) {
-                    val g = luminance(px[i])
-                    gray[i] = tone(if (invert) 255 - g else g).toByte()
-                }
-                ditherBand(y0, rows)
-            }
-            return out
-        }
-        // Auto, per page: keep this page's grey values first, so a dark page (a dark-mode screenshot or
-        // receipt) is turned around before any of it is dithered into a wall of ink. Only the content
-        // box is turned, so the white sheet margin of an inset screenshot stays white, and a normal
-        // page is dithered unchanged. One page is buffered at a time (about 9 MB for A4 at 300 dpi).
+        // Keep this page's grey values first: dark pages are turned around and paper photos are
+        // cleaned up before any of it is dithered into ink. One page is buffered at a time
+        // (about 9 MB for A4 at 300 dpi).
         val page = ByteArray(w * h)
         render(index, w, h, dpi, cancel) { bmp, y0, rows ->
             bmp.getPixels(px, 0, w, 0, 0, w, rows)
@@ -127,7 +115,7 @@ abstract class BandPageSource(protected val paper: PaperSize, protected val dpi:
         for (y in 0 until h) {
             val row = y * w
             for (x in 0 until w) {
-                if (page[row + x].toInt() and 0xFF < CONTENT_WHITE) {
+                if ((page[row + x].toInt() and 0xFF) < CONTENT_WHITE) {
                     if (x < bx0) bx0 = x
                     if (x > bx1) bx1 = x
                     if (y < by0) by0 = y
@@ -135,7 +123,18 @@ abstract class BandPageSource(protected val paper: PaperSize, protected val dpi:
                 }
             }
         }
-        val invert = isDarkPage(page)
+        val hasContent = bx1 >= bx0 && by1 >= by0
+        val autoInvert = options.invert == InvertMode.AUTO
+        val invert = when (options.invert) {
+            InvertMode.ON -> true
+            InvertMode.OFF -> false
+            InvertMode.AUTO -> isDarkPage(page)
+        }
+        // A camera photo of paper has a dim grey background: printed as-is it becomes a wall of
+        // dots. Clean it (white paper, dark ink) unless the page is a dark screenshot being inverted.
+        if (hasContent && !invert && (options.docMode || DocumentPhoto.isPaperPhoto(page, w, h, bx0, by0, bx1 + 1, by1 + 1))) {
+            DocumentPhoto.clean(page, w, h, bx0, by0, bx1 + 1, by1 + 1)
+        }
         var y0 = 0
         while (y0 < h) {
             val rows = min(BAND, h - y0)
@@ -143,10 +142,13 @@ abstract class BandPageSource(protected val paper: PaperSize, protected val dpi:
                 val y = y0 + r
                 val src = y * w
                 val dst = r * w
-                val turnRow = invert && y in by0..by1
+                // Forced inversion turns the whole sheet; AUTO only turns the content box, so
+                // the white paper margin around an inset dark screenshot stays white.
+                val turnRow = invert && (!autoInvert || (hasContent && y in by0..by1))
                 for (x in 0 until w) {
                     val g = page[src + x].toInt() and 0xFF
-                    gray[dst + x] = tone(if (turnRow && x in bx0..bx1) 255 - g else g).toByte()
+                    val turn = turnRow && (!autoInvert || x in bx0..bx1)
+                    gray[dst + x] = tone(if (turn) 255 - g else g).toByte()
                 }
             }
             ditherBand(y0, rows)
@@ -269,12 +271,8 @@ class ImageRasterSource(private val file: File, paper: PaperSize, dpi: Int) : Ba
     // Photos (and ID cards) get error diffusion: ordered dots hide fine patterns and turn dark areas into a grid.
     override val ditherMode get() = if (options.quality != PrintQuality.AUTO) qualityMode(Dither.Mode.ERROR_DIFFUSION)
         else if (options.docMode) Dither.Mode.THRESHOLD else Dither.Mode.ERROR_DIFFUSION
-    /** Document mode: stretch grey 70..190 to full range so paper turns white and ink black (camera shadows vanish). */
-    override fun tone(gray: Int) = when {
-        options.quality == PrintQuality.INK_SAVER -> inkCurve[gray]
-        !options.docMode -> gray
-        else -> ((gray - 70) * 255 / 120).coerceIn(0, 255)
-    }
+    /** Document mode forces the paper clean-up in [BandPageSource.page]; ink saver lifts mid-tones. */
+    override fun tone(gray: Int) = if (options.quality == PrintQuality.INK_SAVER) inkCurve[gray] else gray
 
     override fun begin(pageIndex: Int, w: Int, h: Int, targetDpi: Int) {
         val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -284,7 +282,11 @@ class ImageRasterSource(private val file: File, paper: PaperSize, dpi: Int) : Ba
         while (o.outWidth.toLong() / s * (o.outHeight / s) > 12_000_000L ||
             o.outWidth / s > w * 2 || o.outHeight / s > h * 2) s *= 2
         val b = BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = s }) ?: throw PrintException(ErrorKind.BAD_INPUT, "Cannot decode image")
-        val img = applyExifOrientation(b)
+        val oriented = applyExifOrientation(b)
+        // Photos of paper are cleaned (shadows removed, paper white) on this background thread
+        // before rasterising, so preview and printer both get a clean page without extra steps.
+        val img = DocumentPrintCleaner.autoCleanForPrint(oriented)
+        if (img !== oriented) oriented.recycle()
         bmp = img
         matrix = placeMatrix(img.width.toFloat(), img.height.toFloat(), printable(w, h, targetDpi), targetDpi, null)
     }

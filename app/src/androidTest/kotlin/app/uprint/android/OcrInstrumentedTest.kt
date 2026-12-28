@@ -7,6 +7,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
 import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -67,5 +68,39 @@ class OcrInstrumentedTest {
             file.delete()
         }
         assertTrue("Urdu OCR returned nothing", text.isNotBlank())
+    }
+
+    @Test
+    fun regionOcrReadsOnlyTheSelectedPartOfAPage() {
+        val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+        val file = File(ctx.cacheDir, "ocr-region.pdf")
+        val doc = PdfDocument()
+        try {
+            val page = doc.startPage(PdfDocument.PageInfo.Builder(595, 842, 1).create())
+            page.canvas.drawColor(Color.WHITE)
+            val paint = Paint().apply { color = Color.BLACK; textSize = 44f; isAntiAlias = true }
+            page.canvas.drawText("TOP AREA INVOICE 7788", 50f, 180f, paint)
+            page.canvas.drawText("BOTTOM FOOTER TEXT 4455", 50f, 700f, paint)
+            doc.finishPage(page)
+            file.outputStream().use { doc.writeTo(it) }
+        } finally {
+            doc.close()
+        }
+        try {
+            val top = runBlocking {
+                OcrEngine.recognizeRegion(ctx, file, 0, android.graphics.RectF(0f, 0f, 1f, 0.38f), OcrLanguage.LATIN)
+            }
+            val bottom = runBlocking {
+                OcrEngine.recognizeRegion(ctx, file, 0, android.graphics.RectF(0f, 0.65f, 1f, 1f), OcrLanguage.LATIN)
+            }
+            val topUpper = top.uppercase()
+            val bottomUpper = bottom.uppercase()
+            assertTrue("top region OCR returned: $top", topUpper.contains("INVOICE") || topUpper.contains("7788"))
+            assertFalse("top region leaked footer text: $top", topUpper.contains("FOOTER") || topUpper.contains("4455"))
+            assertTrue("bottom region OCR returned: $bottom", bottomUpper.contains("FOOTER") || bottomUpper.contains("4455"))
+            assertFalse("bottom region leaked header text: $bottom", bottomUpper.contains("INVOICE") || bottomUpper.contains("7788"))
+        } finally {
+            file.delete()
+        }
     }
 }

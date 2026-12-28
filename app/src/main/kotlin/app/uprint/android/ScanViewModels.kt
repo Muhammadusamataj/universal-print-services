@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import app.uprint.core.IppCapabilities
 import app.uprint.core.IppClient
 import java.io.File
+import javax.crypto.SecretKey
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -49,16 +50,28 @@ data class DocumentManagerState(
     val selection: Set<String> = emptySet(),
     val selecting: Boolean = false,
     val vault: List<VaultStore.Entry>? = null,
+    val trash: List<ScanStore.TrashEntry>? = null,
 ) {
-    val folders: List<String> get() = meta.values.mapNotNull { it.folder }.distinct().sorted()
+    /** Unique folder paths including parent prefixes (so "Work/Invoices" also exposes "Work"). */
+    val folders: List<String> get() = meta.values
+        .mapNotNull { it.folder?.trim('/') }
+        .filter { it.isNotEmpty() }
+        .flatMap { path ->
+            val parts = path.split('/').filter { it.isNotBlank() }
+            parts.indices.map { i -> parts.take(i + 1).joinToString("/") }
+        }
+        .distinct()
+        .sorted()
     val tags: List<String> get() = meta.values.flatMap { it.tags }.distinct().sorted()
 
     val visible: List<SavedScan> get() {
         val q = searchNormalize(query)
         val filtered = scans.orEmpty().filter { s ->
             val inside = ocr[s.file.name]?.let { searchNormalize(it).contains(q) } == true
+            val scanFolder = meta[s.file.name]?.folder?.trim('/')
+            val folderMatch = folder == null || (scanFolder != null && (scanFolder == folder || scanFolder.startsWith("$folder/")))
             (q.isEmpty() || searchNormalize(s.name).contains(q) || meta[s.file.name]?.tags?.any { searchNormalize(it).contains(q) } == true || inside) &&
-                (folder == null || meta[s.file.name]?.folder == folder) &&
+                folderMatch &&
                 (tag == null || meta[s.file.name]?.tags?.contains(tag) == true)
         }
         return when (sort) {
@@ -77,18 +90,39 @@ class DocumentManagerViewModel(app: Application) : AndroidViewModel(app) {
     private val store = ScanStore(app)
     private val _state = MutableStateFlow(DocumentManagerState())
     val state: StateFlow<DocumentManagerState> = _state.asStateFlow()
+    private var unlockedVaultKey: SecretKey? = null
+
+    fun setVaultKey(key: SecretKey) {
+        unlockedVaultKey = key
+        refresh()
+    }
+
+    fun lockVault() {
+        unlockedVaultKey = null
+        _state.update { it.copy(vault = emptyList()) }
+    }
+
+    private fun activeVaultKey(app: Application): SecretKey? {
+        unlockedVaultKey?.let { return it }
+        return if (!VaultKeyring.exists(File(app.filesDir, "vault"))) VaultKey.get() else null
+    }
 
     fun refresh() = viewModelScope.launch { reload() }
 
     private suspend fun reload() {
         val app = getApplication<Application>()
         val data = withContext(Dispatchers.IO) {
+            val vKey = activeVaultKey(app)
+            val entries = if (vKey != null) {
+                runCatching { VaultStore(File(app.filesDir, "vault"), vKey).list() }.getOrDefault(emptyList())
+            } else emptyList()
             Loaded(
                 store.list(), store.allMeta(), store.allOcr(),
-                runCatching { VaultStore(File(app.filesDir, "vault"), VaultKey.get()).list() }.getOrDefault(emptyList()),
+                entries,
+                runCatching { store.listTrash() }.getOrDefault(emptyList()),
             )
         }
-        _state.update { it.copy(scans = data.scans, meta = data.meta, ocr = data.ocr, vault = data.vault) }
+        _state.update { it.copy(scans = data.scans, meta = data.meta, ocr = data.ocr, vault = data.vault, trash = data.trash) }
     }
 
     private data class Loaded(
@@ -96,6 +130,7 @@ class DocumentManagerViewModel(app: Application) : AndroidViewModel(app) {
         val meta: Map<String, ScanMeta>,
         val ocr: Map<String, String>,
         val vault: List<VaultStore.Entry>,
+        val trash: List<ScanStore.TrashEntry>,
     )
 
     fun setQuery(q: String) = _state.update { it.copy(query = q) }
@@ -125,9 +160,24 @@ class DocumentManagerViewModel(app: Application) : AndroidViewModel(app) {
 
     fun deleteSelected(onDone: () -> Unit = {}) = viewModelScope.launch {
         val list = selectedScans()
-        withContext(Dispatchers.IO) { list.forEach { store.delete(it) } }
+        withContext(Dispatchers.IO) { list.forEach { store.moveToTrash(it) } }
         _state.update { it.copy(selection = emptySet(), selecting = false) }
         reload(); onDone()
+    }
+
+    fun restoreTrashEntry(entry: ScanStore.TrashEntry, onDone: () -> Unit = {}) = viewModelScope.launch {
+        withContext(Dispatchers.IO) { runCatching { store.restoreFromTrash(entry) } }
+        reload(); onDone()
+    }
+
+    fun deleteTrashEntryForever(entry: ScanStore.TrashEntry) = viewModelScope.launch {
+        withContext(Dispatchers.IO) { runCatching { store.deleteTrashForever(entry) } }
+        reload()
+    }
+
+    fun emptyTrash() = viewModelScope.launch {
+        withContext(Dispatchers.IO) { runCatching { store.emptyTrash() } }
+        reload()
     }
 
     fun moveSelected(folder: String?, onDone: () -> Unit = {}) = viewModelScope.launch {
@@ -147,8 +197,9 @@ class DocumentManagerViewModel(app: Application) : AndroidViewModel(app) {
     fun moveSelectedToVault(onDone: () -> Unit = {}) = viewModelScope.launch {
         val list = selectedScans()
         val app = getApplication<Application>()
+        val vKey = activeVaultKey(app) ?: return@launch
         withContext(Dispatchers.IO) {
-            val vault = VaultStore(File(app.filesDir, "vault"), VaultKey.get())
+            val vault = VaultStore(File(app.filesDir, "vault"), vKey)
             list.forEach { s ->
                 val meta = store.metaOf(s)
                 val ocr = store.ocrTextOf(s)
@@ -161,9 +212,10 @@ class DocumentManagerViewModel(app: Application) : AndroidViewModel(app) {
 
     fun restoreVaultEntry(entry: VaultStore.Entry, onDone: () -> Unit = {}) = viewModelScope.launch {
         val app = getApplication<Application>()
+        val vKey = activeVaultKey(app) ?: return@launch
         withContext(Dispatchers.IO) {
             runCatching {
-                val vault = VaultStore(File(app.filesDir, "vault"), VaultKey.get())
+                val vault = VaultStore(File(app.filesDir, "vault"), vKey)
                 val tmp = File(app.cacheDir, "vault-restore-${System.currentTimeMillis()}.pdf")
                 try {
                     vault.restore(entry, tmp)
@@ -181,7 +233,8 @@ class DocumentManagerViewModel(app: Application) : AndroidViewModel(app) {
 
     fun deleteVaultEntry(entry: VaultStore.Entry) = viewModelScope.launch {
         val app = getApplication<Application>()
-        withContext(Dispatchers.IO) { runCatching { VaultStore(File(app.filesDir, "vault"), VaultKey.get()).delete(entry) } }
+        val vKey = activeVaultKey(app) ?: return@launch
+        withContext(Dispatchers.IO) { runCatching { VaultStore(File(app.filesDir, "vault"), vKey).delete(entry) } }
         reload()
     }
 }
