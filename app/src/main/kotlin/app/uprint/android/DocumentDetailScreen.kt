@@ -2,7 +2,9 @@ package app.uprint.android
 
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.Intent
 import android.net.Uri
+import android.provider.ContactsContract
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
@@ -704,6 +706,22 @@ fun DocumentDetailScreen(
                                 Text(f.value, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             }
                         }
+                        val phone = insights.fields.firstOrNull { it.kind == FieldKind.PHONE }?.value
+                        val email = insights.fields.firstOrNull { it.kind == FieldKind.EMAIL }?.value
+                        val url = insights.fields.firstOrNull { it.kind == FieldKind.URL }?.value
+                        if (phone != null || email != null) OutlinedButton(
+                            onClick = {
+                                val intent = Intent(ContactsContract.Intents.Insert.ACTION).apply {
+                                    type = ContactsContract.RawContacts.CONTENT_TYPE
+                                    if (insights.headline.isNotBlank()) putExtra(ContactsContract.Intents.Insert.NAME, insights.headline.take(60))
+                                    if (phone != null) putExtra(ContactsContract.Intents.Insert.PHONE, phone)
+                                    if (email != null) putExtra(ContactsContract.Intents.Insert.EMAIL, email)
+                                    if (url != null) putExtra(ContactsContract.Intents.Insert.NOTES, url)
+                                }
+                                runCatching { ctx.startActivity(intent) }
+                            },
+                            modifier = Modifier.padding(top = 8.dp),
+                        ) { Text(stringResource(R.string.save_to_contacts)) }
                     } else Text(stringResource(R.string.insights_none), style = MaterialTheme.typography.bodySmall)
                 }
             }

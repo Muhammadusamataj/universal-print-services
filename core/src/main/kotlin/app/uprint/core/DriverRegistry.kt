@@ -13,6 +13,8 @@ class DriverRegistry(private val drivers: Map<PageLanguage, RasterDriver> = stan
 
     data class Detection(val profile: DriverProfile?, val reason: String)
     fun detect(model: String?, advertisedFormats: Set<String> = emptySet(), pwgTypes: Set<String> = emptySet(), pwg300: Boolean = false): Detection {
+        if ("application/pdf" in advertisedFormats)
+            return Detection(DriverProfiles.GENERIC_IPP_PDF, "Advertised direct IPP PDF pass-through; physical validation pending")
         if ("image/pwg-raster" in advertisedFormats && "sgray_8" in pwgTypes && pwg300)
             return Detection(DriverProfiles.GENERIC_PWG, "Advertised PWG sgray_8 at 300 dpi; physical validation pending")
         if (PageLanguage.POSTSCRIPT_RASTER.mime in advertisedFormats)
@@ -28,6 +30,8 @@ class DriverRegistry(private val drivers: Map<PageLanguage, RasterDriver> = stan
             PageLanguage.PCL5_RASTER to RasterDriver { p, s, o, out, c, cb -> PclRasterEncoder(p).encode(s, o, out, c, cb) },
             PageLanguage.POSTSCRIPT_RASTER to RasterDriver { p, s, o, out, c, cb -> PsRasterEncoder(p).encode(s, o, out, c, cb) },
             PageLanguage.PWG_RASTER to RasterDriver { _, s, o, out, c, cb -> PwgRasterEncoder().encode(s, o, out, c, cb) },
+            PageLanguage.ESC_POS_58 to RasterDriver { _, s, o, out, c, cb -> EscPosEncoder(384).encode(s, o, out, c, cb) },
+            PageLanguage.ESC_POS_80 to RasterDriver { _, s, o, out, c, cb -> EscPosEncoder(576).encode(s, o, out, c, cb) },
         )
     }
 }

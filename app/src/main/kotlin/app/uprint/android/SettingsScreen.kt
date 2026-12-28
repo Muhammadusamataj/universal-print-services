@@ -84,6 +84,17 @@ fun SettingsScreen(s: Settings, appearance: AppearanceStore, themeMode: ThemeMod
         }
 
         HorizontalDivider()
+        Text(stringResource(R.string.auto_ocr_title), style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.auto_ocr_body), style = MaterialTheme.typography.bodySmall)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Switch(
+                checked = s.autoOcr,
+                onCheckedChange = { on -> scope.launch { appSettings.setAutoOcr(on) } },
+            )
+            Text(stringResource(if (s.autoOcr) R.string.auto_ocr_on else R.string.auto_ocr_off), style = MaterialTheme.typography.bodyMedium)
+        }
+
+        HorizontalDivider()
         Text(stringResource(R.string.updates_title), style = MaterialTheme.typography.titleMedium)
         when {
             !BuildConfig.UPDATES_ENABLED -> Text(stringResource(R.string.updates_play), style = MaterialTheme.typography.bodySmall)

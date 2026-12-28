@@ -52,7 +52,37 @@ object DriverProfiles {
         status = CompatStatus.PARTIAL,
         notes = "Requires advertised PWG sgray_8 and 300 dpi. Monochrome/simplex only. No IPP Everywhere certification; physical tests pending.",
     )
-    val all = listOf(HP_LJ_3390, GENERIC_PCL5, GENERIC_PS, GENERIC_PWG)
+    val GENERIC_IPP_PDF = DriverProfile(
+        id = "generic-ipp-pdf",
+        displayName = "IPP Direct PDF (color & duplex)",
+        modelRegex = null,
+        languages = listOf(PageLanguage.PDF, PageLanguage.PWG_RASTER),
+        supportsDuplex = true,
+        supportsColor = true,
+        status = CompatStatus.PROTOCOL_COMPATIBLE_UNTESTED,
+        notes = "Sends PDF straight to IPP printers advertising application/pdf (fast, vector quality). Physical verification pending.",
+    )
+    val THERMAL_58MM = DriverProfile(
+        id = "thermal-escpos-58",
+        displayName = "Thermal Receipt 58mm (ESC/POS)",
+        modelRegex = null,
+        languages = listOf(PageLanguage.ESC_POS_58),
+        rasterDpi = 203,
+        insetPx300 = 0,
+        status = CompatStatus.PROTOCOL_COMPATIBLE_UNTESTED,
+        notes = "Bluetooth/USB 58mm (384 dot) ESC/POS receipt printers using GS v 0 raster graphics.",
+    )
+    val THERMAL_80MM = DriverProfile(
+        id = "thermal-escpos-80",
+        displayName = "Thermal Receipt 80mm (ESC/POS)",
+        modelRegex = null,
+        languages = listOf(PageLanguage.ESC_POS_80),
+        rasterDpi = 203,
+        insetPx300 = 0,
+        status = CompatStatus.PROTOCOL_COMPATIBLE_UNTESTED,
+        notes = "Bluetooth/USB 80mm (576 dot) ESC/POS receipt printers using GS v 0 raster graphics.",
+    )
+    val all = listOf(HP_LJ_3390, GENERIC_PCL5, GENERIC_PS, GENERIC_PWG, GENERIC_IPP_PDF, THERMAL_58MM, THERMAL_80MM)
 
     fun byId(id: String?) = all.firstOrNull { it.id == id }
     /** Picks the best profile for an identified model string (e.g. from PJL INFO ID); falls back to generic PCL5. */

@@ -553,7 +553,11 @@ fun rememberDocumentScanner(onScanned: (SavedScan) -> Unit, onUnavailable: (Stri
             val saved = withContext(Dispatchers.IO) {
                 runCatching { if (idCard) store.saveIdCard(images, autoClean) else store.save(pdf!!, images.firstOrNull(), autoClean) }
             }
-            saved.onSuccess { s -> Analytics(ctx).log(if (idCard) "id_card_saved" else "scan_saved", mapOf("pages" to if (idCard) images.size else s.pages)); onScanned(s) }
+            saved.onSuccess { s ->
+                Analytics(ctx).log(if (idCard) "id_card_saved" else "scan_saved", mapOf("pages" to if (idCard) images.size else s.pages))
+                PlayReview.recordSuccess(ctx.findActivity())
+                onScanned(s)
+            }
                 .onFailure {
                     Log.w(TAG, "saving scan failed", it)
                     Toast.makeText(ctx, ctx.getString(R.string.scan_export_failed) + ": " + (it.message ?: ""), Toast.LENGTH_LONG).show()

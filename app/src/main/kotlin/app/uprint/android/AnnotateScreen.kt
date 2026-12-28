@@ -8,6 +8,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,6 +22,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.AlertDialog
@@ -49,6 +51,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
@@ -112,7 +115,11 @@ fun AnnotateScreen(scan: SavedScan, pageIndex: Int, onSaved: () -> Unit) {
     var saving by remember { mutableStateOf(false) }
     var progress by remember { mutableFloatStateOf(0f) }
     var message by remember { mutableStateOf<String?>(null) }
+    var zoom by remember { mutableFloatStateOf(1f) }
+    var pan by remember { mutableStateOf(Offset.Zero) }
     val primary = MaterialTheme.colorScheme.primary
+    val todayStamp = remember { java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date()) }
+    val stamps = remember(todayStamp) { listOf("PAID", "APPROVED", "CONFIDENTIAL", "COPY", todayStamp) }
 
     LaunchedEffect(scan.file.path, pageIndex) {
         val bmp = withContext(Dispatchers.IO) { runCatching { PdfTools.renderPage(scan.file, pageIndex, 120) }.getOrNull() }
@@ -151,7 +158,7 @@ fun AnnotateScreen(scan: SavedScan, pageIndex: Int, onSaved: () -> Unit) {
     Column(Modifier.fillMaxSize()) {
         // Tool bar
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -165,15 +172,48 @@ fun AnnotateScreen(scan: SavedScan, pageIndex: Int, onSaved: () -> Unit) {
                 FilterChip(tool == t, { tool = t }, { Text(stringResource(label)) })
             }
         }
+        // Quick stamps + zoom controls
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 2.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            OutlinedButton(
+                enabled = zoom > 1.01f,
+                onClick = { val nz = (zoom - 0.5f).coerceAtLeast(1f); pan = if (nz <= 1f) Offset.Zero else pan * (nz / zoom); zoom = nz },
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
+            ) { Text("−") }
+            TextButton(onClick = { zoom = if (zoom > 1.01f) 1f else 2f; pan = Offset.Zero }) {
+                Text("${"%.1f".format(zoom)}×")
+            }
+            OutlinedButton(
+                enabled = zoom < 3.99f,
+                onClick = { val nz = (zoom + 0.5f).coerceAtMost(4f); pan *= (nz / zoom); zoom = nz },
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
+            ) { Text("+") }
+            stamps.forEach { label ->
+                FilterChip(
+                    selected = false,
+                    onClick = {
+                        snapshot()
+                        val id = nextId++
+                        annotations.add(PageAnnotation.Text(id, label, 0.25f, 0.45f, 0.042f))
+                        selectedId = id
+                        tool = AnnotateTool.SELECT
+                    },
+                    label = { Text(label) },
+                )
+            }
+        }
 
         // Page canvas
         val canvasDesc = stringResource(R.string.annotation_canvas_desc, pageIndex + 1)
         Canvas(
-            Modifier.fillMaxWidth().weight(1f).padding(horizontal = 12.dp)
+            Modifier.fillMaxWidth().weight(1f).padding(horizontal = 12.dp).clipToBounds()
                 .onSizeChanged { boxPx = it }
                 .semantics { contentDescription = canvasDesc }
-                .pointerInput(tool, pagePx, boxPx) {
-                    val r = fittedRect(boxPx, pagePx)
+                .pointerInput(tool, pagePx, boxPx, zoom, pan) {
+                    val r = zoomedFittedRect(boxPx, pagePx, zoom, pan)
                     if (r.width <= 0f || r.height <= 0f) return@pointerInput
                     when (tool) {
                         AnnotateTool.PEN, AnnotateTool.HIGHLIGHT -> detectDragGestures(
@@ -253,7 +293,18 @@ fun AnnotateScreen(scan: SavedScan, pageIndex: Int, onSaved: () -> Unit) {
                             },
                             onDrag = { change, drag ->
                                 change.consume()
-                                val id = dragId ?: return@detectDragGestures
+                                val id = dragId
+                                if (id == null) {
+                                    if (zoom > 1.01f) {
+                                        val maxX = boxPx.width * (zoom - 1f) * 0.5f
+                                        val maxY = boxPx.height * (zoom - 1f) * 0.5f
+                                        pan = Offset(
+                                            (pan.x + drag.x).coerceIn(-maxX, maxX),
+                                            (pan.y + drag.y).coerceIn(-maxY, maxY),
+                                        )
+                                    }
+                                    return@detectDragGestures
+                                }
                                 val idx = annotations.indexOfFirst { it.id == id }
                                 if (idx < 0) return@detectDragGestures
                                 val dx = drag.x / r.width
@@ -280,7 +331,7 @@ fun AnnotateScreen(scan: SavedScan, pageIndex: Int, onSaved: () -> Unit) {
                 },
         ) {
             val img = pageBmp ?: return@Canvas
-            val r = fittedRect(IntSize(size.width.toInt(), size.height.toInt()), pagePx)
+            val r = zoomedFittedRect(IntSize(size.width.toInt(), size.height.toInt()), pagePx, zoom, pan)
             drawImage(
                 img,
                 dstOffset = IntOffset(r.left.roundToInt(), r.top.roundToInt()),
@@ -519,6 +570,16 @@ private fun selectionRect(a: PageAnnotation, r: Rect): Rect? = when (a) {
         r.left + a.rect.left * r.width, r.top + a.rect.top * r.height,
         r.left + a.rect.right * r.width, r.top + a.rect.bottom * r.height,
     )
+}
+
+private fun zoomedFittedRect(container: IntSize, content: IntSize, zoom: Float, pan: Offset): Rect {
+    val base = fittedRect(container, content)
+    if (base == Rect.Zero || zoom <= 1.001f) return base
+    val w = base.width * zoom
+    val h = base.height * zoom
+    val cx = base.left + base.width / 2f + pan.x
+    val cy = base.top + base.height / 2f + pan.y
+    return Rect(cx - w / 2f, cy - h / 2f, cx + w / 2f, cy + h / 2f)
 }
 
 private fun fittedRect(container: IntSize, content: IntSize): Rect {

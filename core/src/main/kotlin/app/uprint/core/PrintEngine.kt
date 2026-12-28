@@ -24,11 +24,17 @@ class PrintEngine(private val spoolDir: File, private val transportFor: (Printer
             duplex = if (profile.supportsDuplex) requested.duplex else Duplex.NONE,
             color = if (profile.supportsColor && src.supportsColor) requested.color else ColorMode.MONO)
         require(src.pageCount in 1..500) { "Document must contain 1..500 pages" }
-        val lang = ep.forcedLanguage ?: profile.languages.first()
+        val requestedLang = ep.forcedLanguage ?: profile.languages.first()
         cancel.throwIfCancelled()
+        // If PDF pass-through was chosen but the source has no raw PDF (e.g. image or N-up layout), fall back cleanly.
+        val lang = if (requestedLang == PageLanguage.PDF && src.rawPdfFile?.isFile != true) {
+            if (PageLanguage.PWG_RASTER in profile.languages && ep.transportOrder.all { it == TransportKind.IPP }) PageLanguage.PWG_RASTER
+            else PageLanguage.POSTSCRIPT_RASTER
+        } else requestedLang
         require(lang != PageLanguage.PWG_RASTER || ep.transportOrder.all { it == TransportKind.IPP }) { "PWG Raster requires IPP transport" }
+        require(lang != PageLanguage.PDF || ep.transportOrder.all { it == TransportKind.IPP }) { "Direct PDF requires IPP transport" }
         require(ep.transportOrder.isNotEmpty()) { "no transport selected" }
-        require(profile.languages.contains(lang) || ep.forcedLanguage != null)
+        require(profile.languages.contains(requestedLang) || ep.forcedLanguage != null)
         val spool = File.createTempFile("job", ".bin", spoolDir)
         val attempts = mutableListOf<Attempt>()
         try {
@@ -39,9 +45,15 @@ class PrintEngine(private val spoolDir: File, private val transportFor: (Printer
                     override fun write(value: Int) { reserve(1); out.write(value) }
                     override fun write(bytes: ByteArray, offset: Int, length: Int) { reserve(length); out.write(bytes, offset, length) }
                 }
-                val driver = if (lang == PageLanguage.PWG_RASTER) RasterDriver { _, s, o, out, c, cb -> PwgRasterEncoder(ep.sheetBack, profile.rasterDpi).encode(s, o, out, c, cb) }
-                    else DriverRegistry().driver(lang)
-                driver.encode(profile, src, opts, bounded, cancel) { p, t -> listener.onRendering(p, t) }
+                if (lang == PageLanguage.PDF) {
+                    val pdf = requireNotNull(src.rawPdfFile)
+                    listener.onRendering(1, 1)
+                    pdf.inputStream().buffered().use { it.copyTo(bounded) }
+                } else {
+                    val driver = if (lang == PageLanguage.PWG_RASTER) RasterDriver { _, s, o, out, c, cb -> PwgRasterEncoder(ep.sheetBack, profile.rasterDpi).encode(s, o, out, c, cb) }
+                        else DriverRegistry().driver(lang)
+                    driver.encode(profile, src, opts, bounded, cancel) { p, t -> listener.onRendering(p, t) }
+                }
             }
             val total = spool.length()
             var last: PrintException? = null

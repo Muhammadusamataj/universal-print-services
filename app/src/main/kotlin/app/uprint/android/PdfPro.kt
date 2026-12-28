@@ -76,6 +76,16 @@ internal object PdfPro {
         }
     }
 
+    /** Removes password protection from [source] using [password] and writes an unlocked copy to [out]. */
+    fun unlock(ctx: Context, source: File, password: String, out: File) {
+        require(password.isNotEmpty()) { "Password is empty" }
+        PDFBoxResourceLoader.init(ctx.applicationContext)
+        PDDocument.load(source, password).use { doc ->
+            doc.isAllSecurityToBeRemoved = true
+            doc.save(out)
+        }
+    }
+
     /**
      * Shrinks embedded images (max [maxSide] px, JPEG [quality]) without touching text or vectors.
      * If the result is not smaller, the original is copied instead, so "compress" never grows a file.

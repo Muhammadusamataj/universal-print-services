@@ -37,6 +37,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -98,6 +99,14 @@ fun ToolsScreen(onHistory: () -> Unit, onGuide: () -> Unit = {}) {
     var normalizeDialog by remember { mutableStateOf(false) }
     var normalizeSize by remember { mutableStateOf(NormalizePageSize.A4) }
     var qrResult by remember { mutableStateOf<String?>(null) }
+    var wifiOpen by remember { mutableStateOf(false) }
+    var unlockFile by remember { mutableStateOf<File?>(null) }
+    var unlockDialog by remember { mutableStateOf(false) }
+    var unlockPassword by remember { mutableStateOf("") }
+    var passportUri by remember { mutableStateOf<Uri?>(null) }
+    var passportDialog by remember { mutableStateOf(false) }
+    var passportSize by remember { mutableStateOf(PassportSize.STANDARD_35X45) }
+    var passportCopies by remember { mutableIntStateOf(8) }
     val scanQr = rememberQrScanner(
         onResult = { value -> qrResult = value },
         onError = { msg -> status = ctx.getString(R.string.qr_unavailable, msg) },
@@ -499,6 +508,39 @@ fun ToolsScreen(onHistory: () -> Unit, onGuide: () -> Unit = {}) {
                 .onFailure { status = ctx.getString(R.string.export_failed, it.message ?: it.javaClass.simpleName) }
         }
     }
+    val saveUnlock = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { target ->
+        val file = unlockFile; unlockFile = null
+        val pw = unlockPassword; unlockPassword = ""
+        if (target == null || file == null || pw.isEmpty()) { file?.delete(); return@rememberLauncherForActivityResult }
+        busy = true
+        scope.launch {
+            val r = withContext(Dispatchers.IO) {
+                runCatching {
+                    val out = File(ctx.cacheDir, "unlock-tool-${System.currentTimeMillis()}.pdf")
+                    try {
+                        PdfPro.unlock(ctx, file, pw, out)
+                        PdfTools.copyTo(ctx.contentResolver, out, target)
+                    } finally {
+                        out.delete(); file.delete()
+                    }
+                }
+            }
+            busy = false
+            status = r.fold({ ctx.getString(R.string.export_done) }, { ctx.getString(R.string.export_failed, it.message ?: it.javaClass.simpleName) })
+        }
+    }
+    val pickUnlock = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) scope.launch {
+            busy = true
+            val f = withContext(Dispatchers.IO) { runCatching { copyIn(uri) } }
+            busy = false
+            f.onSuccess { unlockFile = it; unlockPassword = ""; unlockDialog = true }
+                .onFailure { status = ctx.getString(R.string.export_failed, it.message ?: it.javaClass.simpleName) }
+        }
+    }
+    val pickPassport = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) { passportUri = uri; passportDialog = true }
+    }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         ToolCard(
@@ -513,6 +555,16 @@ fun ToolsScreen(onHistory: () -> Unit, onGuide: () -> Unit = {}) {
             stringResource(R.string.qr_tool_body),
             scanQr,
         )
+        ToolCard(
+            { Icon(painterResource(R.drawable.ic_folder), null, Modifier.size(22.dp)) },
+            stringResource(R.string.wifi_transfer_title),
+            stringResource(R.string.wifi_transfer_body),
+        ) { wifiOpen = true }
+        ToolCard(
+            { Icon(painterResource(R.drawable.ic_id_card), null, Modifier.size(22.dp)) },
+            stringResource(R.string.passport_tool_title),
+            stringResource(R.string.passport_tool_body),
+        ) { pickPassport.launch(arrayOf("image/*")) }
         ToolCard(
             { Icon(painterResource(R.drawable.ic_folder), null, Modifier.size(22.dp)) },
             stringResource(R.string.tool_merge_title),
@@ -568,6 +620,11 @@ fun ToolsScreen(onHistory: () -> Unit, onGuide: () -> Unit = {}) {
             stringResource(R.string.protect_pdf),
             stringResource(R.string.protect_pdf_body),
         ) { pickProtect.launch(arrayOf("application/pdf")) }
+        ToolCard(
+            { Icon(painterResource(R.drawable.ic_import), null, Modifier.size(22.dp)) },
+            stringResource(R.string.unlock_pdf_title),
+            stringResource(R.string.unlock_pdf_body),
+        ) { pickUnlock.launch(arrayOf("application/pdf")) }
         ToolCard(
             { Icon(painterResource(R.drawable.ic_import), null, Modifier.size(22.dp)) },
             stringResource(R.string.pdf_text_title),
@@ -663,6 +720,113 @@ fun ToolsScreen(onHistory: () -> Unit, onGuide: () -> Unit = {}) {
             },
         )
     }
+
+    if (wifiOpen) {
+        val server = remember { WifiTransferServer(ScanStore(ctx)) }
+        var started by remember { mutableStateOf(false) }
+        DisposableEffect(Unit) {
+            started = server.start()
+            onDispose { server.close() }
+        }
+        AlertDialog(
+            onDismissRequest = { wifiOpen = false },
+            title = { Text(stringResource(R.string.wifi_transfer_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val url = server.url
+                    if (started && url != null) {
+                        Text(stringResource(R.string.wifi_transfer_hint), style = MaterialTheme.typography.bodySmall)
+                        SelectionContainer {
+                            Text(url, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                        }
+                        Text(
+                            stringResource(R.string.wifi_transfer_pin, server.pin),
+                            style = MaterialTheme.typography.titleLarge,
+                        )
+                    } else {
+                        Text(stringResource(R.string.wifi_transfer_no_wifi), style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            },
+            confirmButton = {
+                val url = server.url
+                if (url != null) TextButton(onClick = {
+                    ctx.getSystemService(ClipboardManager::class.java)
+                        ?.setPrimaryClip(ClipData.newPlainText("Wi-Fi Transfer URL", "$url/?pin=${server.pin}"))
+                    status = ctx.getString(R.string.ocr_copied)
+                }) { Text(stringResource(R.string.ocr_copy)) }
+            },
+            dismissButton = { TextButton(onClick = { wifiOpen = false }) { Text(stringResource(R.string.close)) } },
+        )
+    }
+
+    if (unlockDialog) AlertDialog(
+        onDismissRequest = { unlockDialog = false; unlockFile?.delete(); unlockFile = null },
+        title = { Text(stringResource(R.string.unlock_pdf_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(R.string.unlock_pdf_body), style = MaterialTheme.typography.bodySmall)
+                OutlinedTextField(
+                    unlockPassword, { unlockPassword = it },
+                    label = { Text(stringResource(R.string.password_label)) },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = unlockPassword.isNotEmpty(), onClick = { unlockDialog = false; saveUnlock.launch("unlocked.pdf") }) {
+                Text(stringResource(R.string.apply_action))
+            }
+        },
+        dismissButton = { TextButton(onClick = { unlockDialog = false; unlockFile?.delete(); unlockFile = null }) { Text(stringResource(R.string.cancel)) } },
+    )
+
+    if (passportDialog) AlertDialog(
+        onDismissRequest = { passportDialog = false; passportUri = null },
+        title = { Text(stringResource(R.string.passport_tool_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    PassportSize.entries.forEach { sz ->
+                        FilterChip(passportSize == sz, { passportSize = sz }, { Text(sz.label) })
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(4, 8, 12).forEach { n ->
+                        FilterChip(passportCopies == n, { passportCopies = n }, { Text("$n×") })
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                val u = passportUri; passportUri = null; passportDialog = false
+                if (u != null) {
+                    busy = true
+                    scope.launch {
+                        val r = withContext(Dispatchers.IO) {
+                            runCatching {
+                                val out = File(ctx.cacheDir, "passport-${System.currentTimeMillis()}.pdf")
+                                try {
+                                    PassportPhoto.writeSheet(ctx, u, passportSize, passportCopies, out)
+                                    ScanStore(ctx).importPdf(out, "Passport ${passportSize.label}")
+                                } finally {
+                                    out.delete()
+                                }
+                            }
+                        }
+                        busy = false
+                        status = r.fold(
+                            { ctx.getString(R.string.book_split_done, it.name) },
+                            { ctx.getString(R.string.export_failed, it.message ?: it.javaClass.simpleName) },
+                        )
+                    }
+                }
+            }) { Text(stringResource(R.string.apply_action)) }
+        },
+        dismissButton = { TextButton(onClick = { passportDialog = false; passportUri = null }) { Text(stringResource(R.string.cancel)) } },
+    )
 
     if (wmDialog) AlertDialog(
         onDismissRequest = { wmDialog = false; wmFile?.delete(); wmFile = null },

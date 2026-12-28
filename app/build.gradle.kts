@@ -40,7 +40,7 @@ android {
     defaultConfig {
         applicationId = "app.uprint.android"
         minSdk = 26; targetSdk = 36
-        versionCode = 24; versionName = "1.9.6"
+        versionCode = 25; versionName = "2.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Modern phones are 64-bit; shipping only arm64-v8a keeps the sideloaded APK small
         // (no unused x86/32-bit copies of the OCR, AI and PDF native libraries).
@@ -154,6 +154,8 @@ dependencies {
     "playImplementation"("androidx.fragment:fragment:1.8.5")
     // Play build only: optional "Support" tips (consumable in-app products).
     "playImplementation"("com.android.billingclient:billing:8.3.0")
+    // Play build only: gentle in-app rating prompt after repeated successful scans/prints.
+    "playImplementation"("com.google.android.play:review:2.0.2")
     baselineProfile(project(":baselineprofile"))
 }
 kotlin {

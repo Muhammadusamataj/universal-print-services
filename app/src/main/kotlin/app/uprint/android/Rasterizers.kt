@@ -227,11 +227,15 @@ abstract class BandPageSource(protected val paper: PaperSize, protected val dpi:
     companion object { const val BAND = 256 }
 }
 
-class PdfRasterSource(file: File, paper: PaperSize, dpi: Int, mode: Dither.Mode = Dither.Mode.ORDERED, insetPx300: Int = 48,
+class PdfRasterSource(private val sourceFile: File, paper: PaperSize, dpi: Int, mode: Dither.Mode = Dither.Mode.ORDERED, insetPx300: Int = 48,
                       private val inkSaver: Boolean = false) : BandPageSource(paper, dpi, mode, insetPx300), Closeable {
+    override val rawPdfFile: File?
+        get() = if (options.nUp == 1 && options.pages == null && !options.docMode &&
+            options.quality == PrintQuality.AUTO && options.invert != InvertMode.ON && sourceFile.isFile
+        ) sourceFile else null
     override val ditherMode get() = qualityMode(mode)
     override fun tone(gray: Int) = if (inkSaver || options.quality == PrintQuality.INK_SAVER) inkCurve[gray] else gray
-    private val pfd = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
+    private val pfd = ParcelFileDescriptor.open(sourceFile, ParcelFileDescriptor.MODE_READ_ONLY)
     private val renderer = try { PdfRenderer(pfd) } catch (e: Exception) { pfd.close(); throw e }
     override val documentPages get() = renderer.pageCount
     /** Sheets to print: each is the list of original page indices placed on it. */

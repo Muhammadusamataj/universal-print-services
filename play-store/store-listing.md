@@ -40,14 +40,23 @@ CONNECTIONS
 • Wi-Fi / LAN: RAW (port 9100), LPD, IPP/IPPS — printers on your network are found automatically
 • Wi-Fi Direct (connect to the printer's DIRECT- network, then one tap)
 • USB printers with an OTG cable
-• Bluetooth printers that accept PCL or PostScript
+• Bluetooth printers (PCL, PostScript, and 58mm/80mm ESC/POS thermal receipt printers)
 
-Not supported: printers that need a vendor-only driver (for example Canon CAPT/UFR II, Epson ESC/P-R, Samsung SPL, HP host-based inkjets) unless they also support IPP Everywhere / Mopria; Bluetooth receipt and label printers. Please try the built-in test page first.
+Not supported: printers that need a vendor-only driver (for example Canon CAPT/UFR II, Epson ESC/P-R, Samsung SPL, HP host-based inkjets) unless they also support IPP Everywhere / Mopria; proprietary label printers. Please try the built-in test page first.
 
 PRIVACY
 Your documents go only from your phone to your printer. Scans are kept on your phone, and copied to your own Google Drive only if you turn on backup. Anonymous usage statistics are recorded only if you allow it, and you can view, export or delete them in Settings.
 
 PrintScan Pro is free with no ads. If it helps you, you can support it with an optional tip in Settings.
+```
+
+**Release notes (What's new)** for 2.0.0 (use this):
+```
+• Direct IPP PDF pass-through for Wi-Fi printers (vector, color & duplex) + 58mm & 80mm ESC/POS thermal receipt printers (Bluetooth/USB)
+• Wi-Fi PC Transfer: browse, print, download & upload scans from any browser with a 4-digit PIN — zero cloud
+• Unlock password-protected PDFs + Passport/Visa photo sheets (35×45 mm & 2×2 in with cut marks)
+• Business card → Save to Contacts, Annotate zoom (1×–4×) & quick stamps
+• App icon shortcuts & optional background Auto-OCR
 ```
 
 **Release notes (What's new)** for 1.9.6 (use this):
@@ -159,6 +168,15 @@ Release notes for 1.3.0 (GitHub history):
 
 ## Urdu (ur) — add as a translation
 
+**Release notes (ur) for 2.0.0 (use this):**
+```
+• جدید وائی فائی پرنٹرز کے لیے براہِ راست IPP PDF پرنٹنگ + بلوٹوتھ/USB تھرمل رسید پرنٹرز (58mm اور 80mm ESC/POS)
+• وائی فائی PC ٹرانسفر: 4 ہندسوں کے PIN سے کسی بھی براؤزر میں اسکین دیکھیں، پرنٹ، ڈاؤن لوڈ اور اپ لوڈ کریں (بغیر کلاؤڈ)
+• پاس ورڈ والی PDF ان لاک کریں + پاسپورٹ/ویزا فوٹو شیٹ (35×45mm اور 2×2in کٹ مارکس کے ساتھ)
+• بزنس کارڈ سے کانٹیکٹ محفوظ کریں، اینوٹیٹ زوم (1×–4×) اور فوری اسٹیمپس
+• ایپ آئیکن شارٹ کٹس اور اختیاری آٹو OCR
+```
+
 **Release notes (ur) for 1.9.6 (use this):**
 ```
 • واٹس ایپ یا گیلری سے ایک یا کئی تصاویر/PDF شیئر کریں: My scans میں محفوظ کریں، ایڈٹ کریں یا پرنٹ کریں
@@ -254,9 +272,9 @@ Release notes for 1.3.0 (GitHub history):
 
 کنکشن
 • وائی فائی / LAN: RAW، LPD، IPP — نیٹ ورک کے پرنٹرز خود مل جاتے ہیں
-• Wi-Fi Direct، USB (OTG کیبل)، اور PCL/PostScript والے بلوٹوتھ پرنٹرز
+• Wi-Fi Direct، USB (OTG کیبل)، اور بلوٹوتھ پرنٹرز (PCL، PostScript اور 58mm/80mm ESC/POS رسید پرنٹرز)
 
-دستیاب نہیں: وہ پرنٹرز جن کو کمپنی کا خاص ڈرائیور چاہیے (جب تک وہ IPP Everywhere / Mopria سپورٹ نہ کریں)، اور بلوٹوتھ رسید/لیبل پرنٹرز۔ پہلے ٹیسٹ صفحہ ضرور آزمائیں۔
+دستیاب نہیں: وہ پرنٹرز جن کو کمپنی کا خاص ڈرائیور چاہیے (جب تک وہ IPP Everywhere / Mopria سپورٹ نہ کریں)، اور خاص کمپنی والے لیبل پرنٹرز۔ پہلے ٹیسٹ صفحہ ضرور آزمائیں۔
 
 رازداری
 آپ کے دستاویزات صرف آپ کے فون سے آپ کے پرنٹر تک جاتے ہیں۔ اسکین آپ کے فون پر رہتے ہیں۔ گمنام استعمال کے اعداد و شمار صرف آپ کی اجازت سے جمع ہوتے ہیں۔

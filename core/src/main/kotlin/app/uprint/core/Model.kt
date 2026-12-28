@@ -1,5 +1,6 @@
 package app.uprint.core
 
+import java.io.File
 import kotlin.math.roundToInt
 
 /** Physical paper sizes. [pclCode] is the value for PCL5 `ESC&l#A` (PCL 5 Technical Reference, "Page Size"). */
@@ -65,9 +66,11 @@ interface PageSource {
     val supportsColor: Boolean get() = false
     /** Colour rendering of page [index] at [dpi] (encoders may use a lower dpi for colour than for 1-bit pages). */
     fun rgbPage(index: Int, dpi: Int, cancel: CancellationToken): RgbPage = throw UnsupportedOperationException("Colour not supported by this source")
+    /** Optional raw PDF file for lossless IPP `application/pdf` pass-through (null when rasterization is needed). */
+    val rawPdfFile: File? get() = null
 }
 
-enum class PageLanguage { PCL5_RASTER, POSTSCRIPT_RASTER, PWG_RASTER }
+enum class PageLanguage { PCL5_RASTER, POSTSCRIPT_RASTER, PWG_RASTER, PDF, ESC_POS_58, ESC_POS_80 }
 enum class TransportKind { RAW_9100, LPD, IPP, USB, BLUETOOTH }
 
 enum class CompatStatus { FULLY_TESTED, PROTOCOL_COMPATIBLE_UNTESTED, PARTIAL, UNSUPPORTED, REQUIRES_VENDOR_DRIVER }

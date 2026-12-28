@@ -747,4 +747,22 @@
     <string name="translate_action">Translate</string>
     <string name="translate_running">Translating…</string>
 
+    <!-- 2.0.0 flagship features -->
+    <string name="wifi_transfer_title">Wi-Fi PC transfer</string>
+    <string name="wifi_transfer_body">Open scans, print, or upload PDFs from any PC browser on the same Wi-Fi</string>
+    <string name="wifi_transfer_hint">Open this link on your computer (same Wi-Fi):</string>
+    <string name="wifi_transfer_pin">PIN: %1$s</string>
+    <string name="wifi_transfer_no_wifi">Connect to Wi-Fi first to start local transfer.</string>
+    <string name="unlock_pdf_title">Unlock PDF</string>
+    <string name="unlock_pdf_body">Remove password protection from a PDF (requires current password)</string>
+    <string name="passport_tool_title">Passport &amp; visa photos</string>
+    <string name="passport_tool_body">Create printable 35×45 mm or 2×2 in photo sheets with cut marks</string>
+    <string name="save_to_contacts">Save to Contacts</string>
+    <string name="shortcut_scan">Scan doc</string>
+    <string name="shortcut_id_card">ID card</string>
+    <string name="auto_ocr_title">Auto-OCR new scans</string>
+    <string name="auto_ocr_body">Extract English text in the background after scanning so every document is instantly searchable.</string>
+    <string name="auto_ocr_on">On — new scans are indexed automatically</string>
+    <string name="auto_ocr_off">Off — run OCR manually when needed</string>
+
 </resources>

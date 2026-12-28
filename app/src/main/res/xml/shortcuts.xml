@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="scan_doc"
+        android:enabled="true"
+        android:icon="@drawable/ic_scan"
+        android:shortcutShortLabel="@string/shortcut_scan"
+        android:shortcutLongLabel="@string/shortcut_scan">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="app.uprint.android"
+            android:targetClass="app.uprint.android.MainActivity">
+            <extra android:name="extra_shortcut" android:value="scan" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="scan_id"
+        android:enabled="true"
+        android:icon="@drawable/ic_id_card"
+        android:shortcutShortLabel="@string/shortcut_id_card"
+        android:shortcutLongLabel="@string/shortcut_id_card">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="app.uprint.android"
+            android:targetClass="app.uprint.android.MainActivity">
+            <extra android:name="extra_shortcut" android:value="id_card" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="open_tools"
+        android:enabled="true"
+        android:icon="@drawable/ic_grid"
+        android:shortcutShortLabel="@string/tab_tools"
+        android:shortcutLongLabel="@string/tab_tools">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="app.uprint.android"
+            android:targetClass="app.uprint.android.MainActivity">
+            <extra android:name="extra_shortcut" android:value="tools" />
+        </intent>
+    </shortcut>
+</shortcuts>

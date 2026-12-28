@@ -746,4 +746,22 @@
     <string name="translate_title">آف لائن ترجمہ</string>
     <string name="translate_action">ترجمہ کریں</string>
     <string name="translate_running">ترجمہ ہو رہا ہے…</string>
+
+    <!-- 2.0.0 فیچرز -->
+    <string name="wifi_transfer_title">Wi-Fi PC ٹرانسفر</string>
+    <string name="wifi_transfer_body">اسی Wi-Fi پر کسی بھی کمپیوٹر براؤزر سے اسکین دیکھیں، پرنٹ یا اپ لوڈ کریں</string>
+    <string name="wifi_transfer_hint">یہ لنک اپنے کمپیوٹر براؤزر میں کھولیں (ایک ہی Wi-Fi):</string>
+    <string name="wifi_transfer_pin">PIN: %1$s</string>
+    <string name="wifi_transfer_no_wifi">لوکل ٹرانسفر کے لیے پہلے Wi-Fi سے کنیکٹ کریں۔</string>
+    <string name="unlock_pdf_title">PDF ان لاک کریں</string>
+    <string name="unlock_pdf_body">PDF سے پاس ورڈ ہٹائیں (موجودہ پاس ورڈ درکار ہے)</string>
+    <string name="passport_tool_title">پاسپورٹ اور ویزا تصاویر</string>
+    <string name="passport_tool_body">کٹ نشان کے ساتھ 35×45 mm یا 2×2 in تصویری شیٹ بنائیں</string>
+    <string name="save_to_contacts">کانٹیکٹس میں محفوظ کریں</string>
+    <string name="shortcut_scan">اسکین کریں</string>
+    <string name="shortcut_id_card">شناختی کارڈ</string>
+    <string name="auto_ocr_title">نئے اسکین کا خودکار OCR</string>
+    <string name="auto_ocr_body">اسکین کے بعد بیک گراؤنڈ میں خودکار انگریزی متن نکالیں تاکہ ہر دستاویز فوراً سرچ ہو سکے۔</string>
+    <string name="auto_ocr_on">آن — نئے اسکین خودکار انڈیکس ہوتے ہیں</string>
+    <string name="auto_ocr_off">آف — ضرورت کے وقت OCR دستی چلائیں</string>
 </resources>

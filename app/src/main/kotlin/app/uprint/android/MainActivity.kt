@@ -91,6 +91,7 @@ import java.io.File
 
 class MainActivity : ComponentActivity() {
     private var sharedUris by mutableStateOf<List<Uri>>(emptyList())
+    private var shortcutAction by mutableStateOf<String?>(null)
     private lateinit var playUpdates: PlayUpdates
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -102,6 +103,7 @@ class MainActivity : ComponentActivity() {
         initSupport(this) // Play build: connects Google Play Billing for optional tips; nothing in the GitHub build
         initProBilling(this) // Dormant while PRO_ENABLED is false: no BillingClient, no product query
         sharedUris = extractSharedUris(intent)
+        shortcutAction = intent?.getStringExtra("extra_shortcut")
         val store = PrinterStore(applicationContext)
         setContent {
             val appearance = remember { AppearanceStore(this) }
@@ -112,7 +114,15 @@ class MainActivity : ComponentActivity() {
                 ThemeMode.DARK -> true
             }
             AppTheme(darkTheme = dark) {
-                App(store, sharedUris, appearance, themeMode, onSharedConsumed = { sharedUris = emptyList() })
+                App(
+                    store,
+                    sharedUris,
+                    shortcutAction,
+                    appearance,
+                    themeMode,
+                    onSharedConsumed = { sharedUris = emptyList() },
+                    onShortcutConsumed = { shortcutAction = null },
+                )
             }
         }
     }
@@ -122,6 +132,7 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         val uris = extractSharedUris(intent)
         if (uris.isNotEmpty()) sharedUris = uris
+        intent.getStringExtra("extra_shortcut")?.let { shortcutAction = it }
     }
 
     override fun onResume() { super.onResume(); playUpdates.check() }
@@ -178,7 +189,15 @@ private val appTabs = listOf(
 private val topLevelRoutes = appTabs.map { it.route }.toSet()
 
 @Composable
-private fun App(store: PrinterStore, sharedUris: List<Uri>, appearance: AppearanceStore, themeMode: ThemeMode, onSharedConsumed: () -> Unit) {
+private fun App(
+    store: PrinterStore,
+    sharedUris: List<Uri>,
+    shortcutAction: String?,
+    appearance: AppearanceStore,
+    themeMode: ThemeMode,
+    onSharedConsumed: () -> Unit,
+    onShortcutConsumed: () -> Unit,
+) {
     val ctx = LocalContext.current
     val appSettings = remember { AppSettings(ctx) }
     val analytics = remember { Analytics(ctx) }
@@ -277,9 +296,20 @@ private fun App(store: PrinterStore, sharedUris: List<Uri>, appearance: Appearan
         }
     }
 
-    // Scanning from the Scan tab saves the scan, then opens it directly; an ID card opens its copies screen.
+    // Scanning from the Scan tab saves the scan, optionally runs background OCR, then opens it directly.
     val scanNow = rememberDocumentScanner(
-        onScanned = { saved -> nav.navigate(documentRoute(saved.file.path)) },
+        onScanned = { saved ->
+            if (settings?.autoOcr == true) {
+                val appCtx = ctx.applicationContext
+                scope.launch(Dispatchers.Default) {
+                    runCatching {
+                        val txt = OcrEngine.recognize(appCtx, saved.file, OcrLanguage.LATIN)
+                        if (txt.isNotBlank()) ScanStore(appCtx).setOcrText(saved, txt)
+                    }
+                }
+            }
+            nav.navigate(documentRoute(saved.file.path))
+        },
         onUnavailable = { Toast.makeText(ctx, R.string.scanner_unavailable, Toast.LENGTH_LONG).show() },
         autoClean = settings?.autoEnhance ?: true,
     )
@@ -327,6 +357,14 @@ private fun App(store: PrinterStore, sharedUris: List<Uri>, appearance: Appearan
     GithubUpdatePrompt()
     // After onboarding: show a chooser dialog for shared / imported files instead of forcing print.
     LaunchedEffect(sharedUris) { if (sharedUris.isNotEmpty()) { pendingShared = sharedUris; onSharedConsumed() } }
+    // Handle static app icon shortcuts (long-press launcher icon).
+    LaunchedEffect(shortcutAction) {
+        when (shortcutAction) {
+            "scan" -> { onShortcutConsumed(); scanNow() }
+            "id_card" -> { onShortcutConsumed(); scanIdCard() }
+            "tools" -> { onShortcutConsumed(); navigateTop(Routes.TOOLS) }
+        }
+    }
     // Non-critical startup work runs after the first frame, and marks the startup as fully drawn.
     LaunchedEffect(Unit) {
         DriveBackup.schedule(ctx.applicationContext)

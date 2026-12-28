@@ -71,7 +71,8 @@ class IppClient(private val printerUri: String) {
     fun attributes(cancel: CancellationToken = CancellationToken()): IppResponse = exchange(0x000b, emptyList(), null, cancel, progress = {})
 
     fun print(file: File, language: PageLanguage, name: String, cancel: CancellationToken,
-              dpi: Int = 300, color: Boolean = false, duplex: Duplex = Duplex.NONE, progress: (Long) -> Unit): IppResponse {
+              dpi: Int = 300, color: Boolean = false, duplex: Duplex = Duplex.NONE,
+              copies: Int = 1, progress: (Long) -> Unit): IppResponse {
         val attrs = attributes(cancel)
         val mime = language.mime
         fun refuse(msg: String): Nothing = throw PrintException(ErrorKind.BAD_INPUT, msg, delivery = DeliveryState.NOT_SENT)
@@ -87,6 +88,7 @@ class IppClient(private val printerUri: String) {
             if (sides != null) add(IppAttr.text(0x44, "sides", sides))
             val mode = if (color) "color" else "monochrome"
             if (mode in attrs.strings("print-color-mode-supported")) add(IppAttr.text(0x44, "print-color-mode", mode))
+            if (language == PageLanguage.PDF && copies > 1) add(IppAttr.int(0x21, "copies", copies))
         }
         return exchange(2, listOf(Triple(0x42, "requesting-user-name", "uprint"), Triple(0x42, "job-name", name.take(100)),
             Triple(0x49, "document-format", mime)), file, cancel, progress, job)
@@ -161,6 +163,8 @@ val PageLanguage.mime: String get() = when (this) {
     PageLanguage.PCL5_RASTER -> "application/vnd.hp-PCL"
     PageLanguage.POSTSCRIPT_RASTER -> "application/postscript"
     PageLanguage.PWG_RASTER -> "image/pwg-raster"
+    PageLanguage.PDF -> "application/pdf"
+    PageLanguage.ESC_POS_58, PageLanguage.ESC_POS_80 -> "application/octet-stream"
 }
 class IppTransport(private val uri: String, private val language: PageLanguage, private val dpi: Int = 300) : Transport {
     override val name = "IPP $uri"
@@ -169,7 +173,7 @@ class IppTransport(private val uri: String, private val language: PageLanguage, 
     /** job-id returned by the printer, for status tracking. */
     var lastJobId: Int? = null; private set
     override fun send(job: File, jobName: String, cancel: CancellationToken, progress: (Long) -> Unit) {
-        val r = IppClient(uri).print(job, language, jobName, cancel, dpi, options.color == ColorMode.COLOR, options.duplex, progress)
+        val r = IppClient(uri).print(job, language, jobName, cancel, dpi, options.color == ColorMode.COLOR, options.duplex, options.copies, progress)
         lastJobId = r.int("job-id")
     }
 }
@@ -180,7 +184,9 @@ data class IppCapabilities(val pwg: Boolean, val pwgGray: Boolean, val pwgColor:
                            val mediaSizes: List<PaperSize> = emptyList(),
                            /** printer-state: 3=idle, 4=processing, 5=stopped */
                            val printerState: Int? = null,
-                           val printerStateReasons: List<String> = emptyList()) {
+                           val printerStateReasons: List<String> = emptyList(),
+                           /** True when the printer advertises direct `application/pdf` pass-through. */
+                           val pdf: Boolean = false) {
     companion object {
         fun pwgResolutions(a: IppResponse): List<Int> = a.attributes["pwg-raster-document-resolution-supported"].orEmpty()
             .filter { it.tag == 0x32 && it.bytes.size == 9 }
@@ -204,11 +210,12 @@ data class IppCapabilities(val pwg: Boolean, val pwgGray: Boolean, val pwgColor:
             return IppCapabilities(
                 pwg = "image/pwg-raster" in formats && dpi != null,
                 pwgGray = "sgray_8" in types, pwgColor = "srgb_8" in types, dpi = dpi,
-                duplex = sides.any { it.startsWith("two-sided") } && ("image/pwg-raster" !in formats || back != null),
+                duplex = sides.any { it.startsWith("two-sided") } && ("application/pdf" in formats || "image/pwg-raster" !in formats || back != null),
                 sheetBack = back,
                 postscript = PageLanguage.POSTSCRIPT_RASTER.mime in formats, pcl = PageLanguage.PCL5_RASTER.mime in formats,
                 model = a.strings("printer-make-and-model").firstOrNull(),
-                mediaSizes = media, printerState = state, printerStateReasons = reasons)
+                mediaSizes = media, printerState = state, printerStateReasons = reasons,
+                pdf = "application/pdf" in formats)
         }
     }
 }
