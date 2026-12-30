@@ -50,6 +50,14 @@ Your documents go only from your phone to your printer. Scans are kept on your p
 PrintScan Pro is free with no ads. If it helps you, you can support it with an optional tip in Settings.
 ```
 
+**Release notes (What's new)** for 2.2.0 (use this):
+```
+• Flatbed-quality auto-crop, curved-edge dewarp & line-safe border cleanup on every scanned page and gallery import
+• Vivid blue/red stamp & pen color preservation + crisp low-res Urdu text sharpening
+• Smart Half-Page & Voucher Print Layout: auto-packs mixed portrait + half-page vouchers (Smart 2/A4, Half page, 2× on A4, Full page) with cut lines — switch anytime
+• Original source backups on scans, imports, edits & annotations + append camera scans, PDFs or photos to any saved PDF
+```
+
 **Release notes (What's new)** for 2.1.0 (use this):
 ```
 • Wireless Print Bridge: upload & print from any PC browser straight to your phone's USB, Bluetooth or Wi-Fi printer — no PC drivers
@@ -176,6 +184,14 @@ Release notes for 1.3.0 (GitHub history):
 ```
 
 ## Urdu (ur) — add as a translation
+
+**Release notes (ur) for 2.2.0 (use this):**
+```
+• ہر اسکین اور گیلری تصویر پر فلیٹ بیڈ جیسا خودکار کراپ، کرو سیدھا کرنا اور لکیر محفوظ بارڈر صفائی
+• مدھم روشنی میں بھی نیلے/سرخ اسٹیمپ شوخ رنگ میں محفوظ + باریک اردو تحریر زیادہ واضح
+• سمارٹ ہاف پیج اور واؤچر پرنٹ: 2 واؤچر ایک A4 پر کٹ لائن کے ساتھ خودکار سیٹ (Smart 2/A4، آدھا صفحہ، 2 کاپیاں، پورا صفحہ)
+• اسکین، امپورٹ، ایڈٹ اور دستخط پر اصل کاپی محفوظ + کسی بھی PDF میں کیمرا، PDF یا تصاویر بعد میں شامل کریں
+```
 
 **Release notes (ur) for 2.1.0 (use this):**
 ```

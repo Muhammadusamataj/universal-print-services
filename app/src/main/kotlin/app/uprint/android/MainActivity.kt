@@ -394,10 +394,10 @@ private fun App(
             navController = nav,
             startDestination = Routes.SCAN,
             modifier = Modifier.padding(pad),
-            enterTransition = { fadeIn(tween(180)) + slideInHorizontally(tween(220)) { it / 16 } },
-            exitTransition = { fadeOut(tween(120)) },
-            popEnterTransition = { fadeIn(tween(180)) },
-            popExitTransition = { fadeOut(tween(120)) + slideOutHorizontally(tween(220)) { it / 16 } },
+            enterTransition = { fadeIn(tween(200)) + slideInHorizontally(tween(240)) { it / 18 } },
+            exitTransition = { fadeOut(tween(130)) },
+            popEnterTransition = { fadeIn(tween(190)) },
+            popExitTransition = { fadeOut(tween(130)) + slideOutHorizontally(tween(240)) { it / 18 } },
         ) {
             composable(Routes.SCAN) {
                 ScanHomeScreen(
@@ -559,7 +559,7 @@ private fun App(
                         val allImages = urisToHandle.all { ctx.contentResolver.getType(it)?.startsWith("image/") == true }
                         when {
                             allImages -> scanStore.saveImagesAsPdf(urisToHandle, autoEnhance = s.autoEnhance)
-                            urisToHandle.size == 1 -> scanStore.importPdfUri(urisToHandle.first())
+                            urisToHandle.size == 1 -> scanStore.importPdfUri(urisToHandle.first(), autoClean = s.autoEnhance)
                             else -> {
                                 val inputs = urisToHandle.mapIndexed { idx, u ->
                                     val tmp = File(ctx.cacheDir, "shared-in-${System.currentTimeMillis()}-$idx.pdf")
@@ -570,7 +570,7 @@ private fun App(
                                 val merged = File(ctx.cacheDir, "shared-merged-${System.currentTimeMillis()}.pdf")
                                 try {
                                     PdfTools.merge(inputs, merged)
-                                    scanStore.importPdf(merged, "Shared " + java.text.SimpleDateFormat("yyyy-MM-dd HH.mm", java.util.Locale.US).format(java.util.Date()))
+                                    scanStore.importPdf(merged, "Shared " + java.text.SimpleDateFormat("yyyy-MM-dd HH.mm", java.util.Locale.US).format(java.util.Date()), autoClean = s.autoEnhance)
                                 } finally {
                                     inputs.forEach { it.delete() }
                                     merged.delete()
@@ -692,8 +692,11 @@ private fun App(
         title = { Text(stringResource(R.string.processing)) },
         text = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                CircularProgressIndicator()
-                Text(pluralStringResource(R.plurals.photos_pdf_working, importBusy, importBusy))
+                AnimatedScanCard(Modifier.size(56.dp, 74.dp))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(pluralStringResource(R.plurals.photos_pdf_working, importBusy, importBusy))
+                    LinearProgressIndicator(Modifier.fillMaxWidth())
+                }
             }
         },
         confirmButton = {},
@@ -740,7 +743,14 @@ private fun AppTopBar(route: String?, editingPrinter: Boolean, documentTitle: St
     val isTop = route == null || route in topLevelRoutes
     Column {
         TopAppBar(
-            title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            title = {
+                Text(
+                    title,
+                    style = if (route == Routes.SCAN) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleLarge,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            },
             navigationIcon = {
                 if (!isTop) IconButton(onClick = onBack) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
@@ -749,14 +759,14 @@ private fun AppTopBar(route: String?, editingPrinter: Boolean, documentTitle: St
             actions = {
                 if (route == Routes.SCAN) {
                     IconButton(onClick = onGuide) {
-                        Text(
-                            "?",
-                            style = MaterialTheme.typography.titleLarge,
-                            modifier = Modifier.semantics { contentDescription = guideTitle },
+                        Icon(
+                            painterResource(R.drawable.ic_help),
+                            contentDescription = guideTitle,
+                            modifier = Modifier.size(22.dp),
                         )
                     }
                     IconButton(onClick = onSettings) {
-                        Icon(Icons.Filled.Settings, stringResource(R.string.settings))
+                        Icon(Icons.Filled.Settings, stringResource(R.string.settings), Modifier.size(22.dp))
                     }
                 }
             },
@@ -766,26 +776,29 @@ private fun AppTopBar(route: String?, editingPrinter: Boolean, documentTitle: St
                 titleContentColor = MaterialTheme.colorScheme.onBackground,
             ),
         )
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        if (route != Routes.SCAN) {
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        }
     }
 }
 
 @Composable
 private fun AppBottomBar(currentRoute: String?, onSelect: (String) -> Unit, onScan: () -> Unit) {
+    val tap = rememberHapticTap()
     Box(Modifier.fillMaxWidth()) {
         Column {
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer, tonalElevation = 0.dp) {
-                AppTabItem(appTabs[0], currentRoute, onSelect)
-                AppTabItem(appTabs[1], currentRoute, onSelect)
+                AppTabItem(appTabs[0], currentRoute) { tap(); onSelect(it) }
+                AppTabItem(appTabs[1], currentRoute) { tap(); onSelect(it) }
                 Spacer(Modifier.weight(1f))
-                AppTabItem(appTabs[2], currentRoute, onSelect)
-                AppTabItem(appTabs[3], currentRoute, onSelect)
+                AppTabItem(appTabs[2], currentRoute) { tap(); onSelect(it) }
+                AppTabItem(appTabs[3], currentRoute) { tap(); onSelect(it) }
             }
         }
         // Centred scan action overlapping the bar.
         FloatingActionButton(
-            onClick = onScan,
+            onClick = { tap(); onScan() },
             modifier = Modifier.align(Alignment.TopCenter).offset(y = (-18).dp),
             shape = CircleShape,
             containerColor = MaterialTheme.colorScheme.primary,

@@ -211,6 +211,7 @@ internal fun Enhance.label(): Int = when (this) {
     Enhance.ORIGINAL -> R.string.id_clean_original
     Enhance.CLEAN -> R.string.id_clean_clean
     Enhance.MAGIC -> R.string.id_clean_magic
+    Enhance.OMNI_FIX -> R.string.id_clean_omnifix
     Enhance.FADED -> R.string.id_clean_faded
     Enhance.GRAY -> R.string.id_clean_gray
     Enhance.B_W -> R.string.id_clean_bw

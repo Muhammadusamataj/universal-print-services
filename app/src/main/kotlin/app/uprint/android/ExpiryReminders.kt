@@ -128,8 +128,16 @@ class ExpiryStore(private val file: File) {
         }
         val tmp = File(file.parentFile, file.name + ".tmp")
         tmp.writeText(text, Charsets.UTF_8)
-        if (!tmp.renameTo(file)) {
-            tmp.copyTo(file, overwrite = true)
+        val moved = runCatching {
+            java.nio.file.Files.move(
+                tmp.toPath(),
+                file.toPath(),
+                java.nio.file.StandardCopyOption.REPLACE_EXISTING,
+            )
+            true
+        }.getOrDefault(false)
+        if (!moved) {
+            file.writeText(text, Charsets.UTF_8)
             tmp.delete()
         }
     }

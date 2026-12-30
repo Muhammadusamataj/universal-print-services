@@ -17,6 +17,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -34,13 +35,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -72,6 +74,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -407,19 +410,40 @@ fun DocumentDetailScreen(
                 .onFailure { message = ctx.getString(R.string.export_failed, it.message ?: it.javaClass.simpleName); messageError = true }
         }
     }
-    val mergePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { u ->
-        if (u != null) runOperation(ctx.getString(R.string.processing), success = ctx.getString(R.string.page_added)) {
-            val tmp = File(ctx.cacheDir, "exports").apply { mkdirs() }.resolve("merge-${System.currentTimeMillis()}.pdf")
-            ctx.contentResolver.openInputStream(u)?.use { i -> tmp.outputStream().use { o -> i.copyTo(o) } }
-                ?: error("Cannot read the PDF")
-            PdfTools.append(scan.file, listOf(tmp)) { p -> progress = p }
-            tmp.delete()
+    val mergePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        if (uris.isNotEmpty()) runOperation(ctx.getString(R.string.processing), success = ctx.getString(R.string.page_added)) {
+            val exportDir = File(ctx.cacheDir, "exports").apply { mkdirs() }
+            val tempPdfs = mutableListOf<File>()
+            try {
+                val imgUris = uris.filter { ctx.contentResolver.getType(it)?.startsWith("image/") == true }
+                val pdfUris = uris.filterNot { it in imgUris }
+                pdfUris.forEachIndexed { idx, u ->
+                    val tmp = File(exportDir, "merge-$idx-${System.currentTimeMillis()}.pdf")
+                    ctx.contentResolver.openInputStream(u)?.use { i -> tmp.outputStream().use { o -> i.copyTo(o) } }
+                        ?: error("Cannot read the PDF")
+                    tempPdfs += tmp
+                }
+                if (imgUris.isNotEmpty()) {
+                    val imgPdf = File(exportDir, "merge-imgs-${System.currentTimeMillis()}.pdf")
+                    ImagePdf.write(ctx, imgUris, imgPdf, autoEnhance = true)
+                    tempPdfs += imgPdf
+                }
+                if (tempPdfs.isNotEmpty()) {
+                    store.ensureOriginalBackup(scan)
+                    Projects.appendPdfs(store.dir, scan.file.name, scan.file, tempPdfs) { p -> progress = p }
+                    store.refresh(scan)
+                }
+            } finally {
+                tempPdfs.forEach { it.delete() }
+            }
         }
     }
     val appendScan = rememberDocumentScanner(
         onScanned = { saved ->
             runOperation(ctx.getString(R.string.processing), success = ctx.getString(R.string.page_added)) {
-                PdfTools.append(scan.file, listOf(saved.file)) { p -> progress = p }
+                store.ensureOriginalBackup(scan)
+                Projects.appendPdfs(store.dir, scan.file.name, scan.file, listOf(saved.file)) { p -> progress = p }
+                store.refresh(scan)
                 saved.file.delete(); saved.thumb.delete()
             }
         },
@@ -428,23 +452,48 @@ fun DocumentDetailScreen(
 
     val meta = remember(scan.file.path, reload) { runCatching { store.metaOf(scan) }.getOrDefault(ScanMeta()) }
     val isTemplate = remember(scan.file.path, reload) { runCatching { store.templateOf(scan) != null }.getOrDefault(false) }
+    val hasOriginal = remember(scan.file.path, reload) { runCatching { store.hasOriginal(scan) }.getOrDefault(false) }
+    var showOriginal by remember(scan.file.path, reload) { mutableStateOf(false) }
+    var origPreview by remember(scan.file.path, page, reload) { mutableStateOf<ImageBitmap?>(null) }
+    var addSheet by remember { mutableStateOf(false) }
+    val tap = rememberHapticTap()
+    LaunchedEffect(showOriginal, page, scan.file.path, hasOriginal) {
+        if (!showOriginal || !hasOriginal) { origPreview = null; return@LaunchedEffect }
+        val origFile = File(File(scan.file.parentFile, ".orig"), scan.file.name)
+        origPreview = withContext(Dispatchers.IO) {
+            runCatching {
+                val maxIdx = (PdfTools.pageCount(origFile) - 1).coerceAtLeast(0)
+                PdfTools.renderPage(origFile, page.coerceIn(0, maxIdx), 140).asImageBitmap()
+            }.getOrNull()
+        }
+    }
+    val animatedZoom by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = zoom,
+        animationSpec = androidx.compose.animation.core.spring(dampingRatio = 0.8f, stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow),
+        label = "docZoom",
+    )
 
     Column(Modifier.fillMaxSize()) {
+        // Compact Apple-style header strip: metadata + 1-tap Share & Print pills.
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(scan.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
-                    pluralStringResource(R.plurals.scan_pages, pageCount, pageCount) + " • " + sizeLabel(scan.sizeBytes),
+                    pluralStringResource(R.plurals.scan_pages, pageCount, pageCount) + " · " + sizeLabel(scan.sizeBytes),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
                 if (meta.folder != null || meta.tags.isNotEmpty()) Text(
-                    listOfNotNull(meta.folder, meta.tags.joinToString(" ") { "#$it" }).joinToString(" • "),
+                    listOfNotNull(meta.folder, meta.tags.joinToString(" ") { "#$it" }).joinToString(" · "),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.primary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
                 val expiry = remember(scan.file.name, expiryReload) { ExpiryStore(ctx).forFile(scan.file.name) }
                 if (expiry != null) {
@@ -455,7 +504,7 @@ fun DocumentDetailScreen(
                         else -> stringResource(R.string.expiry_in_days, days.toInt())
                     }
                     Text(
-                        "${ExpiryParser.formatIsoDate(expiry.expiryEpochDay)} • $label",
+                        "${ExpiryParser.formatIsoDate(expiry.expiryEpochDay)} · $label",
                         style = MaterialTheme.typography.labelSmall,
                         color = if (days <= 7) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.tertiary,
                         modifier = Modifier.clickable {
@@ -465,71 +514,202 @@ fun DocumentDetailScreen(
                     )
                 }
             }
-        }
-
-        // Preview: pinch to zoom, drag to pan.
-        Box(
-            Modifier.fillMaxWidth().weight(1f).padding(horizontal = 16.dp)
-                .clipToBounds().background(Color.White)
-                .pointerInput(Unit) {
-                    detectTransformGestures { _, panChange, z, _ ->
-                        zoom = (zoom * z).coerceIn(1f, 6f)
-                        pan = if (zoom <= 1f) Offset.Zero else pan + panChange
-                    }
+            androidx.compose.material3.Surface(
+                shape = RoundedCornerShape(50),
+                color = MaterialTheme.colorScheme.surface,
+                border = hairlineBorder(),
+                modifier = Modifier.size(40.dp).appleClickable {
+                    runCatching { ctx.startActivity(store.shareIntent(scan)) }
                 },
-            contentAlignment = Alignment.Center,
-        ) {
-            val img = preview
-            if (img != null) Image(
-                img,
-                stringResource(R.string.page_n, page + 1),
-                Modifier.fillMaxSize().graphicsLayer(
-                    scaleX = zoom, scaleY = zoom, translationX = pan.x, translationY = pan.y,
-                ),
-                contentScale = ContentScale.Fit,
-            ) else CircularProgressIndicator()
-        }
-
-        Text(
-            stringResource(R.string.page_of, page + 1, pageCount),
-            Modifier.fillMaxWidth().padding(vertical = 4.dp),
-            textAlign = TextAlign.Center,
-            style = MaterialTheme.typography.labelMedium,
-        )
-
-        if (pageCount > 0) LazyRow(
-            Modifier.fillMaxWidth().padding(horizontal = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            items(pageCount) { i -> PageThumb(scan.file, i, i == page, reload) { page = i } }
-        }
-
-        Row(
-            Modifier.fillMaxWidth().padding(top = 4.dp),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            IconButton(enabled = page > 0 && busy == null, onClick = {
-                val from = page
-                runOperation(ctx.getString(R.string.processing), onDone = { page = from - 1 }) {
-                    PdfTools.movePage(scan.file, from, from - 1) { progress = it }
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        androidx.compose.ui.res.painterResource(R.drawable.ic_share),
+                        contentDescription = stringResource(R.string.share),
+                        modifier = Modifier.size(19.dp),
+                        tint = MaterialTheme.colorScheme.onSurface,
+                    )
                 }
-            }) { Icon(Icons.Filled.KeyboardArrowLeft, stringResource(R.string.move_page_left)) }
-            IconButton(enabled = page < pageCount - 1 && busy == null, onClick = {
-                val from = page
-                runOperation(ctx.getString(R.string.processing), onDone = { page = from + 1 }) {
-                    PdfTools.movePage(scan.file, from, from + 1) { progress = it }
-                }
-            }) { Icon(Icons.Filled.KeyboardArrowRight, stringResource(R.string.move_page_right)) }
-            IconButton(enabled = pageCount > 1 && busy == null, onClick = { confirmDeletePage = true }) {
-                Icon(Icons.Filled.Delete, stringResource(R.string.delete_page))
             }
-            IconButton(enabled = busy == null, onClick = {
-                val at = page
-                runOperation(ctx.getString(R.string.processing)) { PdfPro.rotatePage(ctx, scan.file, at) }
-            }) { Icon(Icons.Filled.Refresh, stringResource(R.string.rotate_page)) }
-            IconButton(enabled = busy == null, onClick = { if (isTemplate) onEditTemplate(scan) else onEditScan(scan) }) {
-                Icon(Icons.Filled.Edit, stringResource(if (isTemplate) R.string.edit_template else R.string.crop_enhance))
+            Button(
+                onClick = { tap(); onPrint(store.uri(scan)) },
+                shape = RoundedCornerShape(50),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 18.dp, vertical = 0.dp),
+                modifier = Modifier.heightIn(min = 40.dp),
+            ) {
+                Text(stringResource(R.string.print_action))
+            }
+        }
+
+        // Elevated floating paper stage with double-tap & pinch zoom.
+        PaperStage(Modifier.fillMaxWidth().weight(1f)) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 18.dp, vertical = 14.dp)
+                    .pointerInput(Unit) {
+                        detectTapGestures(
+                            onDoubleTap = {
+                                if (zoom > 1.2f) { zoom = 1f; pan = Offset.Zero }
+                                else zoom = 2.5f
+                            },
+                        )
+                    }
+                    .pointerInput(Unit) {
+                        detectTransformGestures { _, panChange, z, _ ->
+                            zoom = (zoom * z).coerceIn(1f, 6f)
+                            pan = if (zoom <= 1f) Offset.Zero else pan + panChange
+                        }
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                androidx.compose.material3.Surface(
+                    shape = RoundedCornerShape(8.dp),
+                    color = Color.White,
+                    shadowElevation = 6.dp,
+                    modifier = Modifier.fillMaxSize().clipToBounds(),
+                ) {
+                    Box(Modifier.fillMaxSize()) {
+                        val img = if (showOriginal && origPreview != null) origPreview else preview
+                        androidx.compose.animation.Crossfade(
+                            targetState = img,
+                            animationSpec = androidx.compose.animation.core.tween(200),
+                            label = "docPage",
+                        ) { target ->
+                            if (target != null) Image(
+                                target,
+                                stringResource(R.string.page_n, page + 1),
+                                Modifier.fillMaxSize().graphicsLayer(
+                                    scaleX = animatedZoom, scaleY = animatedZoom,
+                                    translationX = pan.x, translationY = pan.y,
+                                ),
+                                contentScale = ContentScale.Fit,
+                            ) else Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                CircularProgressIndicator()
+                            }
+                        }
+                        if (busy != null || ocrRunning) {
+                            ScanBeamOverlay(Modifier.fillMaxSize())
+                        }
+                    }
+                }
+
+                // CamScanner-style Compare pill (toggles Original vs Cleaned when .orig/ backup exists).
+                if (hasOriginal) androidx.compose.material3.Surface(
+                    shape = RoundedCornerShape(50),
+                    color = if (showOriginal) MaterialTheme.colorScheme.primary
+                    else MaterialTheme.colorScheme.inverseSurface.copy(alpha = 0.80f),
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(top = 8.dp, end = 8.dp)
+                        .appleClickable { showOriginal = !showOriginal },
+                ) {
+                    Row(
+                        Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    ) {
+                        Icon(
+                            androidx.compose.ui.res.painterResource(R.drawable.ic_compare),
+                            contentDescription = null,
+                            tint = if (showOriginal) MaterialTheme.colorScheme.onPrimary
+                            else MaterialTheme.colorScheme.inverseOnSurface,
+                            modifier = Modifier.size(14.dp),
+                        )
+                        Text(
+                            stringResource(if (showOriginal) R.string.compare_original else R.string.compare_button),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (showOriginal) MaterialTheme.colorScheme.onPrimary
+                            else MaterialTheme.colorScheme.inverseOnSurface,
+                        )
+                    }
+                }
+
+                // Floating translucent page pill at bottom center of stage.
+                if (pageCount > 0) androidx.compose.material3.Surface(
+                    shape = RoundedCornerShape(50),
+                    color = MaterialTheme.colorScheme.inverseSurface.copy(alpha = 0.80f),
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp),
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp),
+                    ) {
+                        IconButton(
+                            enabled = page > 0 && busy == null,
+                            onClick = { tap(); page-- },
+                            modifier = Modifier.size(30.dp),
+                        ) {
+                            Icon(
+                                Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                                stringResource(R.string.prev),
+                                tint = MaterialTheme.colorScheme.inverseOnSurface,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                        Text(
+                            stringResource(R.string.page_of, page + 1, pageCount),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.inverseOnSurface,
+                            modifier = Modifier.padding(horizontal = 6.dp),
+                        )
+                        IconButton(
+                            enabled = page < pageCount - 1 && busy == null,
+                            onClick = { tap(); page++ },
+                            modifier = Modifier.size(30.dp),
+                        ) {
+                            Icon(
+                                Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                stringResource(R.string.next),
+                                tint = MaterialTheme.colorScheme.inverseOnSurface,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // Filmstrip + compact page-order tools (only shown cleanly above dock).
+        if (pageCount > 1) {
+            Row(
+                Modifier.fillMaxWidth().padding(top = 6.dp, start = 12.dp, end = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                LazyRow(
+                    Modifier.weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    items(pageCount) { i -> PageThumb(scan.file, i, i == page, reload) { tap(); page = i } }
+                }
+                IconButton(enabled = page > 0 && busy == null, onClick = {
+                    val from = page
+                    runOperation(ctx.getString(R.string.processing), onDone = { page = from - 1 }) {
+                        store.ensureOriginalBackup(scan)
+                    Projects.movePage(store.dir, scan.file.name, scan.file, from, from - 1) { progress = it }
+                    store.refresh(scan)
+                    }
+                }, modifier = Modifier.size(32.dp)) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, stringResource(R.string.move_page_left), Modifier.size(18.dp)) }
+                IconButton(enabled = page < pageCount - 1 && busy == null, onClick = {
+                    val from = page
+                    runOperation(ctx.getString(R.string.processing), onDone = { page = from + 1 }) {
+                        store.ensureOriginalBackup(scan)
+                    Projects.movePage(store.dir, scan.file.name, scan.file, from, from + 1) { progress = it }
+                    store.refresh(scan)
+                    }
+                }, modifier = Modifier.size(32.dp)) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, stringResource(R.string.move_page_right), Modifier.size(18.dp)) }
+                IconButton(enabled = busy == null, onClick = {
+                    val at = page
+                    runOperation(ctx.getString(R.string.processing)) {
+                        store.ensureOriginalBackup(scan)
+                        Projects.rotatePage(store.dir, scan.file.name, scan.file, at) { progress = it }
+                        store.refresh(scan)
+                    }
+                }, modifier = Modifier.size(32.dp)) { Icon(Icons.Filled.Refresh, stringResource(R.string.rotate_page), Modifier.size(18.dp)) }
+                IconButton(enabled = pageCount > 1 && busy == null, onClick = { confirmDeletePage = true }, modifier = Modifier.size(32.dp)) {
+                    Icon(Icons.Filled.Delete, stringResource(R.string.delete_page), Modifier.size(18.dp))
+                }
             }
         }
 
@@ -539,37 +719,77 @@ fun DocumentDetailScreen(
                 Text("$busy ${(progress * 100).toInt()}%", style = MaterialTheme.typography.bodySmall)
             }
         }
-        message?.let {
-            Text(
-                it,
-                Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-                color = if (messageError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
-                style = MaterialTheme.typography.bodySmall,
-            )
-        }
+        AnimatedFloatingBanner(
+            text = message,
+            isError = messageError,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp).align(Alignment.CenterHorizontally),
+        )
 
-        Column(Modifier.padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(
-                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Button(onClick = { onPrint(store.uri(scan)) }) { Text(stringResource(R.string.print_action)) }
-                OutlinedButton(onClick = { runCatching { ctx.startActivity(store.shareIntent(scan)) } }) { Text(stringResource(R.string.share)) }
-                OutlinedButton(onClick = { exportMenu = true }) { Text(stringResource(R.string.export)) }
+        // Single clean 5-item Apple bottom dock (zero horizontal button clipping).
+        androidx.compose.material3.Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
+            Column {
+                androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 2.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    DockActionItem(
+                        icon = { Icon(Icons.Filled.Edit, null, Modifier.size(21.dp)) },
+                        label = stringResource(R.string.dock_edit),
+                        enabled = busy == null,
+                        modifier = Modifier.weight(1f),
+                    ) { if (isTemplate) onEditTemplate(scan) else onEditScan(scan) }
+                    DockActionItem(
+                        icon = { Icon(androidx.compose.ui.res.painterResource(R.drawable.ic_annotate), null, Modifier.size(21.dp)) },
+                        label = stringResource(R.string.dock_annotate),
+                        enabled = busy == null,
+                        modifier = Modifier.weight(1f),
+                    ) { onAnnotate(scan, page) }
+                    DockActionItem(
+                        icon = { Icon(androidx.compose.ui.res.painterResource(R.drawable.ic_ocr), null, Modifier.size(21.dp)) },
+                        label = stringResource(R.string.dock_ocr),
+                        enabled = busy == null,
+                        modifier = Modifier.weight(1f),
+                    ) { openOcr() }
+                    DockActionItem(
+                        icon = { Icon(androidx.compose.ui.res.painterResource(R.drawable.ic_add_page), null, Modifier.size(21.dp)) },
+                        label = stringResource(R.string.dock_add),
+                        enabled = busy == null,
+                        modifier = Modifier.weight(1f),
+                    ) { addSheet = true }
+                    DockActionItem(
+                        icon = { Icon(androidx.compose.ui.res.painterResource(R.drawable.ic_more), null, Modifier.size(21.dp)) },
+                        label = stringResource(R.string.dock_more),
+                        enabled = busy == null,
+                        modifier = Modifier.weight(1f),
+                    ) { exportMenu = true }
+                }
             }
-            Row(
-                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                OutlinedButton(enabled = busy == null, onClick = { appendScan() }) { Text(stringResource(R.string.append_scan)) }
-                OutlinedButton(enabled = busy == null, onClick = { mergePicker.launch(arrayOf("application/pdf")) }) { Text(stringResource(R.string.merge_pdf)) }
-                OutlinedButton(enabled = busy == null, onClick = { openOcr() }) { Text(stringResource(R.string.ocr_title)) }
-                OutlinedButton(enabled = busy == null, onClick = { regionText = null; regionOcrOpen = true }) { Text(stringResource(R.string.region_ocr_title)) }
-                OutlinedButton(enabled = busy == null, onClick = { onAnnotate(scan, page) }) { Text(stringResource(R.string.annotate_title)) }
-                OutlinedButton(enabled = busy == null, onClick = {
-                    infoText = runCatching { store.ocrTextOf(scan) }.getOrNull()
-                    infoOpen = true
-                }) { Text(stringResource(R.string.insights_title)) }
+        }
+    }
+
+    if (addSheet) ModalBottomSheet(
+        onDismissRequest = { addSheet = false },
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+    ) {
+        Column(
+            Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(stringResource(R.string.add_pages_sheet_title), style = MaterialTheme.typography.titleLarge)
+            InsetGroup {
+                InsetRow(
+                    title = stringResource(R.string.append_scan),
+                    icon = { Icon(androidx.compose.ui.res.painterResource(R.drawable.ic_scan), null, Modifier.size(19.dp)) },
+                    iconBg = Color(0xFF2563EB),
+                ) { addSheet = false; appendScan() }
+                InsetRow(
+                    title = stringResource(R.string.merge_pdf),
+                    icon = { Icon(androidx.compose.ui.res.painterResource(R.drawable.ic_import), null, Modifier.size(19.dp)) },
+                    iconBg = Color(0xFF7C3AED),
+                    showDivider = false,
+                ) { addSheet = false; mergePicker.launch(arrayOf("application/pdf", "image/*")) }
             }
         }
     }
@@ -580,14 +800,47 @@ fun DocumentDetailScreen(
     ) {
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text(stringResource(R.string.export), style = MaterialTheme.typography.titleLarge)
+            Text(stringResource(R.string.dock_more), style = MaterialTheme.typography.titleLarge)
+            InsetGroup(title = stringResource(R.string.ocr_title)) {
+                InsetRow(
+                    title = stringResource(R.string.region_ocr_title),
+                    icon = { Icon(androidx.compose.ui.res.painterResource(R.drawable.ic_ocr), null, Modifier.size(19.dp)) },
+                    iconBg = Color(0xFF0EA5E9),
+                ) { exportMenu = false; regionText = null; regionOcrOpen = true }
+                InsetRow(
+                    title = stringResource(R.string.insights_title),
+                    icon = { Icon(androidx.compose.ui.res.painterResource(R.drawable.ic_help), null, Modifier.size(19.dp)) },
+                    iconBg = Color(0xFF64748B),
+                    showDivider = pageCount == 1,
+                ) {
+                    exportMenu = false
+                    infoText = runCatching { store.ocrTextOf(scan) }.getOrNull()
+                    infoOpen = true
+                }
+                if (pageCount == 1) {
+                    InsetRow(
+                        title = stringResource(R.string.rotate_page),
+                        icon = { Icon(Icons.Filled.Refresh, null, Modifier.size(19.dp)) },
+                        iconBg = Color(0xFF2563EB),
+                        showDivider = false,
+                    ) {
+                        exportMenu = false
+                        val at = page
+                        runOperation(ctx.getString(R.string.processing)) {
+                        store.ensureOriginalBackup(scan)
+                        Projects.rotatePage(store.dir, scan.file.name, scan.file, at) { progress = it }
+                        store.refresh(scan)
+                    }
+                    }
+                }
+            }
             Text(
                 stringResource(R.string.export_section_files),
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(top = 8.dp),
+                modifier = Modifier.padding(top = 6.dp),
             )
             ExportSheetRow(stringResource(R.string.export_pdf)) { exportMenu = false; pdfExport.launch(scan.name + ".pdf") }
             ExportSheetRow(stringResource(R.string.export_docx)) { exportMenu = false; docxExport.launch(scan.name + ".docx") }
@@ -600,7 +853,7 @@ fun DocumentDetailScreen(
                 stringResource(R.string.export_section_tools),
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(top = 12.dp),
+                modifier = Modifier.padding(top = 8.dp),
             )
             ExportSheetRow(stringResource(R.string.watermark_pdf)) { exportMenu = false; watermarkDialog = true }
             ExportSheetRow(stringResource(R.string.page_numbers_pdf)) { exportMenu = false; pageNumDialog = true }
@@ -617,6 +870,14 @@ fun DocumentDetailScreen(
                 } else null
                 expiryDraft = (existing ?: detected)?.let { ExpiryParser.formatIsoDate(it) } ?: ""
                 expiryDialog = true
+            }
+            if (hasOriginal) {
+                ExportSheetRow(stringResource(R.string.restore_original)) {
+                    exportMenu = false
+                    runOperation(ctx.getString(R.string.processing), success = ctx.getString(R.string.restored_original)) {
+                        store.restoreOriginal(scan)
+                    }
+                }
             }
         }
     }
@@ -1127,7 +1388,9 @@ fun DocumentDetailScreen(
                 confirmDeletePage = false
                 val from = page
                 runOperation(ctx.getString(R.string.processing), onDone = { page = (from - 1).coerceAtLeast(0) }) {
-                    PdfTools.deletePage(scan.file, from) { progress = it }
+                    store.ensureOriginalBackup(scan)
+                    Projects.deletePage(store.dir, scan.file.name, scan.file, from) { progress = it }
+                    store.refresh(scan)
                 }
             }) { Text(stringResource(R.string.remove), color = MaterialTheme.colorScheme.error) }
         },

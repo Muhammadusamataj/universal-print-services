@@ -472,6 +472,56 @@ class DocumentCleanerTest {
     }
 
     @Test
+    fun autoCropIgnoresScannedDarkEdgesBehindThinWhiteFrame() {
+        val w = 500
+        val h = 600
+        val px = IntArray(w * h) { i ->
+            val x = i % w
+            val y = i / w
+            when {
+                // Main document text/table lines (sparse enough that the page reads as white).
+                x in 100..400 && y in 120..360 && (y % 10) < 6 -> argb(25, 25, 25)
+                // Dark scanner/desk strip at the very top, behind a 2 px white frame.
+                y in 2..25 -> argb(60, 45, 30)
+                // Detached thin scanner shadow line near the bottom edge.
+                y in 575..576 && x in 100..400 -> argb(35, 35, 38)
+                else -> argb(255, 255, 255)
+            }
+        }
+        val box = DocumentCleaner.autoCrop(px, w, h)
+        assertNotNull("scanned page should auto-crop instead of reporting no edges", box)
+        assertTrue("left: ${box!![0]}", box[0] in 85..110)
+        assertTrue("top: ${box[1]}", box[1] in 100..121)
+        assertTrue("right: ${box[2]}", box[2] in 401..420)
+        assertTrue("bottom: ${box[3]}", box[3] in 361..380)
+    }
+
+    @Test
+    fun autoCropKeepsTitleAndSideNotesSeparatedFromMainBlock() {
+        val w = 500
+        val h = 500
+        val px = IntArray(w * h) { i ->
+            val x = i % w
+            val y = i / w
+            when {
+                // Title near the top, separated from the body by a white gap.
+                x in 180..320 && y in 50..68 -> argb(30, 30, 30)
+                // Main body text lines (sparse so the page still reads as white paper).
+                x in 90..390 && y in 140..350 && (y % 14) < 4 -> argb(25, 25, 25)
+                // Small handwritten note/ink at the side, aligned with the body rows.
+                x in 440..462 && y in 190..230 -> argb(35, 55, 140)
+                else -> argb(255, 255, 255)
+            }
+        }
+        val box = DocumentCleaner.autoCrop(px, w, h)
+        assertNotNull(box)
+        box!!
+        assertTrue("title cropped off, top=${box[1]}", box[1] in 35..65)
+        assertTrue("side note cropped off, right=${box[2]}", box[2] in 463..480)
+        assertTrue("bottom=${box[3]}", box[3] in 351..370)
+    }
+
+    @Test
     fun detectQuadFindsTiltedPageOnDarkTable() {
         val w = 300
         val h = 360
@@ -523,5 +573,266 @@ class DocumentCleanerTest {
         assertTrue("top should be inside frame: ${q[1]}", q[1] > 0.18f && q[1] < 0.32f)
         assertTrue("right should be inside frame: ${q[2]}", q[2] > 0.70f && q[2] < 0.85f)
         assertTrue("bottom should be inside frame: ${q[5]}", q[5] > 0.68f && q[5] < 0.82f)
+    }
+
+    @Test
+    fun straightenPaperUnwarpsBowedTrapezoidPage() {
+        val w = 300
+        val h = 380
+        val px = IntArray(w * h) { i ->
+            val x = i % w
+            val y = i / w
+            val fy = y.toFloat() / (h - 1)
+            // Slightly bowed left/right edges on a tilted trapezoid sheet.
+            val bow = (kotlin.math.sin(fy * kotlin.math.PI) * 10.0).toFloat()
+            val leftEdge = 50f - 12f * fy + bow
+            val rightEdge = 250f + 12f * fy - bow
+            if (y in 45..335 && x >= leftEdge && x <= rightEdge) {
+                if (y in 180..185 && x in 95..205) argb(25, 25, 25) else argb(235, 232, 226)
+            } else {
+                argb(40, 44, 52)
+            }
+        }
+        val straight = DocumentCleaner.straightenPaper(px, w, h)
+        assertNotNull("should straighten tilted/bowed paper sheet", straight)
+        straight!!
+        assertTrue("warped width reasonable: ${straight.width}", straight.width in 160..260)
+        assertTrue("warped height reasonable: ${straight.height}", straight.height in 240..330)
+        // Outer center-left paper interior should be bright paper, not dark desk.
+        assertTrue("center-left should be paper", lum(straight.pixels[(straight.height / 2) * straight.width + 15]) > 180)
+        assertTrue("center-right should be paper", lum(straight.pixels[(straight.height / 2) * straight.width + (straight.width - 16)]) > 180)
+    }
+
+    @Test
+    fun cleanBorderArtifactsRemovesDarkEdgeWedgeWithoutTouchingInterior() {
+        val w = 240
+        val h = 300
+        val px = IntArray(w * h) { i ->
+            val x = i % w
+            val y = i / w
+            val wedge = x + y < 22 // dark corner triangle touching outer top-left border
+            val interior = x in 90..150 && y in 120..160
+            when {
+                wedge -> argb(25, 25, 25)
+                interior -> argb(15, 15, 15)
+                else -> argb(255, 255, 255)
+            }
+        }
+        DocumentCleaner.cleanBorderArtifactsInPlace(px, w, h)
+        assertEquals("border wedge should be whitened", argb(255, 255, 255), px[2 * w + 2])
+        assertEquals("edge wedge inner tip should be whitened", argb(255, 255, 255), px[8 * w + 8])
+        assertTrue("interior ink must remain dark", lum(px[140 * w + 120]) < 40)
+    }
+
+    @Test
+    fun lowLightBlueStampAndRedPenKeepVividColor() {
+        val w = 240
+        val h = 240
+        val px = IntArray(w * h) { i ->
+            val x = i % w
+            val y = i / w
+            when {
+                // Realistic 4-px stamp/pen strokes (not giant flat walls).
+                x in 30..100 && y in 56..59 -> argb(110, 120, 148) // dim blue stamp (sat ~65)
+                x in 130..200 && y in 96..99 -> argb(155, 110, 110) // dim red pen (sat ~74)
+                x in 40..200 && y in 170..176 -> argb(28, 28, 28) // black ink line
+                else -> argb(165, 165, 160) // shadowed off-white paper
+            }
+        }
+        assertTrue(DocumentCleaner.autoCleanInPlace(px, w, h))
+        val bluePx = px[57 * w + 65]
+        val redPx = px[97 * w + 165]
+        val paperPx = px[15 * w + 15]
+        val inkPx = px[173 * w + 120]
+        val br = (bluePx shr 16) and 0xFF; val bb = bluePx and 0xFF
+        val rr = (redPx shr 16) and 0xFF; val rb = redPx and 0xFF
+        assertTrue("blue stamp should stay vividly blue: r=$br b=$bb", bb > br + 25)
+        assertTrue("red pen should stay vividly red: r=$rr b=$rb", rr > rb + 25)
+        assertEquals("paper should become pure white", argb(255, 255, 255), paperPx)
+        assertTrue("black ink should stay dark", lum(inkPx) < 70)
+    }
+
+    @Test
+    fun cleanBorderArtifactsPreservesThinTableLineTouchingEdge() {
+        val w = 300
+        val h = 240
+        val px = IntArray(w * h) { i ->
+            val x = i % w
+            val y = i / w
+            when {
+                y in 0..8 -> argb(145, 115, 70) // wood/desk strip along top edge
+                x in 1..2 && y in 40..200 -> argb(15, 15, 15) // thin 2px printed table line near left edge
+                else -> argb(255, 255, 255)
+            }
+        }
+        DocumentCleaner.cleanBorderArtifactsInPlace(px, w, h)
+        assertEquals("top wood strip should be whitened", argb(255, 255, 255), px[3 * w + 150])
+        assertEquals("top wood strip bottom should be whitened", argb(255, 255, 255), px[8 * w + 150])
+        assertTrue("thin 2px table line near edge must survive", lum(px[120 * w + 1]) < 40)
+    }
+
+    @Test
+    fun omniFixRemovesCreaseShadowsAndKeepsTextAndStamp() {
+        val w = 420
+        val h = 540
+        val px = IntArray(w * h)
+        val text = BooleanArray(w * h)
+        val crease = BooleanArray(w * h)
+        val stamp = BooleanArray(w * h)
+        val stampColor = argb(25, 70, 210)
+        for (y in 0 until h) for (x in 0 until w) {
+            val i = y * w + x
+            val paper = 200 + ((x * 12) / w) // gentle room lighting gradient
+            var v = paper
+            // Thin vertical and horizontal fold creases (soft ~35% shadow).
+            if (x in 210..212) { v = (paper * 0.62f).toInt(); crease[i] = true }
+            if (y in 300..302) { v = (paper * 0.66f).toInt(); crease[i] = true }
+            var c = argb(v, v, v)
+            // Typed text lines crossing the vertical crease.
+            if ((y in 100..103 || y in 200..203 || y in 390..393) && x in 50..370) {
+                c = argb(24, 24, 24)
+                text[i] = true
+                crease[i] = false
+            }
+            if (x in 330..362 && y in 420..452) {
+                c = stampColor
+                stamp[i] = true
+                crease[i] = false
+            }
+            px[i] = c
+        }
+        val magic = px.copyOf()
+        assertTrue(DocumentCleaner.cleanInPlace(magic, w, h))
+        // Normal Magic Color leaves a thin fold shadow as a grey line.
+        val magicCreaseLum = lum(magic[250 * w + 211])
+        assertTrue("test setup: Magic Color should leave crease grey: $magicCreaseLum", magicCreaseLum < 235)
+
+        assertTrue(DocumentCleaner.omniFixInPlace(px, w, h))
+        var creaseN = 0
+        var creaseWhite = 0
+        for (i in px.indices) if (crease[i]) {
+            creaseN++
+            if (lum(px[i]) >= 245) creaseWhite++
+        }
+        assertTrue("crease not whitened: $creaseWhite/$creaseN", creaseWhite * 100 >= creaseN * 95)
+        // Strong text stays dark, stamp keeps its exact colour.
+        var textN = 0
+        var textDark = 0
+        for (i in px.indices) if (text[i]) {
+            textN++
+            if (lum(px[i]) <= 90) textDark++
+        }
+        assertTrue("text lightened: $textDark/$textN", textDark * 100 >= textN * 95)
+        for (i in px.indices) if (stamp[i]) assertEquals(stampColor, px[i])
+        // Clean paper stays white.
+        assertEquals(argb(255, 255, 255), px[40 * w + 40])
+    }
+
+    @Test
+    fun omniFixStillLeavesColourfulPhotoUntouched() {
+        val w = 160
+        val h = 160
+        val px = IntArray(w * h) { i ->
+            when (((i % w) / 40 + (i / w) / 40) % 4) {
+                0 -> argb(230, 30, 30)
+                1 -> argb(30, 220, 30)
+                2 -> argb(30, 30, 230)
+                else -> argb(240, 210, 20)
+            }
+        }
+        val copy = px.copyOf()
+        assertFalse(DocumentCleaner.omniFixInPlace(px, w, h))
+        assertTrue(px.contentEquals(copy))
+    }
+
+    @Test
+    fun deskewTextBandsStraightensTiltedTextLines() {
+        val w = 320
+        val h = 400
+        val slope = kotlin.math.tan(Math.toRadians(-3.0))
+        val lineYs = listOf(60, 120, 180, 240, 300, 350)
+        val px = IntArray(w * h) { argb(255, 255, 255) }
+        for (baseY in lineYs) {
+            for (x in 30..290) {
+                val y = (baseY + (x - w / 2) * slope).toInt()
+                for (dy in 0..2) {
+                    if (y + dy in 0 until h) px[(y + dy) * w + x] = argb(20, 20, 20)
+                }
+            }
+        }
+        DocumentCleaner.deskewTextBandsInPlace(px, w, h)
+        // Find centroid y of the middle line (around baseY=180) on left (x=50) and right (x=270).
+        fun centroidY(x: Int): Double {
+            var sum = 0.0; var cnt = 0
+            for (y in 155..205) {
+                if (lum(px[y * w + x]) < 120) { sum += y; cnt++ }
+            }
+            return if (cnt == 0) -1.0 else sum / cnt
+        }
+        val leftY = centroidY(50)
+        val rightY = centroidY(270)
+        assertTrue("left line missing: $leftY", leftY > 0)
+        assertTrue("right line missing: $rightY", rightY > 0)
+        assertTrue("line should be levelled within 3 px: left=$leftY right=$rightY", kotlin.math.abs(leftY - rightY) <= 3.0)
+    }
+
+    @Test
+    fun eraseEdgeIntrusionsPreservesMarginTextTouchingEdge() {
+        val w = 320
+        val h = 320
+        val px = IntArray(w * h) { argb(255, 255, 255) }
+        // Printed 3px margin text strokes reaching right edge (x = 275..319).
+        for (y in listOf(90, 102, 114)) {
+            for (dy in 0..2) {
+                for (x in 275..319) px[(y + dy) * w + x] = argb(25, 25, 25)
+            }
+        }
+        // Solid dark binder clip touching the top edge (24x22).
+        for (y in 0..21) for (x in 140..163) px[y * w + x] = argb(40, 40, 40)
+        // Skin-tone finger touching the left edge.
+        for (y in 180..220) for (x in 0..26) px[y * w + x] = argb(205, 145, 115)
+
+        assertTrue(DocumentCleaner.eraseEdgeIntrusionsInPlace(px, w, h))
+        assertTrue("top solid clip should be erased", lum(px[10 * w + 152]) > 240)
+        assertTrue("left skin finger should be erased", lum(px[200 * w + 12]) > 240)
+        assertTrue("printed 3px margin text touching right edge must survive", lum(px[91 * w + 310]) < 60)
+        assertTrue("printed 3px margin text stroke 2 must survive", lum(px[103 * w + 318]) < 60)
+    }
+
+    @Test
+    fun deskewTextBandsKeepsLevelTopFlatWhileStraighteningTiltedBottom() {
+        val w = 320
+        val h = 400
+        val slope = kotlin.math.tan(Math.toRadians(-3.0))
+        val px = IntArray(w * h) { argb(255, 255, 255) }
+        // Top 3 lines: perfectly horizontal (0°).
+        for (baseY in listOf(50, 90, 130)) {
+            for (x in 30..290) {
+                for (dy in 0..2) px[(baseY + dy) * w + x] = argb(20, 20, 20)
+            }
+        }
+        // Bottom 3 lines: tilted -3°.
+        for (baseY in listOf(250, 290, 330)) {
+            for (x in 30..290) {
+                val y = (baseY + (x - w / 2) * slope).toInt()
+                for (dy in 0..2) {
+                    if (y + dy in 0 until h) px[(y + dy) * w + x] = argb(20, 20, 20)
+                }
+            }
+        }
+        DocumentCleaner.deskewTextBandsInPlace(px, w, h)
+        fun centroidY(x: Int, y0: Int, y1: Int): Double {
+            var sum = 0.0; var cnt = 0
+            for (y in y0..y1) {
+                if (lum(px[y * w + x]) < 120) { sum += y; cnt++ }
+            }
+            return if (cnt == 0) -1.0 else sum / cnt
+        }
+        val topL = centroidY(50, 70, 110)
+        val topR = centroidY(270, 70, 110)
+        val botL = centroidY(50, 265, 315)
+        val botR = centroidY(270, 265, 315)
+        assertTrue("top line must stay flat: L=$topL R=$topR", topL > 0 && topR > 0 && kotlin.math.abs(topL - topR) <= 3.0)
+        assertTrue("bottom line must straighten: L=$botL R=$botR", botL > 0 && botR > 0 && kotlin.math.abs(botL - botR) <= 3.0)
     }
 }

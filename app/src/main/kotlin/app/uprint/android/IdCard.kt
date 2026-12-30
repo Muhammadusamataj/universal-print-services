@@ -72,7 +72,7 @@ object IdCardSheet {
      * FADED is the stronger recovery for old, very faint pencil/ballpoint text; AI is the Real-ESRGAN upscale done
      * by [AiUpscaler] (see IdCardScreen); [enhance] leaves it untouched.
      */
-    enum class Enhance { ORIGINAL, CLEAN, MAGIC, FADED, GRAY, B_W, AI }
+    enum class Enhance { ORIGINAL, CLEAN, MAGIC, OMNI_FIX, FADED, GRAY, B_W, AI }
 
     fun copiesPerSheet(sides: Int, large: Boolean, layout: Layout): Int = when (layout) {
         Layout.SINGLE -> 1
@@ -250,12 +250,15 @@ object IdCardSheet {
         val w = src.width; val h = src.height
         val px = IntArray(w * h)
         src.getPixels(px, 0, w, 0, 0, w, h)
-        if (mode == Enhance.MAGIC || mode == Enhance.FADED) {
-            // Document/card Magic Color: remove shadows, turn tinted paper pure white, keep ink and stamps.
-            // MAGIC is fully automatic (also strengthens faint old ink and softens less); FADED always uses
-            // the stronger tone curve.
-            val ok = if (mode == Enhance.FADED) DocumentCleaner.recoverFadedInPlace(px, w, h)
-            else DocumentCleaner.autoCleanInPlace(px, w, h)
+        if (mode == Enhance.MAGIC || mode == Enhance.OMNI_FIX || mode == Enhance.FADED) {
+            // Document/card clean-up: remove shadows, turn tinted paper pure white, keep ink and stamps.
+            // MAGIC is fully automatic (also strengthens faint old ink and softens less); OMNI_FIX also
+            // erases fold/crease and crumple shadows across the page; FADED always uses the stronger tone curve.
+            val ok = when (mode) {
+                Enhance.FADED -> DocumentCleaner.recoverFadedInPlace(px, w, h)
+                Enhance.OMNI_FIX -> DocumentCleaner.omniFixInPlace(px, w, h)
+                else -> DocumentCleaner.autoCleanInPlace(px, w, h)
+            }
             if (!ok) return src
             return Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).apply { setPixels(px, 0, w, 0, 0, w, h) }
         }

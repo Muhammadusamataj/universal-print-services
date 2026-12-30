@@ -96,6 +96,7 @@ private enum class AnnotateTool { SELECT, PEN, HIGHLIGHT, TEXT, REDACT }
 fun AnnotateScreen(scan: SavedScan, pageIndex: Int, onSaved: () -> Unit) {
     val ctx = LocalContext.current
     val store = remember { SignatureStore(ctx) }
+    val scans = remember { ScanStore(ctx) }
     val stampStore = remember { StampStore(ctx) }
     val scope = rememberCoroutineScope()
     val measurer = rememberTextMeasurer()
@@ -125,6 +126,7 @@ fun AnnotateScreen(scan: SavedScan, pageIndex: Int, onSaved: () -> Unit) {
     var saving by remember { mutableStateOf(false) }
     var progress by remember { mutableFloatStateOf(0f) }
     var message by remember { mutableStateOf<String?>(null) }
+    var hadAnnotations by remember { mutableStateOf(false) }
     var zoom by remember { mutableFloatStateOf(1f) }
     var pan by remember { mutableStateOf(Offset.Zero) }
     val primary = MaterialTheme.colorScheme.primary
@@ -132,10 +134,25 @@ fun AnnotateScreen(scan: SavedScan, pageIndex: Int, onSaved: () -> Unit) {
     val stamps = remember(todayStamp) { listOf("PAID", "APPROVED", "CONFIDENTIAL", "COPY", todayStamp) }
 
     LaunchedEffect(scan.file.path, pageIndex) {
-        val bmp = withContext(Dispatchers.IO) { runCatching { PdfTools.renderPage(scan.file, pageIndex, 120) }.getOrNull() }
-        if (bmp != null) {
+        val loaded = withContext(Dispatchers.IO) {
+            runCatching {
+                val bmp = PdfTools.renderPage(scan.file, pageIndex, 120)
+                val proj = Projects.ensure(scans.dir, scan.file.name, scan.file)
+                val saved = proj.pages.getOrNull(pageIndex)?.let { p ->
+                    Projects.annotationsFrom(Projects.attachmentsDir(scans.dir, scan.file.name), p.annotationsJson)
+                }.orEmpty()
+                bmp to saved
+            }.getOrNull()
+        }
+        if (loaded != null) {
+            val (bmp, saved) = loaded
             pageBmp = bmp.asImageBitmap()
             pagePx = IntSize(bmp.width, bmp.height)
+            if (annotations.isEmpty() && saved.isNotEmpty()) {
+                annotations.addAll(saved)
+                hadAnnotations = true
+                nextId = (saved.maxOfOrNull { it.id } ?: 0L) + 1L
+            }
         }
     }
 
@@ -492,21 +509,29 @@ fun AnnotateScreen(scan: SavedScan, pageIndex: Int, onSaved: () -> Unit) {
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             ) else Box(Modifier.weight(1f))
-            Button(enabled = annotations.isNotEmpty() && !saving, onClick = {
+            Button(enabled = (annotations.isNotEmpty() || hadAnnotations) && !saving, onClick = {
                 saving = true; progress = 0f; message = null
                 val items = annotations.toList()
                 scope.launch {
                     val result = withContext(Dispatchers.IO) {
                         runCatching {
-                            PdfTools.annotatePage(scan.file, pageIndex, onProgress = { p -> progress = p }) { c, w, h ->
-                                drawAnnotations(c, items, w, h)
-                            }
-                            ScanStore(ctx).refresh(scan)
+                            scans.ensureOriginalBackup(scan)
+                            val proj = Projects.ensure(scans.dir, scan.file.name, scan.file)
+                            require(pageIndex in proj.pages.indices) { "Page does not exist" }
+                            val attDir = Projects.attachmentsDir(scans.dir, scan.file.name)
+                            val json = Projects.annotationsToJson(attDir, items)
+                            val updated = proj.copy(pages = proj.pages.mapIndexed { i, p ->
+                                if (i == pageIndex) p.copy(annotationsJson = json) else p
+                            })
+                            Projects.saveAndRender(scans.dir, scan.file.name, scan.file, updated, onProgress = { p -> progress = p })
+                            scans.refresh(scan)
                         }
                     }
                     saving = false
-                    result.onSuccess { onSaved() }
-                        .onFailure { message = it.message ?: it.javaClass.simpleName }
+                    result.onSuccess {
+                        hadAnnotations = annotations.isNotEmpty()
+                        onSaved()
+                    }.onFailure { message = it.message ?: it.javaClass.simpleName }
                 }
             }) { Text(stringResource(if (saving) R.string.annotation_saving else R.string.annotation_save)) }
         }

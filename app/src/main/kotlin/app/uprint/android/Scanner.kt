@@ -105,12 +105,19 @@ class ScanStore(private val ctx: Context) {
     private fun origFile(scan: SavedScan) = File(origDir, scan.file.name)
     fun hasOriginal(scan: SavedScan): Boolean = origFile(scan).isFile
 
+    /** Saves an untouched copy of [scan] to `.orig/` if one does not already exist. */
+    fun ensureOriginalBackup(scan: SavedScan) {
+        val orig = origFile(scan)
+        if (!orig.isFile && scan.file.isFile) runCatching { scan.file.copyTo(orig, overwrite = false) }
+    }
+
     /** Restores the raw pre-auto-clean PDF saved for [scan]; returns true if restored. */
     fun restoreOriginal(scan: SavedScan): Boolean {
         val orig = origFile(scan)
         if (!orig.isFile) return false
         orig.copyTo(scan.file, overwrite = true)
         orig.delete()
+        Projects.delete(dir, scan.file.name)
         refresh(scan)
         return true
     }
@@ -136,7 +143,7 @@ class ScanStore(private val ctx: Context) {
     }
 
     /** Imports an external PDF content [uri] into My scans using its display name when available. */
-    fun importPdfUri(uri: Uri, fallbackName: String = "Imported"): SavedScan {
+    fun importPdfUri(uri: Uri, fallbackName: String = "Imported", autoClean: Boolean = false): SavedScan {
         val rawName = runCatching {
             ctx.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
                 if (c.moveToFirst()) c.getString(0) else null
@@ -152,7 +159,7 @@ class ScanStore(private val ctx: Context) {
         try {
             ctx.contentResolver.openInputStream(uri)?.use { i -> tmp.outputStream().use { o -> i.copyTo(o) } }
                 ?: error("Cannot read the PDF")
-            return importPdf(tmp, baseName)
+            return importPdf(tmp, baseName, autoClean = autoClean)
         } finally {
             tmp.delete()
         }
@@ -266,6 +273,9 @@ class ScanStore(private val ctx: Context) {
     fun saveImagesAsPdf(images: List<Uri>, autoEnhance: Boolean = true): SavedScan {
         val out = File(dir, uniqueName("Photos " + stamp(System.currentTimeMillis())) + ".pdf")
         try { ImagePdf.write(ctx, images, out, autoEnhance) } catch (t: Throwable) { out.delete(); throw t }
+        if (autoEnhance) {
+            runCatching { ImagePdf.write(ctx, images, File(origDir, out.name), autoEnhance = false) }
+        }
         val scan = SavedScan(out, pageCount(out))
         runCatching { writeThumbFromPdf(out, scan.thumb) }
         Log.i(TAG, "saved ${images.size} picture(s) as ${out.name}")
@@ -273,10 +283,20 @@ class ScanStore(private val ctx: Context) {
         return scan
     }
 
-    /** Copies an already-merged PDF into the scan library with a thumbnail. */
-    fun importPdf(source: File, name: String): SavedScan {
+    /**
+     * Copies an already-merged PDF into the scan library with a thumbnail. When [autoClean] is
+     * on and the PDF is image-only scanner output, every page is auto-cleaned and auto-cropped;
+     * the untouched file is kept in `.orig/` so Edit scan can restore it.
+     */
+    fun importPdf(source: File, name: String, autoClean: Boolean = false): SavedScan {
         val out = File(dir, uniqueName(name) + ".pdf")
         source.copyTo(out, overwrite = true)
+        if (autoClean && ScanAutoClean.looksLikeScannedPdf(out)) {
+            val backup = File(origDir, out.name)
+            val backedUp = runCatching { out.copyTo(backup, overwrite = true) }.isSuccess
+            val cleaned = runCatching { ScanAutoClean.enhanceInPlace(out) }.getOrDefault(false)
+            if (!cleaned && backedUp) runCatching { backup.delete() }
+        }
         val scan = SavedScan(out, pageCount(out))
         runCatching { writeThumbFromPdf(out, scan.thumb) }
         DriveBackup.schedule(ctx)
@@ -344,6 +364,7 @@ class ScanStore(private val ctx: Context) {
         File(metaDir, "$oldName.json").takeIf { it.isFile }?.renameTo(File(metaDir, target.name + ".json"))
         File(ocrDir, "$oldName.txt").takeIf { it.isFile }?.renameTo(File(ocrDir, target.name + ".txt"))
         File(origDir, oldName).takeIf { it.isFile }?.renameTo(File(origDir, target.name))
+        Projects.rename(dir, oldName, target.name)
         return true
     }
 
@@ -371,6 +392,11 @@ class ScanStore(private val ctx: Context) {
         if (of.isFile) of.renameTo(File(slot, "ocr.txt"))
         val orig = origFile(scan)
         if (orig.isFile) orig.renameTo(File(slot, "orig.pdf"))
+        val projDir = Projects.dir(dir, scan.file.name)
+        if (projDir.isDirectory) {
+            val dst = File(slot, "project")
+            if (!projDir.renameTo(dst)) runCatching { projDir.copyRecursively(dst, overwrite = true); projDir.deleteRecursively() }
+        }
         idMarks.listFiles { f -> f.name.startsWith(scan.file.name + ".") }?.forEach { m ->
             val suffix = m.name.removePrefix(scan.file.name + ".")
             m.renameTo(File(slot, "id.$suffix"))
@@ -422,6 +448,12 @@ class ScanStore(private val ctx: Context) {
         if (ocr.isFile) ocr.renameTo(ocrFile(scan))
         val orig = File(slot, "orig.pdf")
         if (orig.isFile) orig.renameTo(origFile(scan))
+        val proj = File(slot, "project")
+        if (proj.isDirectory) {
+            val dst = Projects.dir(dir, targetPdf.name)
+            dst.parentFile?.mkdirs()
+            if (!proj.renameTo(dst)) runCatching { proj.copyRecursively(dst, overwrite = true) }
+        }
         slot.listFiles { f -> f.name.startsWith("id.") }?.forEach { m ->
             val suffix = m.name.removePrefix("id.")
             m.renameTo(File(idMarks, "${targetPdf.name}.$suffix"))
@@ -447,6 +479,7 @@ class ScanStore(private val ctx: Context) {
         metaFile(scan).delete()
         ocrFile(scan).delete()
         origFile(scan).delete()
+        Projects.delete(dir, scan.file.name)
     }
 
     /** After the PDF was edited in place: new thumbnail, and the backup picks the new file up. */

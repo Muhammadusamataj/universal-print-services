@@ -144,4 +144,58 @@ class V21FeaturesTest {
             tempDir.deleteRecursively()
         }
     }
+
+    @Test
+    fun halfPageLayoutDetectsWideAndTopHalfDocuments() {
+        assertTrue(HalfPageLayout.isWideHalfPage(842f, 595f))
+        assertFalse(HalfPageLayout.isWideHalfPage(595f, 842f))
+        assertFalse(HalfPageLayout.isWideHalfPage(600f, 600f))
+
+        val w = 120
+        val h = 160
+        val topHalf = ByteArray(w * h) { i ->
+            val y = i / w
+            val x = i % w
+            if (y in 10..60 && x in 15..105) 30.toByte() else 255.toByte()
+        }
+        val fracTop = HalfPageLayout.detectContentBottomFraction(topHalf, w, h)
+        assertTrue("top-half content bottom should be <= 0.50: $fracTop", fracTop <= 0.50f)
+        assertTrue(HalfPageLayout.isHalfPageDocument(595f, 842f, fracTop))
+
+        val fullPage = ByteArray(w * h) { i ->
+            val y = i / w
+            val x = i % w
+            if (y in 10..150 && x in 15..105) 30.toByte() else 255.toByte()
+        }
+        val fracFull = HalfPageLayout.detectContentBottomFraction(fullPage, w, h)
+        assertTrue("full-page content bottom should be >= 0.85: $fracFull", fracFull >= 0.85f)
+        assertFalse(HalfPageLayout.isHalfPageDocument(595f, 842f, fracFull))
+    }
+
+    @Test
+    fun halfPageLayoutPacksMixedPdfLikeRealScan() {
+        // Page 0 = full portrait Bill Detail; Pages 1..8 = 8 wide payment vouchers -> 5 sheets.
+        val packed = HalfPageLayout.packSheets((0..8).toList()) { it >= 1 }
+        assertEquals(5, packed.size)
+        assertEquals(listOf(0), packed[0].pages)
+        assertFalse(packed[0].isHalfSlots)
+        assertEquals(listOf(1, 2), packed[1].pages)
+        assertTrue(packed[1].isHalfSlots)
+        assertEquals(listOf(3, 4), packed[2].pages)
+        assertTrue(packed[2].isHalfSlots)
+        assertEquals(listOf(5, 6), packed[3].pages)
+        assertTrue(packed[3].isHalfSlots)
+        assertEquals(listOf(7, 8), packed[4].pages)
+        assertTrue(packed[4].isHalfSlots)
+
+        // Odd voucher count: Page 0 full + 3 vouchers -> 3 sheets ([0], [1,2], [3]).
+        val odd = HalfPageLayout.packSheets((0..3).toList()) { it >= 1 }
+        assertEquals(3, odd.size)
+        assertEquals(listOf(0), odd[0].pages)
+        assertFalse(odd[0].isHalfSlots)
+        assertEquals(listOf(1, 2), odd[1].pages)
+        assertTrue(odd[1].isHalfSlots)
+        assertEquals(listOf(3), odd[2].pages)
+        assertTrue(odd[2].isHalfSlots)
+    }
 }

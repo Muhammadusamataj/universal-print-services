@@ -12,7 +12,63 @@ import kotlin.math.max
 import kotlin.math.min
 
 /** How content is placed on the paper. */
-enum class ScaleMode { FIT, ACTUAL, FILL }
+enum class ScaleMode { FIT, HALF_PACK, HALF_TOP, HALF_DUP, ACTUAL, FILL }
+
+/** Pure JVM-testable helpers for auto-detecting and packing half-page / wide voucher documents. */
+object HalfPageLayout {
+    data class PackedSheet(val pages: List<Int>, val isHalfSlots: Boolean)
+
+    fun isWideHalfPage(w: Float, h: Float): Boolean = w > 0f && h > 0f && (w / h) >= 1.15f
+
+    /** Scans rows bottom-up for the lowest row with real ink; returns content bottom fraction (0.15..1). */
+    fun detectContentBottomFraction(lum: ByteArray, w: Int, h: Int): Float {
+        if (w <= 0 || h <= 0 || lum.size < w * h) return 1f
+        val minDark = maxOf(2, w / 60)
+        var bottomRow = -1
+        for (y in h - 1 downTo 0) {
+            val row = y * w
+            var dark = 0
+            for (x in 0 until w) {
+                if ((lum[row + x].toInt() and 0xFF) < 235) {
+                    dark++
+                    if (dark >= minDark) {
+                        bottomRow = y
+                        break
+                    }
+                }
+            }
+            if (bottomRow >= 0) break
+        }
+        if (bottomRow < 0) return 1f
+        return (((bottomRow + 1f) / h) + 0.03f).coerceIn(0.15f, 1f)
+    }
+
+    fun isHalfPageDocument(pageW: Float, pageH: Float, contentBottomFrac: Float = 1f): Boolean =
+        isWideHalfPage(pageW, pageH) || (pageH >= pageW && contentBottomFrac <= 0.54f)
+
+    /**
+     * Packs mixed portrait + half-page voucher pages onto A4 sheets: full portrait pages stay on
+     * their own sheet (`isHalfSlots = false`), while consecutive half-page vouchers pair up 2 per
+     * A4 portrait sheet (`isHalfSlots = true`).
+     */
+    fun packSheets(pageIndices: List<Int>, isHalf: (Int) -> Boolean): List<PackedSheet> {
+        val out = mutableListOf<PackedSheet>()
+        var pending: Int? = null
+        for (p in pageIndices) {
+            if (!isHalf(p)) {
+                pending?.let { out += PackedSheet(listOf(it), isHalfSlots = true); pending = null }
+                out += PackedSheet(listOf(p), isHalfSlots = false)
+            } else if (pending == null) {
+                pending = p
+            } else {
+                out += PackedSheet(listOf(pending, p), isHalfSlots = true)
+                pending = null
+            }
+        }
+        pending?.let { out += PackedSheet(listOf(it), isHalfSlots = true) }
+        return out
+    }
+}
 
 /** How the black-and-white rendering treats the page: AUTO keeps the source's own choice. */
 enum class PrintQuality { AUTO, TEXT, PHOTO, INK_SAVER }
@@ -29,10 +85,32 @@ enum class InvertMode { AUTO, ON, OFF }
  * text on white paper instead of a wall of ink; AUTO looks at each page, ON always, OFF never;
  * [quality]: mono rendering style for anything that is not plain text.
  */
-data class RenderOptions(val scale: ScaleMode = ScaleMode.FIT, val nUp: Int = 1, val pages: List<Int>? = null,
-                         val docMode: Boolean = false, val quality: PrintQuality = PrintQuality.AUTO,
-                         val invert: InvertMode = InvertMode.AUTO) {
-    init { require(nUp in setOf(1, 2, 4)) { "nUp must be 1, 2 or 4" } }
+data class RenderOptions(
+    val scale: ScaleMode = ScaleMode.FIT,
+    val nUp: Int = 1,
+    val pages: List<Int>? = null,
+    val docMode: Boolean = false,
+    val quality: PrintQuality = PrintQuality.AUTO,
+    val invert: InvertMode = InvertMode.AUTO,
+    /** Custom grid rows/cols (0 = derive from [nUp]); supported presets: 1x1, 1x2, 2x2, 4x2. */
+    val gridRows: Int = 0,
+    val gridCols: Int = 0,
+    /** Page margin in mm; negative keeps the legacy printer inset (or full-bleed for FILL). */
+    val marginMm: Float = -1f,
+    /** Scissor cut lines between grid cells / voucher halves. */
+    val cutLines: Boolean = true,
+    /** Swap width and height when laying out the sheet. */
+    val landscape: Boolean = false,
+) {
+    init {
+        require(nUp in setOf(1, 2, 4, 8)) { "nUp must be 1, 2, 4 or 8" }
+        require(gridRows >= 0 && gridCols >= 0) { "grid must be non-negative" }
+        require((gridRows == 0) == (gridCols == 0)) { "gridRows and gridCols must be set together" }
+        if (gridRows > 0) require(gridRows * gridCols in setOf(1, 2, 4, 8)) { "grid too large" }
+    }
+    val rows: Int get() = if (gridRows > 0) gridRows else when (nUp) { 2 -> 2; 4 -> 2; 8 -> 4; else -> 1 }
+    val cols: Int get() = if (gridCols > 0) gridCols else when (nUp) { 2 -> 1; 4 -> 2; 8 -> 2; else -> 1 }
+    val effectiveNUp: Int get() = rows * cols
 }
 
 /**
@@ -60,6 +138,12 @@ private const val CONTENT_WHITE = 245
 interface ConfigurableSource : PageSource {
     /** Pages in the original document (before page selection and N-up). */
     val documentPages: Int
+    /** True when the document is a wide/half-page voucher or has content only in the top half. */
+    val isHalfPageContent: Boolean get() = false
+    /** Count of pages detected as half-page vouchers (used to auto-enable Smart 2/A4 packing). */
+    val halfPageCount: Int get() = if (isHalfPageContent) 1 else 0
+    /** Number of physical output sheets for [options] (accounts for Smart 2/A4 packing & N-up). */
+    fun sheetCountFor(options: RenderOptions): Int = pageCount
     fun configure(options: RenderOptions)
 }
 
@@ -81,6 +165,10 @@ abstract class BandPageSource(protected val paper: PaperSize, protected val dpi:
     }
     override fun configure(options: RenderOptions) { this.options = options }
 
+    /** Sheet width/height in pixels at [targetDpi], honouring the landscape orientation option. */
+    protected fun sheetWidth(targetDpi: Int): Int = if (options.landscape) paper.heightPx(targetDpi) else paper.widthPx(targetDpi)
+    protected fun sheetHeight(targetDpi: Int): Int = if (options.landscape) paper.widthPx(targetDpi) else paper.heightPx(targetDpi)
+
     /** Prepare page [pageIndex] for drawing at [targetDpi] (sheet size [w]x[h] px). */
     protected abstract fun begin(pageIndex: Int, w: Int, h: Int, targetDpi: Int)
     /** Paint the sheet area [yOffset, yOffset+bmp.height) into bmp (already white). */
@@ -92,7 +180,7 @@ abstract class BandPageSource(protected val paper: PaperSize, protected val dpi:
 
     override fun page(index: Int): Mono1Page = page(index, CancellationToken())
     override fun page(index: Int, cancel: CancellationToken): Mono1Page {
-        val w = paper.widthPx(dpi); val h = paper.heightPx(dpi)
+        val w = sheetWidth(dpi); val h = sheetHeight(dpi)
         val out = Mono1Page.blank(w, h, dpi)
         val gray = ByteArray(w * BAND)
         val px = IntArray(w * BAND)
@@ -159,7 +247,7 @@ abstract class BandPageSource(protected val paper: PaperSize, protected val dpi:
 
     override val supportsColor get() = true
     override fun rgbPage(index: Int, dpi: Int, cancel: CancellationToken): RgbPage {
-        val w = paper.widthPx(dpi); val h = paper.heightPx(dpi)
+        val w = sheetWidth(dpi); val h = sheetHeight(dpi)
         val out = RgbPage(w, h, dpi, ByteArray(w * h * 3))
         val px = IntArray(w * BAND)
         render(index, w, h, dpi, cancel) { bmp, y0, rows ->
@@ -190,28 +278,44 @@ abstract class BandPageSource(protected val paper: PaperSize, protected val dpi:
 
     /** Printable sheet area (inside the unprintable margin) at a given sheet size/dpi. */
     protected fun printable(w: Int, h: Int, targetDpi: Int): RectF {
-        val inset = if (options.scale == ScaleMode.FILL) 0f else insetPx300.toFloat() * targetDpi / 300f
+        val inset = when {
+            options.marginMm >= 0f -> options.marginMm / 25.4f * targetDpi
+            options.scale == ScaleMode.FILL -> 0f
+            else -> insetPx300.toFloat() * targetDpi / 300f
+        }.coerceAtMost(minOf(w, h) * 0.45f)
         return RectF(inset, inset, w - inset, h - inset)
     }
 
-    /** Slots on the sheet for N-up: 1 = whole area, 2 = top/bottom halves, 4 = 2x2 grid (with a small gutter). */
-    protected fun slots(area: RectF, n: Int, targetDpi: Int): List<RectF> {
-        val gap = 0.1f * targetDpi // 2.5 mm
-        return when (n) {
-            2 -> { val hh = (area.height() - gap) / 2; listOf(RectF(area.left, area.top, area.right, area.top + hh), RectF(area.left, area.bottom - hh, area.right, area.bottom)) }
-            4 -> { val ww = (area.width() - gap) / 2; val hh = (area.height() - gap) / 2
-                listOf(RectF(area.left, area.top, area.left + ww, area.top + hh), RectF(area.right - ww, area.top, area.right, area.top + hh),
-                    RectF(area.left, area.bottom - hh, area.left + ww, area.bottom), RectF(area.right - ww, area.bottom - hh, area.right, area.bottom)) }
-            else -> listOf(area)
+    /** Slots on the sheet for a custom grid / N-up, with a small gutter between cells. */
+    protected fun slots(area: RectF, n: Int, targetDpi: Int): List<RectF> =
+        slotsForGrid(area, if (options.gridRows > 0) options.gridRows else deriveRows(n),
+            if (options.gridCols > 0) options.gridCols else deriveCols(n), targetDpi)
+
+    protected fun slotsForGrid(area: RectF, rows: Int, cols: Int, targetDpi: Int): List<RectF> {
+        if (rows <= 1 && cols <= 1) return listOf(area)
+        val gap = 0.1f * targetDpi // ~2.5 mm gutter between cells
+        val cw = (area.width() - gap * (cols - 1)) / cols
+        val ch = (area.height() - gap * (rows - 1)) / rows
+        val out = ArrayList<RectF>(rows * cols)
+        for (r in 0 until rows) for (c in 0 until cols) {
+            val l = area.left + c * (cw + gap)
+            val t = area.top + r * (ch + gap)
+            out += RectF(l, t, l + cw, t + ch)
         }
+        return out
     }
 
+    private fun deriveRows(n: Int) = when (n) { 2 -> 2; 4 -> 2; 8 -> 4; else -> 1 }
+    private fun deriveCols(n: Int) = when (n) { 2 -> 1; 4 -> 2; 8 -> 2; else -> 1 }
+
     /**
-     * Places content of size [cw]x[ch] into [slot], rotating 90 degrees when the content's orientation differs from the slot's.
+     * Places content of size [cw]x[ch] into [slot], rotating 90 degrees when the content's orientation differs from the slot's
+     * (unless [allowRotate] is false, used for keeping half-page vouchers upright on portrait A4).
      * [unitsPerInch] (72 for PDF points) enables true 100% "actual size"; null (images) treats ACTUAL as FIT.
      */
-    protected fun placeMatrix(cw: Float, ch: Float, slot: RectF, targetDpi: Int, unitsPerInch: Float?, scale: ScaleMode = options.scale): Matrix {
-        val rotate = (cw > ch) != (slot.width() > slot.height()) && cw != ch
+    protected fun placeMatrix(cw: Float, ch: Float, slot: RectF, targetDpi: Int, unitsPerInch: Float?,
+                              scale: ScaleMode = options.scale, allowRotate: Boolean = true): Matrix {
+        val rotate = allowRotate && (cw > ch) != (slot.width() > slot.height()) && cw != ch
         val w = if (rotate) ch else cw; val h = if (rotate) cw else ch
         val s = when {
             scale == ScaleMode.ACTUAL && unitsPerInch != null -> targetDpi / unitsPerInch
@@ -224,24 +328,111 @@ abstract class BandPageSource(protected val paper: PaperSize, protected val dpi:
         return m
     }
 
+    /** Draws subtle dashed scissor cut lines between the rows/columns of [area]. */
+    protected fun drawCutGrid(bmp: Bitmap, yOffset: Int, area: RectF, rows: Int, cols: Int, targetDpi: Int) {
+        if (rows <= 1 && cols <= 1) return
+        val s = targetDpi / 150f
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(150, 150, 150)
+            style = Paint.Style.STROKE
+            strokeWidth = 1.2f * s
+            pathEffect = DashPathEffect(floatArrayOf(12f * s, 8f * s), 0f)
+        }
+        val canvas = Canvas(bmp)
+        val gap = 0.1f * targetDpi
+        val cw = area.width() / cols
+        val ch = area.height() / rows
+        for (r in 1 until rows) {
+            val y = area.top + r * ch - gap / 2f - yOffset
+            if (y >= -4f && y <= bmp.height + 4f) canvas.drawLine(area.left, y, area.right, y, paint)
+        }
+        for (c in 1 until cols) {
+            val x = area.left + c * cw - gap / 2f
+            canvas.drawLine(x, area.top - yOffset, x, area.bottom - yOffset, paint)
+        }
+    }
+
+    /** Kept for compatibility: dashed horizontal scissor line across the middle of [area]. */
+    protected fun drawHalfCutLine(bmp: Bitmap, yOffset: Int, area: RectF, targetDpi: Int) =
+        drawCutGrid(bmp, yOffset, area, rows = 2, cols = 1, targetDpi = targetDpi)
+
     companion object { const val BAND = 256 }
 }
 
 class PdfRasterSource(private val sourceFile: File, paper: PaperSize, dpi: Int, mode: Dither.Mode = Dither.Mode.ORDERED, insetPx300: Int = 48,
                       private val inkSaver: Boolean = false) : BandPageSource(paper, dpi, mode, insetPx300), Closeable {
     override val rawPdfFile: File?
-        get() = if (options.nUp == 1 && options.pages == null && !options.docMode &&
-            options.quality == PrintQuality.AUTO && options.invert != InvertMode.ON && sourceFile.isFile
+        get() = if (options.scale == ScaleMode.FIT && options.nUp == 1 && options.effectiveNUp == 1 &&
+            options.pages == null && !options.docMode && options.quality == PrintQuality.AUTO &&
+            options.invert != InvertMode.ON && !options.landscape && options.marginMm < 0f && sourceFile.isFile
         ) sourceFile else null
     override val ditherMode get() = qualityMode(mode)
     override fun tone(gray: Int) = if (inkSaver || options.quality == PrintQuality.INK_SAVER) inkCurve[gray] else gray
     private val pfd = ParcelFileDescriptor.open(sourceFile, ParcelFileDescriptor.MODE_READ_ONLY)
     private val renderer = try { PdfRenderer(pfd) } catch (e: Exception) { pfd.close(); throw e }
     override val documentPages get() = renderer.pageCount
-    /** Sheets to print: each is the list of original page indices placed on it. */
-    private val sheets: List<List<Int>> get() = (options.pages ?: (0 until renderer.pageCount).toList()).chunked(options.nUp)
-    override val pageCount get() = sheets.size
-    private var slotMatrices: List<Pair<Int, Matrix>> = emptyList()
+    private var slotDraws: List<Triple<Int, Matrix, RectF?>> = emptyList()
+    private var drawCutLine = false
+    private var cutRows = 1
+    private var cutCols = 1
+    private var sheetArea = RectF()
+    private var sheetDpi = dpi
+    private val contentBottomCache = mutableMapOf<Int, Float>()
+    private val isHalfCache = mutableMapOf<Int, Boolean>()
+
+    private fun contentBottomFractionOf(index: Int): Float = contentBottomCache.getOrPut(index) {
+        if (index !in 0 until renderer.pageCount) return@getOrPut 1f
+        runCatching {
+            renderer.openPage(index).use { p ->
+                if (p.width > p.height) return@use 1f
+                val tw = 120
+                val th = (tw * p.height / p.width.coerceAtLeast(1)).coerceIn(40, 240)
+                val tiny = Bitmap.createBitmap(tw, th, Bitmap.Config.ARGB_8888)
+                try {
+                    tiny.eraseColor(Color.WHITE)
+                    p.render(tiny, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                    val px = IntArray(tw * th)
+                    tiny.getPixels(px, 0, tw, 0, 0, tw, th)
+                    val lum = ByteArray(tw * th) { i ->
+                        val c = px[i]
+                        (((c shr 16 and 0xFF) * 299 + (c shr 8 and 0xFF) * 587 + (c and 0xFF) * 114) / 1000).toByte()
+                    }
+                    HalfPageLayout.detectContentBottomFraction(lum, tw, th)
+                } finally {
+                    tiny.recycle()
+                }
+            }
+        }.getOrDefault(1f)
+    }
+
+    private fun isHalfPageAt(index: Int): Boolean = isHalfCache.getOrPut(index) {
+        if (index !in 0 until renderer.pageCount) return@getOrPut false
+        runCatching {
+            val (pw, ph) = renderer.openPage(index).use { it.width.toFloat() to it.height.toFloat() }
+            if (HalfPageLayout.isWideHalfPage(pw, ph)) true
+            else HalfPageLayout.isHalfPageDocument(pw, ph, contentBottomFractionOf(index))
+        }.getOrDefault(false)
+    }
+
+    private fun buildPackedSheets(opts: RenderOptions): List<HalfPageLayout.PackedSheet> {
+        val sel = opts.pages ?: (0 until renderer.pageCount).toList()
+        return if (opts.scale == ScaleMode.HALF_PACK && opts.nUp == 1) {
+            HalfPageLayout.packSheets(sel, ::isHalfPageAt)
+        } else {
+            sel.chunked(opts.effectiveNUp).map { HalfPageLayout.PackedSheet(it, isHalfSlots = false) }
+        }
+    }
+
+    override val halfPageCount: Int by lazy {
+        val limit = minOf(renderer.pageCount, 40)
+        (0 until limit).count { isHalfPageAt(it) }
+    }
+
+    override val isHalfPageContent: Boolean get() = halfPageCount > 0
+
+    override fun sheetCountFor(options: RenderOptions): Int = buildPackedSheets(options).size
+
+    override val pageCount get() = buildPackedSheets(options).size
 
     override fun configure(options: RenderOptions) {
         require(options.pages == null || options.pages.all { it in 0 until renderer.pageCount }) { "Page out of range" }
@@ -249,19 +440,107 @@ class PdfRasterSource(private val sourceFile: File, paper: PaperSize, dpi: Int, 
         super.configure(options)
     }
 
+    private fun placeVoucherInSlot(original: Int, slot: RectF, targetDpi: Int): Triple<Int, Matrix, RectF?> {
+        val (pw, ph) = renderer.openPage(original).use { it.width.toFloat() to it.height.toFloat() }
+        val frac = if (ph > pw) contentBottomFractionOf(original) else 1f
+        val cropBottom = ph > pw && frac <= 0.56f
+        val effectiveH = if (cropBottom) ph * frac else ph
+        val m = placeMatrix(pw, effectiveH, slot, targetDpi, 72f, scale = ScaleMode.FIT, allowRotate = false)
+        if (cropBottom) {
+            val values = FloatArray(9); m.getValues(values)
+            val s = values[Matrix.MSCALE_X]
+            val dx = slot.left + (slot.width() - pw * s) / 2f
+            m.setScale(s, s)
+            m.postTranslate(dx, slot.top)
+        }
+        return Triple(original, m, if (cropBottom) slot else null)
+    }
+
     override fun begin(pageIndex: Int, w: Int, h: Int, targetDpi: Int) {
-        val sheet = sheets[pageIndex]
-        val slotRects = slots(printable(w, h, targetDpi), options.nUp, targetDpi)
-        slotMatrices = sheet.mapIndexed { i, original ->
-            val m = renderer.openPage(original).use { p -> placeMatrix(p.width.toFloat(), p.height.toFloat(), slotRects[i], targetDpi, 72f) }
-            original to m
+        sheetArea = printable(w, h, targetDpi)
+        sheetDpi = targetDpi
+        val sheet = buildPackedSheets(options)[pageIndex]
+        val halfSlots = slotsForGrid(sheetArea, 2, 1, targetDpi)
+        cutRows = 1
+        cutCols = 1
+        when {
+            options.nUp == 1 && options.scale == ScaleMode.HALF_PACK -> {
+                if (!sheet.isHalfSlots) {
+                    val original = sheet.pages.first()
+                    val m = renderer.openPage(original).use { p ->
+                        placeMatrix(p.width.toFloat(), p.height.toFloat(), sheetArea, targetDpi, 72f, scale = ScaleMode.FIT, allowRotate = false)
+                    }
+                    slotDraws = listOf(Triple(original, m, null))
+                    drawCutLine = false
+                } else {
+                    slotDraws = sheet.pages.mapIndexed { i, original -> placeVoucherInSlot(original, halfSlots[i], targetDpi) }
+                    drawCutLine = options.cutLines
+                    cutRows = 2
+                }
+            }
+            options.nUp == 1 && options.scale == ScaleMode.HALF_TOP -> {
+                val original = sheet.pages.first()
+                if (isHalfPageAt(original) || documentPages == 1) {
+                    slotDraws = listOf(placeVoucherInSlot(original, halfSlots[0], targetDpi))
+                    drawCutLine = options.cutLines
+                    cutRows = 2
+                } else {
+                    val m = renderer.openPage(original).use { p ->
+                        placeMatrix(p.width.toFloat(), p.height.toFloat(), sheetArea, targetDpi, 72f, scale = ScaleMode.FIT, allowRotate = false)
+                    }
+                    slotDraws = listOf(Triple(original, m, null))
+                    drawCutLine = false
+                }
+            }
+            options.nUp == 1 && options.scale == ScaleMode.HALF_DUP -> {
+                val original = sheet.pages.first()
+                if (isHalfPageAt(original) || documentPages == 1) {
+                    slotDraws = listOf(
+                        placeVoucherInSlot(original, halfSlots[0], targetDpi),
+                        placeVoucherInSlot(original, halfSlots[1], targetDpi),
+                    )
+                    drawCutLine = options.cutLines
+                    cutRows = 2
+                } else {
+                    val m = renderer.openPage(original).use { p ->
+                        placeMatrix(p.width.toFloat(), p.height.toFloat(), sheetArea, targetDpi, 72f, scale = ScaleMode.FIT, allowRotate = false)
+                    }
+                    slotDraws = listOf(Triple(original, m, null))
+                    drawCutLine = false
+                }
+            }
+            else -> {
+                val slotRects = slotsForGrid(sheetArea, options.rows, options.cols, targetDpi)
+                slotDraws = sheet.pages.mapIndexed { i, original ->
+                    val m = renderer.openPage(original).use { p -> placeMatrix(p.width.toFloat(), p.height.toFloat(), slotRects[i], targetDpi, 72f) }
+                    Triple(original, m, null)
+                }
+                drawCutLine = options.cutLines && (options.rows > 1 || options.cols > 1)
+                cutRows = options.rows
+                cutCols = options.cols
+            }
         }
     }
     override fun paintBand(bmp: Bitmap, yOffset: Int, pageIndex: Int) {
         // PdfRenderer allows one open page at a time: open each page of the sheet in turn for this band.
-        for ((original, matrix) in slotMatrices) {
+        for ((original, matrix, clipSlot) in slotDraws) {
             val m = Matrix(matrix); m.postTranslate(0f, -yOffset.toFloat())
-            renderer.openPage(original).use { it.render(bmp, null, m, PdfRenderer.Page.RENDER_MODE_FOR_PRINT) }
+            if (clipSlot != null) {
+                val dest = Rect(
+                    clipSlot.left.toInt().coerceIn(0, bmp.width),
+                    (clipSlot.top - yOffset).toInt().coerceIn(0, bmp.height),
+                    clipSlot.right.toInt().coerceIn(0, bmp.width),
+                    (clipSlot.bottom - yOffset).toInt().coerceIn(0, bmp.height),
+                )
+                if (!dest.isEmpty) {
+                    renderer.openPage(original).use { it.render(bmp, dest, m, PdfRenderer.Page.RENDER_MODE_FOR_PRINT) }
+                }
+            } else {
+                renderer.openPage(original).use { it.render(bmp, null, m, PdfRenderer.Page.RENDER_MODE_FOR_PRINT) }
+            }
+        }
+        if (drawCutLine) {
+            drawCutGrid(bmp, yOffset, sheetArea, cutRows, cutCols, sheetDpi)
         }
     }
     override fun close() { runCatching { renderer.close() }; runCatching { pfd.close() } }
@@ -269,9 +548,26 @@ class PdfRasterSource(private val sourceFile: File, paper: PaperSize, dpi: Int, 
 
 class ImageRasterSource(private val file: File, paper: PaperSize, dpi: Int) : BandPageSource(paper, dpi, Dither.Mode.ORDERED) {
     private var bmp: Bitmap? = null
-    private var matrix = Matrix()
+    private var draws: List<Pair<Matrix, RectF?>> = emptyList()
+    private var sheetArea = RectF()
+    private var sheetDpi = dpi
     override val pageCount = 1
     override val documentPages = 1
+    override val isHalfPageContent: Boolean by lazy {
+        runCatching {
+            val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(file.path, o)
+            var iw = o.outWidth.toFloat()
+            var ih = o.outHeight.toFloat()
+            val rot = ExifInterface(file.path).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
+            if (rot == ExifInterface.ORIENTATION_ROTATE_90 || rot == ExifInterface.ORIENTATION_ROTATE_270 ||
+                rot == ExifInterface.ORIENTATION_TRANSPOSE || rot == ExifInterface.ORIENTATION_TRANSVERSE
+            ) {
+                val t = iw; iw = ih; ih = t
+            }
+            HalfPageLayout.isWideHalfPage(iw, ih)
+        }.getOrDefault(false)
+    }
     // Photos (and ID cards) get error diffusion: ordered dots hide fine patterns and turn dark areas into a grid.
     override val ditherMode get() = if (options.quality != PrintQuality.AUTO) qualityMode(Dither.Mode.ERROR_DIFFUSION)
         else if (options.docMode) Dither.Mode.THRESHOLD else Dither.Mode.ERROR_DIFFUSION
@@ -279,6 +575,8 @@ class ImageRasterSource(private val file: File, paper: PaperSize, dpi: Int) : Ba
     override fun tone(gray: Int) = if (options.quality == PrintQuality.INK_SAVER) inkCurve[gray] else gray
 
     override fun begin(pageIndex: Int, w: Int, h: Int, targetDpi: Int) {
+        sheetArea = printable(w, h, targetDpi)
+        sheetDpi = targetDpi
         val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(file.path, o)
         require(o.outWidth > 0 && o.outHeight > 0) { "Invalid image" }
@@ -292,7 +590,15 @@ class ImageRasterSource(private val file: File, paper: PaperSize, dpi: Int) : Ba
         val img = DocumentPrintCleaner.autoCleanForPrint(oriented)
         if (img !== oriented) oriented.recycle()
         bmp = img
-        matrix = placeMatrix(img.width.toFloat(), img.height.toFloat(), printable(w, h, targetDpi), targetDpi, null)
+        draws = if (options.scale == ScaleMode.HALF_PACK || options.scale == ScaleMode.HALF_TOP || options.scale == ScaleMode.HALF_DUP) {
+            val halfSlots = slots(sheetArea, 2, targetDpi)
+            val targets = if (options.scale == ScaleMode.HALF_DUP) listOf(halfSlots[0], halfSlots[1]) else listOf(halfSlots[0])
+            targets.map { slot ->
+                placeMatrix(img.width.toFloat(), img.height.toFloat(), slot, targetDpi, null, scale = ScaleMode.FIT, allowRotate = false) to slot
+            }
+        } else {
+            listOf(placeMatrix(img.width.toFloat(), img.height.toFloat(), sheetArea, targetDpi, null) to null)
+        }
     }
 
     /** Camera photos are often stored sideways with an EXIF orientation tag; print them the way the gallery shows them. */
@@ -315,8 +621,22 @@ class ImageRasterSource(private val file: File, paper: PaperSize, dpi: Int) : Ba
     }
 
     override fun paintBand(bmp: Bitmap, yOffset: Int, pageIndex: Int) {
-        val m = Matrix(matrix); m.postTranslate(0f, -yOffset.toFloat())
-        Canvas(bmp).drawBitmap(this.bmp!!, m, Paint(Paint.FILTER_BITMAP_FLAG))
+        val c = Canvas(bmp)
+        val paint = Paint(Paint.FILTER_BITMAP_FLAG)
+        for ((matrix, clipSlot) in draws) {
+            val m = Matrix(matrix); m.postTranslate(0f, -yOffset.toFloat())
+            if (clipSlot != null) {
+                c.save()
+                c.clipRect(clipSlot.left, clipSlot.top - yOffset, clipSlot.right, clipSlot.bottom - yOffset)
+                c.drawBitmap(this.bmp!!, m, paint)
+                c.restore()
+            } else {
+                c.drawBitmap(this.bmp!!, m, paint)
+            }
+        }
+        if ((options.scale == ScaleMode.HALF_PACK || options.scale == ScaleMode.HALF_TOP || options.scale == ScaleMode.HALF_DUP) && options.cutLines) {
+            drawCutGrid(bmp, yOffset, sheetArea, 2, 1, sheetDpi)
+        }
     }
     override fun end(pageIndex: Int) { bmp?.recycle(); bmp = null }
 }

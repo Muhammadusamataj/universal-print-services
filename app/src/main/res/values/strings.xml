@@ -275,6 +275,7 @@
     <string name="id_clean_original">Original</string>
     <string name="id_clean_clean">Clean</string>
     <string name="id_clean_magic">Magic Color</string>
+    <string name="id_clean_omnifix">OmniFix</string>
     <string name="id_clean_gray">Gray</string>
     <string name="id_clean_bw">B&amp;W</string>
     <string name="id_clean_ai">AI 4×</string>
@@ -426,8 +427,8 @@
     <string name="export_jpg">Export this page as JPG</string>
     <string name="export_zip">Export ZIP (PDF + JPG pages)</string>
     <string name="export_done">Saved.</string>
-    <string name="append_scan">Add scanned pages</string>
-    <string name="merge_pdf">Merge a PDF</string>
+    <string name="append_scan">Scan more</string>
+    <string name="merge_pdf">Add PDF / photos</string>
     <string name="page_added">Pages added.</string>
 
     <!-- Phase 3: offline OCR -->
@@ -576,6 +577,7 @@
     <string name="sync_recovery_input">Recovery key (optional)</string>
     <string name="sync_use_recovery">Use recovery key</string>
     <string name="dewarp_label">Book page curve</string>
+    <string name="book_mode">Book mode</string>
     <string name="dewarp_spine">Spine</string>
     <string name="dewarp_curve">Curve</string>
 
@@ -663,8 +665,8 @@
     <string name="guide_scan_body">Tap Scan document (or the round scan button) and point the camera at the page. Corners are detected automatically; drag them on the crop screen if needed. Every new scan is cleaned automatically: grey shadows are removed, paper becomes pure white, faint or soft text is darkened and sharpened, and scanned PDF pages are cleaned too. Import on the home screen adds PDFs, images (converted to PDF) or text files; angled paper photos are straightened and cleaned first. Turn off Auto clean scans &amp; photos in Settings to start from the original. Saved scans stay in My scans.</string>
     <string name="guide_edit_title">2. Edit any saved scan (fix wrong edges)</string>
     <string name="guide_edit_body">Open the document in My scans, then tap the Edit (pencil) icon at the bottom. Choose Rectangle or 4-corner, drag the corners (or tap Auto crop), rotate left/right, or bend the page with Book page curve. Use Light, Contrast and Sharp sliders for manual fixes. Undo/Redo steps back one change. Nothing changes until you tap Save changes. Multi-page documents show page navigation and Prev/Next. Auto clean is already applied by default; choose Original or another filter for a different look.</string>
-    <string name="guide_magic_title">3. Magic Color and other filters</string>
-    <string name="guide_magic_body">Magic Color is applied automatically to every new scan and import. Choose it again in Edit scan for photos of paper taken in room light or shadow: it removes grey shadows, makes paper pure white, darkens and sharpens faint text, and keeps red/blue printed lines, stamps and signatures in colour.\n\n• Original: no filter.\n• Clean: brightens dim photos and balances colours.\n• Gray / B&amp;W: grayscale or photocopy-style pure black and white.\n• Faded ink: stronger recovery for old, very faint pencil or ballpoint text (paper noise may darken a little).\n• AI 4x: upscales blurry pages 4 times (slow; check dates and numbers afterwards).</string>
+    <string name="guide_magic_title">3. OmniFix, Magic Color and other filters</string>
+    <string name="guide_magic_body">OmniFix is applied automatically to every new scan and import. Choose it again in Edit scan for photos of paper taken in room light or shadow: it removes room shadows and fold/crease/wrinkle shadows, makes paper pure white, darkens and sharpens faint text, and keeps red/blue printed lines, stamps and signatures in colour.\n\n• OmniFix: best for folded, creased or crumpled pages - removes fold shadows so the page looks flat and new.\n• Magic Color: removes room shadows, makes paper white and darkens faint text; also hides light fold shadows.\n• Original: no filter.\n• Clean: brightens dim photos and balances colours.\n• Gray / B&amp;W: grayscale or photocopy-style pure black and white (B&amp;W hides most light fold marks).\n• Faded ink: stronger recovery for old, very faint pencil or ballpoint text (paper noise may darken a little).\n• Book mode (in Edit scan): flattens a curved/raised book page with Spine and Curve sliders.\n• AI 4x: upscales blurry pages 4 times (slow; check dates and numbers afterwards).</string>
     <string name="guide_faded_title">4. Faded or blurry text</string>
     <string name="guide_faded_body">Auto clean already detects very faint, thin strokes (old pencil or ballpoint) and strengthens just those pixels, keeping the rest of the page pure white. If writing is still pale, choose Faded ink for the whole page and raise Contrast and Sharp a little if needed. If the whole photo is blurry, use AI 4x and check numbers afterwards. Text that is completely missing or erased cannot be restored without guessing, so always verify dates, amounts and numbers.</string>
     <string name="guide_print_title">5. Clean printing</string>
@@ -684,14 +686,15 @@
     <string name="guide_settings_title">12. Appearance, language and help</string>
     <string name="guide_settings_body">In Settings choose Light/Dark/System theme, switch app language (English/Urdu), turn Auto clean scans &amp; photos on or off (on by default; switch off to start from the original and edit manually), check for updates, and export diagnostics for troubleshooting. Open How to use any time from the ? button on the home screen, Tools or Settings. Print history shows past print jobs.</string>
     <string name="guide_tips_title">Quick fixes</string>
-    <string name="guide_tips_body">• Edges cut or crooked → open the scan → Edit → 4-corner or Auto crop.\n• Paper grey or shadowed → new scans are cleaned automatically; in an older scan choose Magic Color.\n• Text faded but visible → Auto clean already strengthens faint strokes; if still pale choose Faded ink.\n• Blurry photo → AI 4x (check numbers).\n• Printer not found → check same Wi-Fi, add printer, or refresh status.\n• File too big → Tools → Compress PDF.\n• Need text from a scan → open document → Extract text (OCR).</string>
+    <string name="guide_tips_body">• Edges cut or crooked → open the scan → Edit → 4-corner or Auto crop.\n• Paper grey or shadowed → new scans are cleaned automatically with OmniFix; in an older scan choose Magic Color.\n• Fold marks, creases or wrinkled page → choose OmniFix; for a raised/curved book page use Book mode (Spine/Curve) and adjust Brightness/Contrast in Edit scan.\n• Text faded but visible → Auto clean already strengthens faint strokes; if still pale choose Faded ink.\n• Blurry photo → AI 4x (check numbers).\n• Printer not found → check same Wi-Fi, add printer, or refresh status.\n• File too big → Tools → Compress PDF.\n• Need text from a scan → open document → Extract text (OCR).</string>
     <string name="guide_tip">Tip: Private by default — scans stay on this phone.</string>
     <string name="guide_close">Close</string>
     <string name="edit_help_title">Editing help</string>
-    <string name="edit_help_body">Drag the crop corners to fix wrong edges, or use the Auto crop button. Choose 4-corner to straighten an angled photo.\n\nMagic Color: removes shadows, makes paper white and darkens/sharpen faint text. Coloured stamps stay coloured.\nFaded ink: stronger boost for very faint old text.\nAI 4x: upscales blurry pages (slow).\n\nTap Save changes to keep the edits.</string>
+    <string name="edit_help_body">Drag the crop corners to fix wrong edges, or use the Auto crop button. Choose 4-corner to straighten an angled photo.\n\nOmniFix: removes fold/crease and wrinkle shadows, makes paper pure white and darkens/sharpen faint text - best for folded or crumpled pages. Coloured stamps stay coloured.\nMagic Color: removes room shadows, makes paper white and darkens faint text.\nB&amp;W: strong black-and-white copy that hides light fold marks.\nFaded ink: stronger boost for very faint old text.\nBook mode: flattens a curved/raised book page; adjust Spine and Curve if needed.\nAI 4x: upscales blurry pages (slow).\n\nTap Save changes to keep the edits.</string>
     <string name="filter_note_original">No clean-up filter.</string>
     <string name="filter_note_clean">Brightens dim photos and balances colours.</string>
     <string name="filter_note_magic">Magic Color: removes shadows, makes paper white and darkens/sharpen faint text. Coloured stamps stay coloured.</string>
+    <string name="filter_note_omnifix">OmniFix: removes fold, crease and wrinkle shadows so the page looks flat and new, makes paper pure white and keeps text dark. Ideal for folded or crumpled pages; coloured stamps stay coloured.</string>
     <string name="filter_note_faded">Faded ink: stronger recovery for old, very faint text; paper noise may darken a little.</string>
     <string name="filter_note_gray">Grayscale with balanced brightness and sharpening.</string>
     <string name="filter_note_bw">Pure black and white, like a photocopy.</string>
@@ -717,8 +720,8 @@
 
     <!-- Auto clean by default -->
     <string name="auto_clean_title">Auto clean scans &amp; photos</string>
-    <string name="auto_clean_body">On by default: every new scan, imported photo and print is cleaned automatically - shadows removed, paper pure white, faint text strengthened, soft pages sharpened, angled imported photos straightened. Change filters or crop any time in Edit scan.</string>
-    <string name="auto_clean_on">On - scans and photos are cleaned automatically</string>
+    <string name="auto_clean_body">On by default: every new scan, imported scan PDF and photo is cleaned and auto-cropped automatically - fold/crease shadows and room shadows removed (OmniFix), paper pure white, faint text strengthened, soft pages sharpened, scanner borders trimmed and angled photos straightened. Change filters or crop any time in Edit scan.</string>
+    <string name="auto_clean_on">On - scans and photos are cleaned and cropped automatically</string>
     <string name="auto_clean_off">Off - start from the original photo; fix it manually in Edit scan</string>
     <string name="scan_cleaning">Cleaning &amp; saving scan…</string>
 
@@ -832,5 +835,49 @@
     <string name="guide_counter_body">Counter Mode puts CNIC copies, Passport/Visa photo sheets (35×45 mm / 2×2 in), WhatsApp bill thermal reprints, and quick clean-and-print on one screen without cluttering My scans. When adding a Bluetooth printer, use the 1-tap 58mm/80mm ESC/POS or Laser presets.</string>
     <string name="guide_v21_tools_title">15. Rubber Stamps, Split by Size, Expenses &amp; Expiry</string>
     <string name="guide_v21_tools_body">• Rubber stamp maker: create circular or rectangular office stamps (Blue/Red/Green/Black + date) inside Annotate.\n• Split PDF by size: divide big PDFs into 500 KB, 1 MB or 2 MB chunks.\n• Expense summary: monthly totals from OCR\'d bills with CSV export.\n• Expiry reminders: offline 30-day &amp; 7-day alerts for CNIC, passport and insurance.</string>
+
+    <!-- Half-page / Voucher layout -->
+    <string name="scale_half_page">Half page</string>
+    <string name="scale_half_pack">Smart 2/A4 (Cut)</string>
+    <string name="scale_half_dup">2× on A4 (Cut)</string>
+    <string name="scale_two_per_sheet">2 pages / A4</string>
+    <string name="scale_full_page">Full page</string>
+    <string name="grid_label">Grid / pages per sheet</string>
+    <string name="grid_2x2">Grid 2×2</string>
+    <string name="grid_4x2">Grid 4×2</string>
+    <string name="margin_label">Margins: %1$d mm</string>
+    <string name="cut_lines">Cut lines</string>
+    <string name="orientation_label">Orientation</string>
+    <string name="portrait">Portrait</string>
+    <string name="landscape">Landscape</string>
+    <string name="presets_label">Layout presets</string>
+    <string name="save_preset">Save preset</string>
+    <string name="save_preset_title">Save layout preset</string>
+    <string name="preset_name">Preset name</string>
+
+    <!-- Apple-style UI polish -->
+    <string name="dock_edit">Edit</string>
+    <string name="dock_annotate">Sign</string>
+    <string name="dock_ocr">OCR</string>
+    <string name="dock_add">Add</string>
+    <string name="dock_more">More</string>
+    <string name="add_pages_sheet_title">Add pages to this PDF</string>
+    <string name="edit_tab_filters">Filters</string>
+    <string name="edit_tab_crop">Crop</string>
+    <string name="edit_tab_adjust">Adjust</string>
+    <string name="edit_tab_dewarp">Dewarp</string>
+    <string name="hold_compare">Hold original</string>
+    <string name="tools_group_shop">Shop &amp; Quick Capture</string>
+    <string name="tools_group_pdf">Organize &amp; Edit PDF</string>
+    <string name="tools_group_export">Convert &amp; Export</string>
+    <string name="tools_group_security">Security &amp; Help</string>
+    <string name="preset_save_short">Save</string>
+    <string name="counter_pill_short">Counter</string>
+    <string name="preset_2_a4_short">2/A4</string>
+    <string name="preset_half_short">Half</string>
+    <string name="preset_dup_short">2× Copy</string>
+    <string name="preset_full_short">Full</string>
+    <string name="preset_2x2_short">2×2</string>
+    <string name="preset_4x2_short">4×2</string>
 
 </resources>

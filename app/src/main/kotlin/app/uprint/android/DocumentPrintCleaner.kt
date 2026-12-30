@@ -51,20 +51,45 @@ object DocumentPrintCleaner {
             var h = work.height
             var px = IntArray(w * h)
             work.getPixels(px, 0, w, 0, 0, w, h)
+            var wasStraightened = false
             if (straighten && DocumentCleaner.looksLikeDocument(px, w, h)) {
-                val q = DocumentCleaner.detectPaperQuad(px, w, h)
-                val straightened = if (q != null) straightenQuad(work, q) else null
-                if (straightened != null) {
-                    warped = straightened
-                    w = straightened.width
-                    h = straightened.height
-                    px = IntArray(w * h)
-                    straightened.getPixels(px, 0, w, 0, 0, w, h)
+                val straight = DocumentCleaner.straightenPaper(px, w, h)
+                if (straight != null) {
+                    px = straight.pixels
+                    w = straight.width
+                    h = straight.height
+                    wasStraightened = true
+                }
+                // Automatic book/fold unrolling before colour clean-up.
+                runCatching { BookDewarp.autoWarp(px, w, h) }.getOrNull()?.let { warped ->
+                    px = warped
                 }
             }
-            // Automatic mode: normal Magic Color, or the stronger faded-ink tone when faint old
-            // text is detected, plus extra sharpening for soft photos.
-            if (!DocumentCleaner.autoCleanInPlace(px, w, h)) return inputBitmap
+            // Automatic mode: OmniFix (multi-scale shadow/crease removal + finger eraser), or
+            // stronger faded-ink tone when faint old text is detected, plus extra sharpening.
+            if (!DocumentCleaner.omniFixInPlace(px, w, h)) return inputBitmap
+            if (straighten) {
+                DocumentCleaner.cleanBorderArtifactsInPlace(px, w, h)
+                DocumentCleaner.deskewTextBandsInPlace(px, w, h)
+                // Only run fallback content autoCrop when perspective straightenPaper did not
+                // already crop the sheet; re-running autoCrop after straighten can clip bottom stamps.
+                if (!wasStraightened) {
+                    val box = runCatching { DocumentCleaner.autoCrop(px, w, h) }.getOrNull()
+                    if (box != null) {
+                        val cw = box[2] - box[0]
+                        val ch = box[3] - box[1]
+                        if (cw > 0 && ch > 0 && (cw < w || ch < h)) {
+                            val cropped = IntArray(cw * ch)
+                            for (y in 0 until ch) {
+                                System.arraycopy(px, (box[1] + y) * w + box[0], cropped, y * cw, cw)
+                            }
+                            px = cropped
+                            w = cw
+                            h = ch
+                        }
+                    }
+                }
+            }
             out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
             out.setPixels(px, 0, w, 0, 0, w, h)
             val result = out

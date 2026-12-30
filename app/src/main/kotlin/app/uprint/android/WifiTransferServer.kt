@@ -32,7 +32,7 @@ class WifiTransferServer internal constructor(
     ) : this(
         scansDir = store.dir,
         listScans = { store.list() },
-        importUploadedPdf = { tmp, name -> store.importPdf(tmp, name) },
+        importUploadedPdf = { tmp, name -> store.importPdf(tmp, name, autoClean = true) },
         printerLabel = printerLabel,
         onPrintBridge = onPrintBridge,
     )

@@ -605,139 +605,195 @@ fun ToolsScreen(
         }
     }
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        ToolCard(
-            { Icon(Icons.AutoMirrored.Filled.List, null, Modifier.size(22.dp)) },
-            stringResource(R.string.guide_title),
-            stringResource(R.string.guide_open_body),
-            onGuide,
-        )
-        ToolCard(
-            { Icon(painterResource(R.drawable.ic_scan), null, Modifier.size(22.dp)) },
-            stringResource(R.string.qr_tool_title),
-            stringResource(R.string.qr_tool_body),
-            scanQr,
-        )
-        ToolCard(
-            { Icon(painterResource(R.drawable.ic_folder), null, Modifier.size(22.dp)) },
-            stringResource(R.string.wifi_transfer_title),
-            stringResource(R.string.wifi_transfer_body),
-        ) { wifiOpen = true }
-        ToolCard(
-            { Icon(painterResource(R.drawable.ic_print), null, Modifier.size(22.dp)) },
-            stringResource(R.string.counter_mode_title),
-            stringResource(R.string.counter_mode_subtitle),
-            onOpenCounter,
-        )
-        ToolCard(
-            { Icon(painterResource(R.drawable.ic_id_card), null, Modifier.size(22.dp)) },
-            stringResource(R.string.passport_tool_title),
-            stringResource(R.string.passport_tool_body),
-        ) { pickPassport.launch(arrayOf("image/*")) }
-        ToolCard(
-            { Icon(painterResource(R.drawable.ic_folder), null, Modifier.size(22.dp)) },
-            stringResource(R.string.expense_summary_title),
-            stringResource(R.string.expense_summary_body),
-        ) {
-            expenseDialog = true
-            expenseBusy = true
-            scope.launch {
-                expenseEntries = withContext(Dispatchers.IO) {
-                    val s = ScanStore(ctx)
-                    s.list().mapNotNull { scan ->
-                        val text = runCatching { s.ocrTextOf(scan) }.getOrNull().orEmpty()
-                        ExpenseParser.parseReceipt(scan.file.name, scan.name, scan.file.lastModified(), text)
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp),
+    ) {
+        if (busy) SmoothLinearProgress(0.65f, Modifier.fillMaxWidth())
+        AnimatedFloatingBanner(text = status, modifier = Modifier.align(Alignment.CenterHorizontally))
+
+        InsetGroup(title = stringResource(R.string.tools_group_shop)) {
+            InsetRow(
+                title = stringResource(R.string.counter_mode_title),
+                subtitle = stringResource(R.string.counter_mode_subtitle),
+                icon = { Icon(painterResource(R.drawable.ic_print), null, Modifier.size(19.dp)) },
+                iconBg = androidx.compose.ui.graphics.Color(0xFF10B981),
+                onClick = onOpenCounter,
+            )
+            InsetRow(
+                title = stringResource(R.string.qr_tool_title),
+                subtitle = stringResource(R.string.qr_tool_body),
+                icon = { Icon(painterResource(R.drawable.ic_scan), null, Modifier.size(19.dp)) },
+                iconBg = androidx.compose.ui.graphics.Color(0xFF2563EB),
+                onClick = scanQr,
+            )
+            InsetRow(
+                title = stringResource(R.string.wifi_transfer_title),
+                subtitle = stringResource(R.string.wifi_transfer_body),
+                icon = { Icon(painterResource(R.drawable.ic_share), null, Modifier.size(19.dp)) },
+                iconBg = androidx.compose.ui.graphics.Color(0xFF4F46E5),
+                onClick = { wifiOpen = true },
+            )
+            InsetRow(
+                title = stringResource(R.string.passport_tool_title),
+                subtitle = stringResource(R.string.passport_tool_body),
+                icon = { Icon(painterResource(R.drawable.ic_id_card), null, Modifier.size(19.dp)) },
+                iconBg = androidx.compose.ui.graphics.Color(0xFF9333EA),
+                onClick = { pickPassport.launch(arrayOf("image/*")) },
+            )
+            InsetRow(
+                title = stringResource(R.string.expense_summary_title),
+                subtitle = stringResource(R.string.expense_summary_body),
+                icon = { Icon(painterResource(R.drawable.ic_ocr), null, Modifier.size(19.dp)) },
+                iconBg = androidx.compose.ui.graphics.Color(0xFFD97706),
+                onClick = {
+                    expenseDialog = true
+                    expenseBusy = true
+                    scope.launch {
+                        expenseEntries = withContext(Dispatchers.IO) {
+                            val s = ScanStore(ctx)
+                            s.list().mapNotNull { scan ->
+                                val text = runCatching { s.ocrTextOf(scan) }.getOrNull().orEmpty()
+                                ExpenseParser.parseReceipt(scan.file.name, scan.name, scan.file.lastModified(), text)
+                            }
+                        }
+                        expenseBusy = false
                     }
-                }
-                expenseBusy = false
-            }
+                },
+            )
+            InsetRow(
+                title = stringResource(R.string.expiry_reminder_title),
+                subtitle = stringResource(R.string.expiry_tools_body),
+                icon = { Icon(painterResource(R.drawable.ic_scan), null, Modifier.size(19.dp)) },
+                iconBg = androidx.compose.ui.graphics.Color(0xFFE11D48),
+                showDivider = false,
+                onClick = { expiryItems = ExpiryStore(ctx).list(); expiryDialog = true },
+            )
         }
-        ToolCard(
-            { Icon(painterResource(R.drawable.ic_scan), null, Modifier.size(22.dp)) },
-            stringResource(R.string.expiry_reminder_title),
-            stringResource(R.string.expiry_tools_body),
-        ) {
-            expiryItems = ExpiryStore(ctx).list()
-            expiryDialog = true
+
+        InsetGroup(title = stringResource(R.string.tools_group_pdf)) {
+            InsetRow(
+                title = stringResource(R.string.tool_merge_title),
+                subtitle = stringResource(R.string.tool_merge_body),
+                icon = { Icon(painterResource(R.drawable.ic_add_page), null, Modifier.size(19.dp)) },
+                iconBg = androidx.compose.ui.graphics.Color(0xFF2563EB),
+                onClick = { pickMerge.launch(arrayOf("application/pdf")) },
+            )
+            InsetRow(
+                title = stringResource(R.string.tool_compress_title),
+                subtitle = stringResource(R.string.tool_compress_body),
+                icon = { Icon(painterResource(R.drawable.ic_filter), null, Modifier.size(19.dp)) },
+                iconBg = androidx.compose.ui.graphics.Color(0xFF0D9488),
+                onClick = { pickCompress.launch(arrayOf("application/pdf")) },
+            )
+            InsetRow(
+                title = stringResource(R.string.normalize_size_title),
+                subtitle = stringResource(R.string.normalize_size_body),
+                icon = { Icon(painterResource(R.drawable.ic_grid), null, Modifier.size(19.dp)) },
+                iconBg = androidx.compose.ui.graphics.Color(0xFF4F46E5),
+                onClick = { pickNormalize.launch(arrayOf("application/pdf")) },
+            )
+            InsetRow(
+                title = stringResource(R.string.extract_pages_title),
+                subtitle = stringResource(R.string.extract_pages_body),
+                icon = { Icon(painterResource(R.drawable.ic_ocr), null, Modifier.size(19.dp)) },
+                iconBg = androidx.compose.ui.graphics.Color(0xFF0EA5E9),
+                onClick = { pickExtract.launch(arrayOf("application/pdf")) },
+            )
+            InsetRow(
+                title = stringResource(R.string.split_title),
+                subtitle = stringResource(R.string.split_body),
+                icon = { Icon(painterResource(R.drawable.ic_compare), null, Modifier.size(19.dp)) },
+                iconBg = androidx.compose.ui.graphics.Color(0xFFEA580C),
+                onClick = { pickSplit.launch(arrayOf("application/pdf")) },
+            )
+            InsetRow(
+                title = stringResource(R.string.split_size_title),
+                subtitle = stringResource(R.string.split_size_body),
+                icon = { Icon(painterResource(R.drawable.ic_import), null, Modifier.size(19.dp)) },
+                iconBg = androidx.compose.ui.graphics.Color(0xFFD97706),
+                onClick = { pickSplitSize.launch(arrayOf("application/pdf")) },
+            )
+            InsetRow(
+                title = stringResource(R.string.book_split_title),
+                subtitle = stringResource(R.string.tool_spread_body),
+                icon = { Icon(painterResource(R.drawable.ic_compare), null, Modifier.size(19.dp)) },
+                iconBg = androidx.compose.ui.graphics.Color(0xFF7C3AED),
+                onClick = { pickSpread.launch(arrayOf("application/pdf")) },
+            )
+            InsetRow(
+                title = stringResource(R.string.watermark_pdf),
+                subtitle = stringResource(R.string.tool_watermark_body),
+                icon = { Icon(painterResource(R.drawable.ic_annotate), null, Modifier.size(19.dp)) },
+                iconBg = androidx.compose.ui.graphics.Color(0xFF64748B),
+                onClick = { pickWm.launch(arrayOf("application/pdf")) },
+            )
+            InsetRow(
+                title = stringResource(R.string.page_numbers_pdf),
+                subtitle = stringResource(R.string.tool_pagenum_body),
+                icon = { Icon(painterResource(R.drawable.ic_grid), null, Modifier.size(19.dp)) },
+                iconBg = androidx.compose.ui.graphics.Color(0xFF2563EB),
+                showDivider = false,
+                onClick = { pickPnum.launch(arrayOf("application/pdf")) },
+            )
         }
-        ToolCard(
-            { Icon(painterResource(R.drawable.ic_folder), null, Modifier.size(22.dp)) },
-            stringResource(R.string.tool_merge_title),
-            stringResource(R.string.tool_merge_body),
-        ) { pickMerge.launch(arrayOf("application/pdf")) }
-        ToolCard(
-            { Icon(painterResource(R.drawable.ic_print), null, Modifier.size(22.dp)) },
-            stringResource(R.string.tool_compress_title),
-            stringResource(R.string.tool_compress_body),
-        ) { pickCompress.launch(arrayOf("application/pdf")) }
-        ToolCard(
-            { Icon(painterResource(R.drawable.ic_grid), null, Modifier.size(22.dp)) },
-            stringResource(R.string.normalize_size_title),
-            stringResource(R.string.normalize_size_body),
-        ) { pickNormalize.launch(arrayOf("application/pdf")) }
-        ToolCard(
-            { Icon(painterResource(R.drawable.ic_grid), null, Modifier.size(22.dp)) },
-            stringResource(R.string.extract_pages_title),
-            stringResource(R.string.extract_pages_body),
-        ) { pickExtract.launch(arrayOf("application/pdf")) }
-        ToolCard(
-            { Icon(painterResource(R.drawable.ic_import), null, Modifier.size(22.dp)) },
-            stringResource(R.string.split_title),
-            stringResource(R.string.split_body),
-        ) { pickSplit.launch(arrayOf("application/pdf")) }
-        ToolCard(
-            { Icon(painterResource(R.drawable.ic_import), null, Modifier.size(22.dp)) },
-            stringResource(R.string.split_size_title),
-            stringResource(R.string.split_size_body),
-        ) { pickSplitSize.launch(arrayOf("application/pdf")) }
-        ToolCard(
-            { Icon(painterResource(R.drawable.ic_import), null, Modifier.size(22.dp)) },
-            stringResource(R.string.book_split_title),
-            stringResource(R.string.tool_spread_body),
-        ) { pickSpread.launch(arrayOf("application/pdf")) }
-        ToolCard(
-            { Icon(painterResource(R.drawable.ic_scan), null, Modifier.size(22.dp)) },
-            stringResource(R.string.watermark_pdf),
-            stringResource(R.string.tool_watermark_body),
-        ) { pickWm.launch(arrayOf("application/pdf")) }
-        ToolCard(
-            { Icon(painterResource(R.drawable.ic_grid), null, Modifier.size(22.dp)) },
-            stringResource(R.string.page_numbers_pdf),
-            stringResource(R.string.tool_pagenum_body),
-        ) { pickPnum.launch(arrayOf("application/pdf")) }
-        ToolCard(
-            { Icon(painterResource(R.drawable.ic_import), null, Modifier.size(22.dp)) },
-            stringResource(R.string.export_long_image),
-            stringResource(R.string.tool_long_image_body),
-        ) { pickLongImage.launch(arrayOf("application/pdf")) }
-        ToolCard(
-            { Icon(painterResource(R.drawable.ic_folder), null, Modifier.size(22.dp)) },
-            stringResource(R.string.tool_docx_title),
-            stringResource(R.string.tool_docx_body),
-        ) { pickDocx.launch(arrayOf("application/pdf")) }
-        ToolCard(
-            { Icon(painterResource(R.drawable.ic_import), null, Modifier.size(22.dp)) },
-            stringResource(R.string.protect_pdf),
-            stringResource(R.string.protect_pdf_body),
-        ) { pickProtect.launch(arrayOf("application/pdf")) }
-        ToolCard(
-            { Icon(painterResource(R.drawable.ic_import), null, Modifier.size(22.dp)) },
-            stringResource(R.string.unlock_pdf_title),
-            stringResource(R.string.unlock_pdf_body),
-        ) { pickUnlock.launch(arrayOf("application/pdf")) }
-        ToolCard(
-            { Icon(painterResource(R.drawable.ic_import), null, Modifier.size(22.dp)) },
-            stringResource(R.string.pdf_text_title),
-            stringResource(R.string.pdf_text_body),
-        ) { pickText.launch(arrayOf("application/pdf")) }
-        ToolCard(
-            { Icon(Icons.AutoMirrored.Filled.List, null, Modifier.size(22.dp)) },
-            stringResource(R.string.tool_history_title),
-            stringResource(R.string.tool_history_body),
-            onHistory,
-        )
-        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-        status?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+
+        InsetGroup(title = stringResource(R.string.tools_group_export)) {
+            InsetRow(
+                title = stringResource(R.string.export_long_image),
+                subtitle = stringResource(R.string.tool_long_image_body),
+                icon = { Icon(painterResource(R.drawable.ic_import), null, Modifier.size(19.dp)) },
+                iconBg = androidx.compose.ui.graphics.Color(0xFF10B981),
+                onClick = { pickLongImage.launch(arrayOf("application/pdf")) },
+            )
+            InsetRow(
+                title = stringResource(R.string.tool_docx_title),
+                subtitle = stringResource(R.string.tool_docx_body),
+                icon = { Icon(painterResource(R.drawable.ic_ocr), null, Modifier.size(19.dp)) },
+                iconBg = androidx.compose.ui.graphics.Color(0xFF2563EB),
+                onClick = { pickDocx.launch(arrayOf("application/pdf")) },
+            )
+            InsetRow(
+                title = stringResource(R.string.pdf_text_title),
+                subtitle = stringResource(R.string.pdf_text_body),
+                icon = { Icon(painterResource(R.drawable.ic_folder), null, Modifier.size(19.dp)) },
+                iconBg = androidx.compose.ui.graphics.Color(0xFF64748B),
+                showDivider = false,
+                onClick = { pickText.launch(arrayOf("application/pdf")) },
+            )
+        }
+
+        InsetGroup(title = stringResource(R.string.tools_group_security)) {
+            InsetRow(
+                title = stringResource(R.string.protect_pdf),
+                subtitle = stringResource(R.string.protect_pdf_body),
+                icon = { Icon(painterResource(R.drawable.ic_lock), null, Modifier.size(19.dp)) },
+                iconBg = androidx.compose.ui.graphics.Color(0xFFE11D48),
+                onClick = { pickProtect.launch(arrayOf("application/pdf")) },
+            )
+            InsetRow(
+                title = stringResource(R.string.unlock_pdf_title),
+                subtitle = stringResource(R.string.unlock_pdf_body),
+                icon = { Icon(painterResource(R.drawable.ic_lock), null, Modifier.size(19.dp)) },
+                iconBg = androidx.compose.ui.graphics.Color(0xFF10B981),
+                onClick = { pickUnlock.launch(arrayOf("application/pdf")) },
+            )
+            InsetRow(
+                title = stringResource(R.string.tool_history_title),
+                subtitle = stringResource(R.string.tool_history_body),
+                icon = { Icon(Icons.AutoMirrored.Filled.List, null, Modifier.size(19.dp)) },
+                iconBg = androidx.compose.ui.graphics.Color(0xFF475569),
+                onClick = onHistory,
+            )
+            InsetRow(
+                title = stringResource(R.string.guide_title),
+                subtitle = stringResource(R.string.guide_open_body),
+                icon = { Icon(painterResource(R.drawable.ic_help), null, Modifier.size(19.dp)) },
+                iconBg = androidx.compose.ui.graphics.Color(0xFF2563EB),
+                showDivider = false,
+                onClick = onGuide,
+            )
+        }
     }
 
     if (compressDialog) AlertDialog(

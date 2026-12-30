@@ -27,6 +27,39 @@ internal object ScanAutoClean {
     /** Very long scans are left as the scanner produced them (print-time clean-up still applies). */
     private const val MAX_PAGES = 40
 
+    /**
+     * True for image-only PDFs such as scanner output (and photo-to-PDF files): they contain
+     * embedded page images but no text font resources. Digital PDFs with a text layer are left
+     * untouched so importing a normal document never rasterises or crops its real text.
+     */
+    fun looksLikeScannedPdf(file: File): Boolean {
+        if (!file.isFile || file.length() < 8L) return false
+        var hasSubtype = false
+        var hasImage = false
+        var carry = ByteArray(0)
+        val buf = ByteArray(256 * 1024)
+        try {
+            file.inputStream().buffered().use { input ->
+                while (true) {
+                    val n = input.read(buf)
+                    if (n <= 0) break
+                    val data = if (carry.isEmpty()) buf.copyOf(n) else ByteArray(carry.size + n).also {
+                        System.arraycopy(carry, 0, it, 0, carry.size)
+                        System.arraycopy(buf, 0, it, carry.size, n)
+                    }
+                    val text = String(data, Charsets.ISO_8859_1)
+                    if (text.contains("/Font")) return false
+                    if (text.contains("/Subtype")) hasSubtype = true
+                    if (text.contains("/Image")) hasImage = true
+                    carry = if (data.size > 32) data.copyOfRange(data.size - 32, data.size) else data
+                }
+            }
+        } catch (_: Throwable) {
+            return false
+        }
+        return hasSubtype && hasImage
+    }
+
     /** @return true when the file was rewritten with cleaned pages. */
     fun enhanceInPlace(file: File, onProgress: (Float) -> Unit = {}): Boolean {
         if (!file.isFile || file.length() == 0L) return false
@@ -67,21 +100,85 @@ internal object ScanAutoClean {
                             page.close()
                         }
                         val src = bmp ?: continue
+                        var outBmp: Bitmap? = null
                         try {
-                            val px = IntArray(bw * bh)
+                            var px = IntArray(bw * bh)
                             src.getPixels(px, 0, bw, 0, 0, bw, bh)
-                            if (DocumentCleaner.autoCleanInPlace(px, bw, bh)) {
-                                src.setPixels(px, 0, bw, 0, 0, bw, bh)
-                                changedAny = true
+                            var outW = bw
+                            var outH = bh
+                            var pageChanged = false
+                            var wasStraightened = false
+                            val documentLike = DocumentCleaner.looksLikeDocument(px, outW, outH)
+                            if (documentLike) {
+                                val straight = DocumentCleaner.straightenPaper(px, outW, outH)
+                                if (straight != null) {
+                                    px = straight.pixels
+                                    outW = straight.width
+                                    outH = straight.height
+                                    pageChanged = true
+                                    wasStraightened = true
+                                }
+                                // Zero-touch 3D curve / internal fold unroll: detect bent text
+                                // baselines and apply a lightweight 2D mesh warp automatically.
+                                runCatching { BookDewarp.autoWarp(px, outW, outH) }.getOrNull()?.let { warped ->
+                                    px = warped
+                                    pageChanged = true
+                                }
                             }
-                            val outPage = doc.startPage(PdfDocument.PageInfo.Builder(page.width, page.height, i + 1).create())
+                            val cleaned = DocumentCleaner.omniFixInPlace(px, outW, outH)
+                            if (cleaned || pageChanged) {
+                                DocumentCleaner.cleanBorderArtifactsInPlace(px, outW, outH)
+                                DocumentCleaner.deskewTextBandsInPlace(px, outW, outH)
+                            }
+                            // Only run fallback content autoCrop when perspective straightenPaper did not
+                            // already crop the sheet; re-running autoCrop after straighten can clip stamps.
+                            if (documentLike && !wasStraightened) {
+                                val box = runCatching { DocumentCleaner.autoCrop(px, outW, outH) }.getOrNull()
+                                if (box != null) {
+                                    val cw = box[2] - box[0]
+                                    val ch = box[3] - box[1]
+                                    if (cw > 0 && ch > 0 && (cw < outW || ch < outH)) {
+                                        val cropped = IntArray(cw * ch)
+                                        for (yy in 0 until ch) {
+                                            System.arraycopy(px, (box[1] + yy) * outW + box[0], cropped, yy * cw, cw)
+                                        }
+                                        px = cropped
+                                        outW = cw
+                                        outH = ch
+                                        pageChanged = true
+                                    }
+                                }
+                            }
+                            if (cleaned || pageChanged) changedAny = true
+                            val drawBmp = if (outW != bw || outH != bh) {
+                                Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888).also {
+                                    it.setPixels(px, 0, outW, 0, 0, outW, outH)
+                                    outBmp = it
+                                }
+                            } else {
+                                if (cleaned || pageChanged) src.setPixels(px, 0, bw, 0, 0, bw, bh)
+                                src
+                            }
+                            val (pdfW, pdfH) = if (outW != bw || outH != bh) {
+                                // Preserve exact straightened aspect ratio anchored to A4 width (595 pt)
+                                // so wide half-page vouchers stay wide and auto-print on half A4.
+                                if (outW > outH) {
+                                    595 to (595f * outH / outW).roundToInt().coerceIn(200, 594)
+                                } else {
+                                    595 to (595f * outH / outW).roundToInt().coerceIn(595, 1008)
+                                }
+                            } else {
+                                pageW.roundToInt().coerceAtLeast(1) to pageH.roundToInt().coerceAtLeast(1)
+                            }
+                            val outPage = doc.startPage(PdfDocument.PageInfo.Builder(pdfW, pdfH, i + 1).create())
                             outPage.canvas.drawColor(Color.WHITE)
                             outPage.canvas.drawBitmap(
-                                src, null, RectF(0f, 0f, pageW, pageH),
+                                drawBmp, null, RectF(0f, 0f, pdfW.toFloat(), pdfH.toFloat()),
                                 Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG),
                             )
                             doc.finishPage(outPage)
                         } finally {
+                            outBmp?.recycle()
                             src.recycle()
                         }
                         onProgress((i + 1f) / pageCount)

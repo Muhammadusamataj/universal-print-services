@@ -10,6 +10,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,8 +31,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.AlertDialog
@@ -48,6 +49,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -82,6 +84,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.uprint.core.*
+import kotlin.math.roundToInt
 import kotlinx.coroutines.*
 
 /** One worker thread for the preview: Android's PdfRenderer must not be used from two threads at once. */
@@ -114,6 +117,26 @@ fun PrintScreen(printer: SavedPrinter?, file: Uri?, onPick: (Uri) -> Unit) {
     var duplex by remember(printer?.endpoint?.id) { mutableStateOf(Duplex.NONE) }
     var scale by remember { mutableStateOf(ScaleMode.FIT) }
     var nUp by remember { mutableIntStateOf(1) }
+    var gridRows by remember { mutableIntStateOf(0) }
+    var gridCols by remember { mutableIntStateOf(0) }
+    var marginMm by remember { mutableFloatStateOf(4f) }
+    var cutLines by remember { mutableStateOf(true) }
+    var landscape by remember { mutableStateOf(false) }
+    val presetStore = remember { PrintPresetStore(ctx) }
+    var customPresets by remember { mutableStateOf(presetStore.custom()) }
+    var savePresetOpen by remember { mutableStateOf(false) }
+    var presetName by remember { mutableStateOf("") }
+    fun applyPreset(p: PrintPreset) {
+        scale = p.scale
+        nUp = p.nUp
+        gridRows = p.gridRows
+        gridCols = p.gridCols
+        marginMm = p.marginMm
+        landscape = p.landscape
+        cutLines = p.cutLines
+        if (canColor) color = p.color
+    }
+    fun clearGrid() { gridRows = 0; gridCols = 0 }
     var docMode by remember { mutableStateOf(false) }
     var quality by remember { mutableStateOf(PrintQuality.AUTO) }
     // Dark-mode screenshots and receipts print as a black page: each dark page is turned around
@@ -167,8 +190,22 @@ fun PrintScreen(printer: SavedPrinter?, file: Uri?, onPick: (Uri) -> Unit) {
     // An ID card copy prints at actual size, so the card on paper has its real dimensions.
     // A two-sided template prints two-sided (flip on the long edge) when the printer can; otherwise in two runs.
     val idLayout = remember(file) { ScanStore.idCardLayout(ctx, file) }
-    LaunchedEffect(file, printer?.endpoint?.id) {
-        if (idLayout != null) { scale = ScaleMode.ACTUAL; nUp = 1; if (idLayout == IdCardSheet.Layout.DUPLEX && canDuplex) duplex = Duplex.LONG_EDGE }
+    LaunchedEffect(preview, idLayout) {
+        val src = preview?.first ?: return@LaunchedEffect
+        if (idLayout != null) {
+            scale = ScaleMode.ACTUAL
+            nUp = 1
+            gridRows = 0; gridCols = 0
+        } else {
+            val halfCount = withContext(previewDispatcher) { runCatching { src.halfPageCount }.getOrDefault(0) }
+            scale = when {
+                halfCount >= 2 -> ScaleMode.HALF_PACK
+                halfCount == 1 -> ScaleMode.HALF_TOP
+                else -> ScaleMode.FIT
+            }
+            nUp = 1
+            gridRows = 0; gridCols = 0
+        }
     }
     LaunchedEffect(file, testMode, paper) {
         closePreview(); previewImg = null; previewErr = null; previewPage = 0; officeFile = false
@@ -182,7 +219,12 @@ fun PrintScreen(printer: SavedPrinter?, file: Uri?, onPick: (Uri) -> Unit) {
     }
     val documentPages = preview?.first?.documentPages
     val selection: List<Int>? = documentPages?.let { n -> runCatching { parsePageRanges(pagesText, n)?.flatMap { it.toList() } }.getOrNull() }
-    val renderOptions = RenderOptions(scale, nUp, selection, docMode && isImage, quality, invertMode)
+    val renderOptions = RenderOptions(
+        scale, nUp, selection, docMode && isImage, quality, invertMode,
+        gridRows = if (scale == ScaleMode.HALF_PACK || scale == ScaleMode.HALF_TOP || scale == ScaleMode.HALF_DUP) 0 else gridRows,
+        gridCols = if (scale == ScaleMode.HALF_PACK || scale == ScaleMode.HALF_TOP || scale == ScaleMode.HALF_DUP) 0 else gridCols,
+        marginMm = marginMm, cutLines = cutLines, landscape = landscape,
+    )
     val showColor = color && canColor
     LaunchedEffect(preview, previewPage, renderOptions, showColor) {
         val p = preview ?: return@LaunchedEffect
@@ -208,9 +250,24 @@ fun PrintScreen(printer: SavedPrinter?, file: Uri?, onPick: (Uri) -> Unit) {
             }.getOrNull()
         }
     }
+    LaunchedEffect(file, printer?.endpoint?.id, idLayout, canDuplex) {
+        if (idLayout == IdCardSheet.Layout.DUPLEX && canDuplex) {
+            duplex = Duplex.LONG_EDGE
+        }
+    }
     LaunchedEffect(preview, previewPage) { pZoom = 1f; pPan = Offset.Zero }
     DisposableEffect(Unit) { onDispose { token?.cancel(); followToken?.cancel(); closePreview() } }
-    val pageCount = documentPages?.let { n -> ((selection?.size ?: n) + nUp - 1) / nUp }
+    var pageCount by remember { mutableStateOf<Int?>(null) }
+    LaunchedEffect(preview, renderOptions) {
+        val src = preview?.first
+        if (src == null) {
+            pageCount = null
+        } else {
+            val count = withContext(previewDispatcher) { runCatching { src.sheetCountFor(renderOptions) }.getOrNull() }
+            pageCount = count
+            if (count != null && previewPage >= count) previewPage = (count - 1).coerceAtLeast(0)
+        }
+    }
     val rangeError = documentPages?.let { n -> runCatching { parsePageRanges(pagesText, n) }.exceptionOrNull()?.message }
 
     // A two-sided ID card template on a printer without duplex prints fronts, then backs.
@@ -339,7 +396,7 @@ fun PrintScreen(printer: SavedPrinter?, file: Uri?, onPick: (Uri) -> Unit) {
                     mapOf(
                         "source" to "app", "ok" to ok, "profile" to p.profileId, "transport" to result?.transportUsed?.substringBefore(' '),
                         "error" to errorKind?.name, "pages" to pages, "copies" to cp, "paper" to pp.name, "ranges" to ranges.isNotBlank(),
-                        "color" to (col == ColorMode.COLOR), "duplex" to dx.name, "scale" to ro.scale.name, "nup" to ro.nUp,
+                        "color" to (col == ColorMode.COLOR), "duplex" to dx.name, "scale" to ro.scale.name, "nup" to ro.effectiveNUp,
                         "doc_mode" to ro.docMode, "quality" to ro.quality.name,
                         "input" to if (test) "test" else ctx.contentResolver.getType(uri!!)?.substringBefore('/'),
                     ),
@@ -351,14 +408,20 @@ fun PrintScreen(printer: SavedPrinter?, file: Uri?, onPick: (Uri) -> Unit) {
     val canPrint = printer != null && (file != null || testMode) && !officeFile && token == null && rangeError == null
 
     Column(Modifier.fillMaxSize()) {
+        val tap = rememberHapticTap()
         Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (printer == null) Text(stringResource(R.string.pick_printer_first), color = MaterialTheme.colorScheme.error)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Button(enabled = token == null, onClick = {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Button(enabled = token == null, shape = androidx.compose.foundation.shape.RoundedCornerShape(50), onClick = {
+                    tap()
                     picker.launch(arrayOf("application/pdf", "image/*", "text/plain", "application/msword", "application/vnd.openxmlformats-officedocument.*", "application/vnd.ms-*"))
                 }) { Text(stringResource(if (file == null || testMode) R.string.choose_file else R.string.change_file)) }
-                OutlinedButton(enabled = token == null, onClick = docScanner) { Text(stringResource(R.string.scan_button)) }
-                OutlinedButton(enabled = token == null, onClick = { testMode = true; pagesText = "" }) { Text(stringResource(R.string.test_page)) }
+                OutlinedButton(enabled = token == null, shape = androidx.compose.foundation.shape.RoundedCornerShape(50), onClick = { tap(); docScanner() }) {
+                    Text(stringResource(R.string.scan_button))
+                }
+                OutlinedButton(enabled = token == null, shape = androidx.compose.foundation.shape.RoundedCornerShape(50), onClick = { tap(); testMode = true; pagesText = "" }) {
+                    Text(stringResource(R.string.test_page))
+                }
             }
             if (officeFile) Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -368,11 +431,11 @@ fun PrintScreen(printer: SavedPrinter?, file: Uri?, onPick: (Uri) -> Unit) {
             }
         }
 
-        // Main preview: the exact dithered page the printer gets, pinch to zoom.
-        Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
+        // AirPrint-style floating paper preview stage, pinch to zoom.
+        PaperStage(Modifier.weight(1f).fillMaxWidth()) {
             if (testMode || file != null) {
                 Box(
-                    Modifier.fillMaxSize().clipToBounds().background(Color.White)
+                    Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 12.dp)
                         .pointerInput(Unit) {
                             detectTransformGestures { _, panChange, z, _ ->
                                 pZoom = (pZoom * z).coerceIn(1f, 6f)
@@ -381,31 +444,78 @@ fun PrintScreen(printer: SavedPrinter?, file: Uri?, onPick: (Uri) -> Unit) {
                         },
                     contentAlignment = Alignment.Center,
                 ) {
-                    previewImg?.let {
-                        Image(
-                            it,
-                            stringResource(R.string.preview),
-                            Modifier.fillMaxSize().graphicsLayer(scaleX = pZoom, scaleY = pZoom, translationX = pPan.x, translationY = pPan.y),
-                            contentScale = ContentScale.Fit,
-                        )
-                    }
-                    if (previewLoading) CircularProgressIndicator()
-                    previewErr?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(8.dp)) }
-                    if (previewImg != null) TextButton(
-                        onClick = { compare = true; comparePrint = true; zoom = 1f; pan = Offset.Zero },
-                        modifier = Modifier.align(Alignment.TopEnd).background(MaterialTheme.colorScheme.surface.copy(alpha = 0.85f)),
-                    ) { Text(stringResource(R.string.compare_button)) }
-                    val pc = pageCount
-                    if (pc != null) Row(
-                        Modifier.align(Alignment.BottomCenter).background(MaterialTheme.colorScheme.surface.copy(alpha = 0.85f)),
-                        verticalAlignment = Alignment.CenterVertically,
+                    Surface(
+                        shape = androidx.compose.foundation.shape.RoundedCornerShape(8.dp),
+                        color = Color.White,
+                        shadowElevation = 6.dp,
+                        modifier = Modifier.fillMaxSize().clipToBounds(),
                     ) {
-                        IconButton(enabled = previewPage > 0, onClick = { previewPage-- }) {
-                            Icon(Icons.Filled.KeyboardArrowLeft, stringResource(R.string.prev))
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            androidx.compose.animation.Crossfade(
+                                targetState = previewImg,
+                                animationSpec = androidx.compose.animation.core.tween(180),
+                                label = "printPreview",
+                            ) { img ->
+                                if (img != null) {
+                                    Image(
+                                        img,
+                                        stringResource(R.string.preview),
+                                        Modifier.fillMaxSize().graphicsLayer(scaleX = pZoom, scaleY = pZoom, translationX = pPan.x, translationY = pPan.y),
+                                        contentScale = ContentScale.Fit,
+                                    )
+                                }
+                            }
+                            if (previewLoading) CircularProgressIndicator()
+                            previewErr?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(8.dp)) }
                         }
-                        Text(stringResource(R.string.preview_page, previewPage + 1, pc), style = MaterialTheme.typography.labelMedium)
-                        IconButton(enabled = previewPage < pc - 1, onClick = { previewPage++ }) {
-                            Icon(Icons.Filled.KeyboardArrowRight, stringResource(R.string.next))
+                    }
+                    if (previewImg != null) Surface(
+                        shape = androidx.compose.foundation.shape.RoundedCornerShape(50),
+                        color = MaterialTheme.colorScheme.inverseSurface.copy(alpha = 0.80f),
+                        modifier = Modifier.align(Alignment.TopEnd).padding(top = 8.dp, end = 8.dp).appleClickable {
+                            compare = true; comparePrint = true; zoom = 1f; pan = Offset.Zero
+                        },
+                    ) {
+                        Row(
+                            Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        ) {
+                            Icon(
+                                androidx.compose.ui.res.painterResource(R.drawable.ic_compare),
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.inverseOnSurface,
+                                modifier = Modifier.size(14.dp),
+                            )
+                            Text(
+                                stringResource(R.string.compare_button),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.inverseOnSurface,
+                            )
+                        }
+                    }
+                    val pc = pageCount
+                    if (pc != null) Surface(
+                        shape = androidx.compose.foundation.shape.RoundedCornerShape(50),
+                        color = MaterialTheme.colorScheme.inverseSurface.copy(alpha = 0.80f),
+                        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp),
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp),
+                        ) {
+                            IconButton(enabled = previewPage > 0, onClick = { tap(); previewPage-- }, modifier = Modifier.size(30.dp)) {
+                                Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, stringResource(R.string.prev), tint = MaterialTheme.colorScheme.inverseOnSurface, modifier = Modifier.size(18.dp))
+                            }
+                            Text(
+                                stringResource(R.string.preview_page, previewPage + 1, pc),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.inverseOnSurface,
+                                modifier = Modifier.padding(horizontal = 6.dp),
+                            )
+                            IconButton(enabled = previewPage < pc - 1, onClick = { tap(); previewPage++ }, modifier = Modifier.size(30.dp)) {
+                                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, stringResource(R.string.next), tint = MaterialTheme.colorScheme.inverseOnSurface, modifier = Modifier.size(18.dp))
+                            }
                         }
                     }
                 }
@@ -413,6 +523,95 @@ fun PrintScreen(printer: SavedPrinter?, file: Uri?, onPick: (Uri) -> Unit) {
                 EmptyState(R.drawable.ic_import, stringResource(R.string.print_a_document), stringResource(R.string.quick_import_subtitle))
             }
         }
+
+        // Visual mini-layout preset strip (AirPrint voucher/sheet selector).
+        if ((testMode || file != null) && idLayout == null && !officeFile) {
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (!isImage && (documentPages ?: 0) >= 2) LayoutMiniCard(
+                    label = stringResource(R.string.preset_2_a4_short),
+                    rows = 2, cols = 1, fillSlots = 2, dashed = cutLines,
+                    selected = scale == ScaleMode.HALF_PACK && nUp == 1 && gridRows == 0,
+                    enabled = token == null,
+                ) { scale = ScaleMode.HALF_PACK; nUp = 1; clearGrid(); previewPage = 0 }
+                LayoutMiniCard(
+                    label = stringResource(R.string.preset_half_short),
+                    rows = 2, cols = 1, fillSlots = 1, dashed = cutLines,
+                    selected = scale == ScaleMode.HALF_TOP && nUp == 1 && gridRows == 0,
+                    enabled = token == null,
+                ) { scale = ScaleMode.HALF_TOP; nUp = 1; clearGrid(); previewPage = 0 }
+                LayoutMiniCard(
+                    label = stringResource(R.string.preset_dup_short),
+                    rows = 2, cols = 1, fillSlots = 2, dashed = cutLines, duplicate = true,
+                    selected = scale == ScaleMode.HALF_DUP && nUp == 1 && gridRows == 0,
+                    enabled = token == null,
+                ) { scale = ScaleMode.HALF_DUP; nUp = 1; clearGrid(); previewPage = 0 }
+                LayoutMiniCard(
+                    label = stringResource(R.string.preset_full_short),
+                    rows = 1, cols = 1, fillSlots = 1, dashed = false,
+                    selected = scale == ScaleMode.FIT && nUp == 1 && gridRows == 0,
+                    enabled = token == null,
+                ) { scale = ScaleMode.FIT; nUp = 1; clearGrid(); previewPage = 0 }
+                if (!isImage) {
+                    LayoutMiniCard(
+                        label = stringResource(R.string.preset_2x2_short),
+                        rows = 2, cols = 2, fillSlots = 4, dashed = cutLines,
+                        selected = scale == ScaleMode.FIT && gridRows == 2 && gridCols == 2,
+                        enabled = token == null,
+                    ) { scale = ScaleMode.FIT; nUp = 4; gridRows = 2; gridCols = 2; previewPage = 0 }
+                    LayoutMiniCard(
+                        label = stringResource(R.string.preset_4x2_short),
+                        rows = 4, cols = 2, fillSlots = 8, dashed = cutLines,
+                        selected = scale == ScaleMode.FIT && gridRows == 4 && gridCols == 2,
+                        enabled = token == null,
+                    ) { scale = ScaleMode.FIT; nUp = 8; gridRows = 4; gridCols = 2; previewPage = 0 }
+                }
+                FilterChip(
+                    selected = cutLines,
+                    enabled = token == null,
+                    onClick = { tap(); cutLines = !cutLines },
+                    label = { Text(stringResource(R.string.cut_lines)) },
+                )
+                customPresets.forEach { p ->
+                    FilterChip(false, enabled = token == null, onClick = { tap(); applyPreset(p); previewPage = 0 }, label = { Text(p.name) })
+                }
+                FilterChip(
+                    selected = false,
+                    enabled = token == null,
+                    onClick = { tap(); savePresetOpen = true },
+                    label = { Text("+ " + stringResource(R.string.preset_save_short)) },
+                )
+            }
+        }
+        if (savePresetOpen) AlertDialog(
+            onDismissRequest = { savePresetOpen = false },
+            title = { Text(stringResource(R.string.save_preset_title)) },
+            text = {
+                OutlinedTextField(
+                    presetName, { presetName = it.take(40) },
+                    label = { Text(stringResource(R.string.preset_name)) },
+                    singleLine = true,
+                )
+            },
+            confirmButton = {
+                TextButton(enabled = presetName.isNotBlank(), onClick = {
+                    val p = PrintPreset(
+                        name = presetName.trim(), scale = scale, nUp = nUp,
+                        gridRows = if (scale == ScaleMode.FIT) gridRows else 0,
+                        gridCols = if (scale == ScaleMode.FIT) gridCols else 0,
+                        marginMm = marginMm, landscape = landscape, cutLines = cutLines, color = color && canColor,
+                    )
+                    presetStore.save(p)
+                    customPresets = presetStore.custom()
+                    presetName = ""
+                    savePresetOpen = false
+                }) { Text(stringResource(R.string.save)) }
+            },
+            dismissButton = { TextButton(onClick = { savePresetOpen = false }) { Text(stringResource(R.string.cancel)) } },
+        )
 
         // Page filmstrip.
         val pc = pageCount
@@ -455,8 +654,16 @@ fun PrintScreen(printer: SavedPrinter?, file: Uri?, onPick: (Uri) -> Unit) {
                     IconButton(enabled = token == null, onClick = { settingsSheet = true }) {
                         Icon(Icons.Filled.Settings, stringResource(R.string.print_settings))
                     }
-                    if (token != null) OutlinedButton(onClick = { jobSheet = true }) { Text(stringResource(R.string.view_job)) }
-                    else Button(enabled = canPrint, onClick = { startPrint() }) { Text(stringResource(R.string.print_button)) }
+                    if (token != null) OutlinedButton(
+                        shape = androidx.compose.foundation.shape.RoundedCornerShape(50),
+                        onClick = { jobSheet = true },
+                    ) { Text(stringResource(R.string.view_job)) }
+                    else Button(
+                        enabled = canPrint,
+                        shape = androidx.compose.foundation.shape.RoundedCornerShape(50),
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 22.dp, vertical = 10.dp),
+                        onClick = { tap(); startPrint() },
+                    ) { Text(stringResource(R.string.print_button)) }
                 }
             }
         }
@@ -563,17 +770,71 @@ fun PrintScreen(printer: SavedPrinter?, file: Uri?, onPick: (Uri) -> Unit) {
             } else Text(stringResource(R.string.no_duplex), style = MaterialTheme.typography.bodySmall)
             Text(stringResource(R.string.scale_label), style = MaterialTheme.typography.labelLarge)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(ScaleMode.FIT to R.string.scale_fit, ScaleMode.ACTUAL to R.string.scale_actual, ScaleMode.FILL to R.string.scale_fill)
-                    .forEach { (m, label) -> FilterChip(scale == m, { scale = m }, { Text(stringResource(label)) }, enabled = token == null) }
+                listOf(
+                    ScaleMode.FIT to R.string.scale_fit,
+                    ScaleMode.HALF_PACK to R.string.scale_half_pack,
+                    ScaleMode.HALF_TOP to R.string.scale_half_page,
+                    ScaleMode.HALF_DUP to R.string.scale_half_dup,
+                    ScaleMode.ACTUAL to R.string.scale_actual,
+                    ScaleMode.FILL to R.string.scale_fill,
+                ).forEach { (m, label) ->
+                    FilterChip(
+                        scale == m && (m != ScaleMode.FIT || gridRows == 0 || (gridRows == 1 && gridCols == 1)),
+                        {
+                            scale = m
+                            if (m == ScaleMode.HALF_PACK || m == ScaleMode.HALF_TOP || m == ScaleMode.HALF_DUP) {
+                                nUp = 1
+                                clearGrid()
+                            }
+                            previewPage = 0
+                        },
+                        { Text(stringResource(label)) },
+                        enabled = token == null,
+                    )
+                }
             }
             if (!isImage) {
-                Text(stringResource(R.string.nup_label), style = MaterialTheme.typography.labelLarge)
+                Text(stringResource(R.string.grid_label), style = MaterialTheme.typography.labelLarge)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(1, 2, 4).forEach { n -> FilterChip(nUp == n, { nUp = n; previewPage = 0 }, { Text("$n") }, enabled = token == null) }
+                    listOf(1 to 1, 1 to 2, 2 to 2, 4 to 2).forEach { (r, c) ->
+                        val selected = scale == ScaleMode.FIT && gridRows == r && gridCols == c
+                        FilterChip(
+                            selected,
+                            { scale = ScaleMode.FIT; nUp = r * c; gridRows = r; gridCols = c; previewPage = 0 },
+                            { Text(if (r == 1 && c == 1) "1×1" else "$r×$c") },
+                            enabled = token == null,
+                        )
+                    }
                 }
             } else Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.doc_mode), Modifier.weight(1f))
                 Switch(docMode, { docMode = it }, enabled = token == null)
+            }
+            Text(stringResource(R.string.margin_label, marginMm.roundToInt()), style = MaterialTheme.typography.labelLarge)
+            Slider(
+                value = marginMm,
+                onValueChange = { marginMm = it.coerceIn(0f, 20f) },
+                valueRange = 0f..20f,
+                steps = 19,
+                enabled = token == null,
+            )
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(R.string.cut_lines), Modifier.weight(1f))
+                Switch(cutLines, { cutLines = it }, enabled = token == null)
+            }
+            Text(stringResource(R.string.orientation_label), style = MaterialTheme.typography.labelLarge)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(!landscape, { landscape = false; previewPage = 0 }, { Text(stringResource(R.string.portrait)) }, enabled = token == null)
+                FilterChip(landscape, { landscape = true; previewPage = 0 }, { Text(stringResource(R.string.landscape)) }, enabled = token == null)
+            }
+            Text(stringResource(R.string.presets_label), style = MaterialTheme.typography.labelLarge)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                (PrintPresets.builtIn + customPresets).forEach { p ->
+                    FilterChip(false, { applyPreset(p); previewPage = 0 }, { Text(p.name) }, enabled = token == null)
+                }
+            }
+            OutlinedButton(enabled = token == null, onClick = { presetName = ""; savePresetOpen = true }) {
+                Text(stringResource(R.string.save_preset))
             }
 
             val docPages = documentPages
@@ -609,19 +870,34 @@ fun PrintScreen(printer: SavedPrinter?, file: Uri?, onPick: (Uri) -> Unit) {
             Text(stringResource(R.string.print_job), style = MaterialTheme.typography.titleLarge)
             Text(printer?.endpoint?.name ?: "", style = MaterialTheme.typography.titleSmall)
             if (token != null) {
-                val prog = jobProgress
-                if (prog != null) SmoothLinearProgress(prog, Modifier.fillMaxWidth())
-                else LinearProgressIndicator(Modifier.fillMaxWidth())
-                Text(status, style = MaterialTheme.typography.bodySmall)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    AnimatedScanCard(Modifier.size(44.dp, 58.dp))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        val prog = jobProgress
+                        if (prog != null) SmoothLinearProgress(prog, Modifier.fillMaxWidth())
+                        else LinearProgressIndicator(Modifier.fillMaxWidth())
+                        Text(status, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = { token?.cancel() }) { Text(stringResource(R.string.cancel)) }
                 }
             } else {
-                Text(
-                    stringResource(if (jobOk) R.string.job_success else R.string.job_failed),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = if (jobOk) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    if (jobOk) AnimatedSuccessCheckmark()
+                    Text(
+                        stringResource(if (jobOk) R.string.job_success else R.string.job_failed),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = if (jobOk) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+                    )
+                }
                 Text(status, style = MaterialTheme.typography.bodySmall)
                 if (!jobOk) {
                     Text(stringResource(R.string.retry_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -683,5 +959,88 @@ private fun PrintPageThumb(source: ConfigurableSource, index: Int, selected: Boo
                 .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.85f))
                 .padding(horizontal = 3.dp),
         )
+    }
+}
+
+/** AirPrint-style miniature paper layout thumbnail card with optional dashed cut lines. */
+@Composable
+private fun LayoutMiniCard(
+    label: String,
+    rows: Int,
+    cols: Int,
+    fillSlots: Int,
+    dashed: Boolean,
+    duplicate: Boolean = false,
+    selected: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    val borderColor = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+    val bgColor = if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f) else MaterialTheme.colorScheme.surface
+    val slotColor = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
+    val dashColor = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.7f) else MaterialTheme.colorScheme.outline
+    Surface(
+        modifier = Modifier
+            .width(62.dp)
+            .height(66.dp)
+            .appleClickable(enabled = enabled, onClick = onClick),
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
+        color = bgColor,
+        border = BorderStroke(if (selected) 2.dp else 1.dp, borderColor),
+    ) {
+        Column(
+            Modifier.fillMaxSize().padding(vertical = 6.dp, horizontal = 4.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            androidx.compose.foundation.Canvas(Modifier.size(28.dp, 36.dp)) {
+                val w = size.width
+                val h = size.height
+                drawRoundRect(
+                    color = Color.White,
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(3f, 3f),
+                )
+                drawRoundRect(
+                    color = borderColor,
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(3f, 3f),
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.4f),
+                )
+                val pad = 3.5f
+                val cellW = (w - pad * (cols + 1)) / cols
+                val cellH = (h - pad * (rows + 1)) / rows
+                var slot = 0
+                for (r in 0 until rows) {
+                    for (c in 0 until cols) {
+                        if (slot < fillSlots) {
+                            drawRoundRect(
+                                color = if (duplicate && slot > 0) slotColor.copy(alpha = 0.65f) else slotColor,
+                                topLeft = Offset(pad + c * (cellW + pad), pad + r * (cellH + pad)),
+                                size = androidx.compose.ui.geometry.Size(cellW, cellH),
+                                cornerRadius = androidx.compose.ui.geometry.CornerRadius(1.5f, 1.5f),
+                            )
+                        }
+                        slot++
+                    }
+                }
+                if (dashed && (rows > 1 || cols > 1)) {
+                    val effect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(3f, 2.5f))
+                    for (r in 1 until rows) {
+                        val yy = pad * 0.5f + r * (cellH + pad)
+                        drawLine(dashColor, Offset(1f, yy), Offset(w - 1f, yy), strokeWidth = 1.2f, pathEffect = effect)
+                    }
+                    for (c in 1 until cols) {
+                        val xx = pad * 0.5f + c * (cellW + pad)
+                        drawLine(dashColor, Offset(xx, 1f), Offset(xx, h - 1f), strokeWidth = 1.2f, pathEffect = effect)
+                    }
+                }
+            }
+            Text(
+                label,
+                style = MaterialTheme.typography.labelSmall,
+                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
